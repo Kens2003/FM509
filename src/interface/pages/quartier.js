@@ -2,7 +2,7 @@
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
-import { date, ecartJours, euros, pluriel, signe } from '../noyau/format.js';
+import { date, ecartJours, euros, pluriel, signe, ordinal } from '../noyau/format.js';
 import { ecusson, avatar, trace, drapeau } from '../composants/dessins.js';
 import {
   bouton,
@@ -36,7 +36,7 @@ export const affiche = (s, m, { actions, cls = '' } = {}) => {
     n = ecartJours(s.date, m.date),
     camp = (id) =>
       h`<div class="affiche-club"><a href="${lien('club/' + id)}" tabindex="-1" aria-hidden="true">${ecusson(s.club(id), 92)}</a><a class="affiche-nom" href="${lien('club/' + id)}">${s.club(id).nom}</a>${forme(s.forme(id))}</div>`;
-  return h`<section class="affiche ${cls}" aria-label="Rencontre"><svg class="affiche-courbe" viewBox="0 0 800 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 250Q400 150 800 232V300H0Z"/></svg><header><span>${icone('faTrophy')}<a href="${lien('competition/' + m.comp)}">${c?.nom}</a> · ${m.tour || `${m.journee}e journée`}</span>${statutMatch(m)}</header><div class="affiche-duel">${camp(m.dom)}<div class="affiche-centre"><b>${m.heure || 'À fixer'}</b><span>${n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : date(m.date, 'jour')}</span><small>${m.neutre ? 'Terrain neutre' : [s.club(m.dom).stade?.nom, s.club(m.dom).ville].filter(Boolean).join(', ')}</small></div>${camp(m.ext)}</div>${actions && h`<footer>${actions}</footer>`}</section>`;
+  return h`<section class="affiche ${cls}" aria-label="Rencontre"><svg class="affiche-courbe" viewBox="0 0 800 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 250Q400 150 800 232V300H0Z"/></svg><header><span>${icone('faTrophy')}<a href="${lien('competition/' + m.comp)}">${c?.nom}</a> · ${m.tour || `${ordinal(m.journee, 're')} journée`}</span>${statutMatch(m)}</header><div class="affiche-duel">${camp(m.dom)}<div class="affiche-centre"><b>${m.heure || 'À fixer'}</b><span>${n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : date(m.date, 'jour')}</span><small>${m.neutre ? 'Terrain neutre' : [s.club(m.dom).stade?.nom, s.club(m.dom).ville].filter(Boolean).join(', ')}</small></div>${camp(m.ext)}</div>${actions && h`<footer>${actions}</footer>`}</section>`;
 };
 
 export function quartier(ctx) {
@@ -117,7 +117,7 @@ const competitions = (s, c) => {
       ob = s.objectifs.find((o) => o.comp === k.id);
     const etat = cl
       ? cl.mj
-        ? `${cl.place}e, ${pluriel(cl.pts, 'point')}`
+        ? `${ordinal(cl.place, 'er')}, ${pluriel(cl.pts, 'point')}`
         : 'Pas commencé'
       : pro
         ? pro.tour

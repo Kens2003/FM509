@@ -84,7 +84,7 @@ test('une carrière neuve ne montre aucun résultat futur', async () => {
   const s = carriere();
   await s.preparer({ page: 'joueur', id: 'P00003084' });
   assert.ok(s.classement('L00005').every((x) => x.mj === 0 && x.pts === 0));
-  assert.equal(s.matchs.length, 0);
+  assert.ok(s.matchs.length > 3000 && s.matchs.every((m) => !m.score && m.cr === null && m.date > s.date));
   assert.ok(s.saisonsJoueur('P00003084').length > 5);
   assert.ok(s.saisonsJoueur('P00003084').every((x) => x.saison < '2026-2027'));
   assert.ok(s.transferts.length && s.transferts.every((t) => t.date <= s.date));
@@ -108,4 +108,141 @@ test('un fait inconnu reste inconnu', () => {
   assert.equal(R.codePays(undefined), null);
   assert.equal(R.codePays('ENG'), 'ANG');
   assert.deepEqual(R.saisons([{ saison: '2024-2025', clubId: 'x', matchs: 3, buts: null }], '2026-2027')[0].buts, null);
+});
+
+/* ---------- « Continuer » ---------- */
+const cr = (a, b) => ({
+  score: [a, b],
+  homme: null,
+  buts: [],
+  faits: [],
+  equipes: [0, 1].map(() => ({
+    nom: '',
+    stats: { possession: 50, tirs: 5, cadres: 2, passes: 200, reussies: 160 },
+    joueurs: [],
+  })),
+});
+async function jusquAuMatch(s) {
+  for (let k = 0; k < 30 && s.arret?.type !== 'match'; k++) await s.agir('avancer');
+  return s.match(s.arret.id);
+}
+
+test('« Continuer » joue les autres matchs et s’arrête au match du club', async () => {
+  const s = carriere(),
+    m = await jusquAuMatch(s);
+  assert.equal(m.date, s.date);
+  assert.equal(m.journee, 1);
+  assert.ok(m.dom === PSG || m.ext === PSG);
+  assert.equal(m.score, null, 'notre match n’est jamais joué à notre place');
+  assert.ok(s.matchs.every((x) => Boolean(x.score) === x.date < s.date));
+  await assert.rejects(s.agir('avancer'), /match vous attend/);
+  await assert.rejects(s.agir('resultat', { id: s.prochains(PSG, 2)[1].id, cr: cr(1, 0) }), /aujourd/);
+  await assert.rejects(s.agir('resultat', { id: 'L00001-1-1', cr: cr(1, 0) }), /pas la vôtre/);
+  await s.agir('resultat', { id: m.id, cr: cr(2, 1) });
+  await s.agir('resultat', { id: m.id, cr: cr(0, 9) });
+  assert.deepEqual(m.score, [2, 1], 'un résultat ne s’enregistre qu’une fois');
+  /* deux demandes en même temps n'avancent qu'une fois */
+  const [a, b] = await Promise.all([s.agir('avancer'), s.agir('avancer')]);
+  assert.equal(a, b);
+  const j1 = s.matchs.filter((x) => x.comp === 'L00005' && x.journee === 1);
+  assert.ok(j1.every((x) => x.score));
+  const cl = s.classement('L00005');
+  assert.ok(cl.every((x) => x.mj === 1));
+  assert.equal(
+    cl.reduce((t, x) => t + x.bp, 0),
+    j1.reduce((t, x) => t + x.score[0] + x.score[1], 0),
+  );
+  /* buteurs et classement racontent la même saison */
+  const autres = j1.filter((x) => x !== m);
+  const buts = s.meilleurs('buts', { comp: 'L00005', n: 999 }).reduce((t, x) => t + x.v, 0);
+  assert.equal(
+    buts,
+    autres.reduce((t, x) => t + x.score[0] + x.score[1], 0),
+  );
+  assert.ok(autres.every((x) => x.cr.equipes.every((e) => e.joueurs.every((p) => p.nom !== 'Joueur inconnu'))));
+});
+
+test('la progression se sauvegarde et se rouvre à l’identique', async () => {
+  const s = carriere(),
+    m = await jusquAuMatch(s);
+  await s.agir('resultat', { id: m.id, cr: cr(3, 3) });
+  await s.agir('avancer');
+  s.sauvegarder();
+  const relue = new SourceCarriere(JSON.parse(JSON.stringify(s.sauvegarde)), raccord);
+  await Promise.all([relue.tousLesJoueurs(), s.tousLesJoueurs()]);
+  assert.equal(relue.date, s.date);
+  const tout = (x) =>
+    x.matchs.map(({ id, date, heure, dom, ext, score, cr: c }) => ({ id, date, heure, dom, ext, score, c }));
+  assert.deepEqual(tout(relue), JSON.parse(JSON.stringify(tout(s))));
+  assert.deepEqual(relue.classement('L00005'), s.classement('L00005'));
+  await Promise.all([relue.agir('avancer'), s.agir('avancer')]);
+  assert.equal(relue.date, s.date, 'la suite est la même');
+  assert.deepEqual(relue.classement('L00001'), s.classement('L00001'));
+  const abimee = structuredClone(s.sauvegarde);
+  abimee.donnees.saison.championnats.L00005.rencontres = 'zz';
+  assert.throws(() => new SourceCarriere(abimee, raccord), /endommagé/);
+});
+
+test('un chargement raté n’avance pas la date', async () => {
+  const s = carriere();
+  await s.agir('avancer');
+  assert.ok(s.sais.aJouer(s.date).length, 'des rencontres se jouent ce jour-là');
+  const avant = s.date,
+    vrai = s.chargerChampionnat;
+  s.chargerChampionnat = () => Promise.reject(new Error('réseau'));
+  if (s.arret?.type === 'match') await s.agir('resultat', { id: s.arret.id, cr: cr(0, 0) });
+  await assert.rejects(s.agir('avancer'), /connexion/);
+  assert.equal(s.date, avant);
+  s.chargerChampionnat = vrai;
+  await s.agir('avancer');
+  assert.ok(s.date > avant);
+});
+
+test('une saison entière : bilan, champion et fin nette', async () => {
+  const s = carriere();
+  let n = 0;
+  for (let k = 0; k < 400 && !s.bilanSaison; k++) {
+    if (s.arret?.type === 'match') {
+      const m = s.match(s.arret.id);
+      await s.agir('resultat', { id: m.id, cr: m.dom === PSG ? cr(1, 0) : cr(0, 1) });
+      n++;
+    } else await s.agir('avancer');
+  }
+  assert.equal(n, 34);
+  assert.equal(s.classement('L00005')[0].clubId, PSG);
+  assert.equal(s.classement('L00005')[0].pts, 102);
+  assert.equal(s.palmares.find((p) => p.comp === 'L00005' && p.saison === '2026-2027').clubId, PSG);
+  assert.equal(s.arret.type, 'saison');
+  await assert.rejects(s.agir('avancer'), /terminée/);
+  s.sauvegarder();
+  assert.ok(JSON.stringify(s.sauvegarde).length < 1.2e6, 'la sauvegarde reste petite');
+  const relue = new SourceCarriere(JSON.parse(JSON.stringify(s.sauvegarde)), raccord);
+  assert.equal(relue.arret.type, 'saison');
+  assert.ok(relue.bilanSaison);
+});
+
+test('sans club, le temps avance aussi', async () => {
+  const s = carriere(null);
+  await s.agir('avancer');
+  assert.ok(s.date > '2026-07-01' && s.matchs.some((m) => m.score));
+});
+
+test('l’équipe envoyée au moteur est celle que l’on a composée', async () => {
+  const { compoCourante, compositionRapide } = await import('../src/interface/pages/tactique.js');
+  const s = carriere(),
+    m = await jusquAuMatch(s);
+  await assert.rejects(async () => s.equipesDuMatch(m, compoCourante(s)), /incomplète/);
+  const c = compositionRapide(s, compoCourante(s)),
+    eq = s.equipesDuMatch(m, c),
+    nous = m.dom === PSG ? 0 : 1;
+  assert.deepEqual(eq[nous].xi.map((x) => x.ref).sort(), [...c.xi].sort());
+  assert.equal(s.joueur(eq[nous].xi[0].ref).poste, 'G');
+  for (const e of eq) {
+    const feuille = [...e.xi, ...e.bench];
+    assert.equal(e.bench.length, 12);
+    assert.equal(new Set(feuille.map((x) => x.name)).size, 23);
+    assert.equal(new Set(feuille.map((x) => x.num)).size, 23);
+    assert.ok(feuille.some((x) => x.name === e.tireur));
+    assert.ok(feuille.every((x) => x.a.filter((v) => typeof v === 'number').every((v) => v >= 0 && v <= 20)));
+  }
 });

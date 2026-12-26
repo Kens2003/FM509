@@ -96,6 +96,15 @@ test('une sauvegarde abîmée ou trop récente est refusée sans être effacée'
   assert.equal(localStorage.getItem(cle), futur);
 });
 
+test('une sauvegarde de la version 1 s’ouvre toujours', () => {
+  const { donnees, ...s } = JSON.parse(S.contenuBrut(S.creer({ manager }).id));
+  const v1 = { ...s, version: 1, donnees: { ...donnees, tactiques: [{ id: 'a' }], compo: null } },
+    lue = S.analyser(JSON.stringify(v1));
+  assert.equal(lue.version, S.VERSION);
+  assert.equal(lue.donnees.saison, null);
+  assert.deepEqual(lue.donnees.tactiques, [{ id: 'a' }]);
+});
+
 test('une carrière sans base de clubs n’affiche rien d’inventé', () => {
   const c = new SourceCarriere(S.creer({ manager }));
   for (const k of ['clubs', 'joueurs', 'matchs', 'competitions', 'messages', 'transferts', 'staff'])

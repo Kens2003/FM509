@@ -79,6 +79,8 @@ export const moyenneAge = (l) => {
 };
 export const salaire = (v) => (v === null || v === undefined ? ABSENT : `${euros(v)} par an`);
 export const pluriel = (n, mot, pl = mot + 's') => `${nombre(n)} ${Math.abs(n) > 1 ? pl : mot}`;
+/** 1re, 1er, 2e… `premier` : « re » ou « er ». */
+export const ordinal = (n, premier) => (n === 1 ? `1${premier}` : `${n}e`);
 /** Texte sans accents ni casse, pour chercher. */
 export const cle = (t) =>
   String(t)

@@ -1,0 +1,123 @@
+/**
+ * Écriture serrée des matchs dans la sauvegarde. Une saison compte plus de 3 700 matchs : chaque nombre tient sur un
+ * caractère, un joueur est noté par son rang dans la liste de son club. Un match pèse environ 150 caractères.
+ * Le format est figé : pour le changer, augmenter la version de la sauvegarde et écrire une migration.
+ */
+/** 91 signes qui n'ont pas besoin d'échappement dans du JSON. */
+const SIGNES = Array.from({ length: 126 - 35 + 1 }, (_, i) => String.fromCharCode(35 + i))
+  .filter((c) => c !== '\\')
+  .join('');
+const BASE = SIGNES.length,
+  RANG = new Map([...SIGNES].map((c, i) => [c, i]));
+
+class Ecriture {
+  t = '';
+  un(n) {
+    if (!Number.isInteger(n) || n < 0 || n >= BASE) throw new RangeError(`Valeur hors du format : ${n}`);
+    this.t += SIGNES[n];
+  }
+  deux(n) {
+    this.un(Math.floor(n / BASE));
+    this.un(n % BASE);
+  }
+}
+class Lecture {
+  i = 0;
+  constructor(t) {
+    this.t = t;
+  }
+  un() {
+    const v = RANG.get(this.t[this.i++]);
+    if (v === undefined) throw new Error('Match illisible dans la sauvegarde.');
+    return v;
+  }
+  deux() {
+    return this.un() * BASE + this.un();
+  }
+}
+const TYPES = ['goal', 'yellow', 'red', 'sub'],
+  STATS = ['possession', 'tirs', 'cadres', 'passes', 'reussies', 'corners', 'horsJeu', 'fautes'],
+  LARGES = new Set(['passes', 'reussies']);
+
+/** `rangDe(camp, joueurId)` : rang du joueur dans la liste enregistrée de son club. */
+export function ecrireMatch({ score, faits, stats, feuilles }, rangDe) {
+  const e = new Ecriture();
+  score.forEach((n) => e.un(n));
+  for (const s of stats) for (const k of STATS) LARGES.has(k) ? e.deux(s[k]) : e.un(s[k]);
+  feuilles.forEach((l, camp) => {
+    e.un(l.length);
+    for (const x of l) {
+      e.un(rangDe(camp, x.j.id));
+      e.un(Math.round(x.note * 10) - 30);
+      e.un(x.debut || x.fin);
+    }
+  });
+  e.un(faits.length);
+  for (const f of faits) {
+    const l = feuilles[f.camp];
+    e.un(TYPES.indexOf(f.type) * 4 + f.camp * 2 + (f.pen ? 1 : 0));
+    e.un(f.min);
+    e.un(l.indexOf(f.x));
+    if (f.type === 'goal') e.un(l.indexOf(f.passeur) + 1);
+    if (f.type === 'sub') e.un(l.indexOf(f.sort));
+  }
+  return e.t;
+}
+export const lireScore = (t) => [RANG.get(t[0]), RANG.get(t[1])];
+/** Les onze premiers de chaque feuille sont titulaires ; pour les autres, la minute est celle de leur entrée. */
+export function lireMatch(t) {
+  const r = new Lecture(t),
+    score = [r.un(), r.un()],
+    stats = [0, 1].map(() => Object.fromEntries(STATS.map((k) => [k, LARGES.has(k) ? r.deux() : r.un()]))),
+    feuilles = [0, 1].map(() =>
+      Array.from({ length: r.un() }, (_, i) => {
+        const rang = r.un(),
+          note = (r.un() + 30) / 10,
+          m = r.un();
+        return {
+          rang,
+          note,
+          debut: i < 11 ? 0 : m,
+          fin: i < 11 ? m : 90,
+          buts: 0,
+          passesD: 0,
+          jaunes: 0,
+          rouge: false,
+        };
+      }),
+    ),
+    faits = Array.from({ length: r.un() }, () => {
+      const c = r.un(),
+        f = { type: TYPES[c >> 2], camp: (c >> 1) & 1, pen: Boolean(c & 1), min: r.un() },
+        l = feuilles[f.camp];
+      f.x = l[r.un()];
+      if (f.type === 'goal') {
+        f.passeur = l[r.un() - 1] ?? null;
+        f.x.buts++;
+        if (f.passeur) f.passeur.passesD++;
+      }
+      if (f.type === 'sub') f.sort = l[r.un()];
+      if (f.type === 'yellow') f.x.jaunes++;
+      if (f.type === 'red') f.x.rouge = true;
+      return f;
+    });
+  return { score, stats, feuilles, faits };
+}
+
+/** Une rencontre du calendrier : rang des deux clubs, jour depuis le début de la saison, heure en quarts d'heure. */
+export function ecrireRencontre({ dom, ext, jour, heure }) {
+  const e = new Ecriture(),
+    [h, m] = heure.split(':').map(Number);
+  e.un(dom);
+  e.un(ext);
+  e.deux(jour);
+  e.deux(h * 4 + m / 15);
+  return e.t;
+}
+export const TAILLE_RENCONTRE = 6;
+export function lireRencontre(t) {
+  const r = new Lecture(t),
+    x = { dom: r.un(), ext: r.un(), jour: r.deux() },
+    q = r.deux();
+  return { ...x, heure: `${String(Math.floor(q / 4)).padStart(2, '0')}:${String((q % 4) * 15).padStart(2, '0')}` };
+}

@@ -2,7 +2,7 @@
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
-import { date, ajouterJours, jourSemaine, lundiDe, majuscule, MOIS, JOURS } from '../noyau/format.js';
+import { date, ajouterJours, jourSemaine, lundiDe, majuscule, MOIS, JOURS, ordinal } from '../noyau/format.js';
 import { ecusson } from '../composants/dessins.js';
 import {
   bouton,
@@ -126,7 +126,7 @@ function liste(s, matchs, evts, club) {
         ({ date: d, m, e }) =>
           h`<li class="${d === s.date ? 'auj' : ''}"><time datetime="${d}"><b>${+d.slice(8)}</b>${JOURS[jourSemaine(d)].slice(0, 3)}.</time>${
             m
-              ? h`<a class="chrono-match" href="${lien((m.score ? 'rapport/' : 'rencontre/') + m.id)}"><span class="cm-equipes">${nomEc(s, m.dom)}<strong>${scoreDe(m)}</strong>${nomEc(s, m.ext, true)}</span><span class="cm-detail">${s.competition(m.comp).nom} · ${m.tour || `${m.journee}e journée`} · ${m.dom === club ? 'Domicile' : 'Extérieur'}${m.dateInitiale && h` · <s>${date(m.dateInitiale)}</s>`}</span>${m.score ? lettre(s.issue(m, club)) : statutMatch(m)}</a>`
+              ? h`<a class="chrono-match" href="${lien((m.score ? 'rapport/' : 'rencontre/') + m.id)}"><span class="cm-equipes">${nomEc(s, m.dom)}<strong>${scoreDe(m)}</strong>${nomEc(s, m.ext, true)}</span><span class="cm-detail">${s.competition(m.comp).nom} · ${m.tour || `${ordinal(m.journee, 're')} journée`} · ${m.dom === club ? 'Domicile' : 'Extérieur'}${m.dateInitiale && h` · <s>${date(m.dateInitiale)}</s>`}</span>${m.score ? lettre(s.issue(m, club)) : statutMatch(m)}</a>`
               : evt(e)
           }</li>`,
       )}</ol></section>`,
@@ -163,7 +163,10 @@ export function rencontre(ctx) {
       'Informations pratiques',
       fiche([
         ['Compétition', h`<a href="${lien('competition/' + m.comp)}">${s.competition(m.comp).nom}</a>`],
-        ['Tour', h`<a href="${lien(`journee/${m.comp}/${m.journee}`)}">${m.tour || `${m.journee}e journée`}</a>`],
+        [
+          'Tour',
+          h`<a href="${lien(`journee/${m.comp}/${m.journee}`)}">${m.tour || `${ordinal(m.journee, 're')} journée`}</a>`,
+        ],
         [
           'Date',
           h`${m.dateInitiale && h`<s class="doux">${date(m.dateInitiale)}</s> `}${m.statut === 'aconfirmer' ? 'À confirmer' : date(m.date, 'longue')}`,
@@ -206,7 +209,7 @@ export function journee(ctx) {
     l = tous.filter((m) => m.journee === n).sort((a, b) => (a.date + a.heure < b.date + b.heure ? -1 : 1)),
     jours = [...new Set(l.map((m) => m.date))];
   return {
-    titre: l[0]?.tour || `${n}e journée`,
+    titre: l[0]?.tour || `${ordinal(n, 're')} journée`,
     fil: [
       ['Compétitions', 'competitions'],
       [c.nom, 'competition/' + c.id],

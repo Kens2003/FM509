@@ -4,7 +4,7 @@ import { icone } from './noyau/icones.js';
 import { appliquer, preferences, regler, mouvementReduit } from './noyau/preferences.js';
 import { creerRouteur, lien } from './noyau/routeur.js';
 import * as f from './noyau/fenetres.js';
-import { date, nombre, cle, euros, ans } from './noyau/format.js';
+import { date, nombre, cle, euros, ans, pluriel } from './noyau/format.js';
 import { sourceDe, preparerBase, changerApercu, carriereOuverte, fermerCarriere } from './noyau/session.js';
 import { ecusson, avatar, logo, maillot, drapeau } from './composants/dessins.js';
 import { bouton, vide, condition } from './composants/elements.js';
@@ -88,6 +88,7 @@ function contexte() {
     redessiner,
     agir: async (action, donnees) => {
       const r = await s.agir(action, donnees);
+      signalerSauvegarde();
       majCoquille();
       return r;
     },
@@ -324,6 +325,9 @@ const rubanApercu = () =>
     ([v, t]) => h`<option value="${v}"${s.scenario === v ? brut(' selected') : ''}>${t}</option>`,
   )}</select></label><a href="${lien('etats')}">États des écrans</a></div>`;
 
+/** L'action est faite, mais le navigateur n'a pas pu l'enregistrer : le joueur doit le savoir. */
+const signalerSauvegarde = () => s?.echecSauvegarde && f.avis(s.echecSauvegarde, 'mauvais');
+
 /* ---------- Continuer ---------- */
 async function continuer() {
   if (!s) return;
@@ -344,8 +348,10 @@ async function continuer() {
   }
   if (a?.type === 'match') return routeur.aller(lien(`match/${a.id}`));
   if (a?.type === 'saison') return routeur.aller(lien('bilan'));
-  await s.agir('avancer');
+  const r = await s.agir('avancer');
   if (s.arret?.type === 'match') f.avis('Jour de match');
+  else if (r?.matchs) f.avis(pluriel(r.matchs, 'rencontre jouée', 'rencontres jouées'));
+  signalerSauvegarde();
   majCoquille();
   redessiner();
 }

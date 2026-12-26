@@ -5,10 +5,13 @@
 import { stockage } from './stockage.js';
 
 export const FORMAT = 'fm509-carriere';
-export const VERSION = 1;
+export const VERSION = 2;
 export const DEBUT = { saison: '2026-2027', date: '2026-07-01' };
 /** MIGRATIONS[n] transforme une copie de la version n en version n + 1. */
-const MIGRATIONS = {};
+const MIGRATIONS = {
+  /* 1 → 2 : la saison (calendrier et résultats) entre dans la sauvegarde. Elle est créée à l'ouverture. */
+  1: (s) => ({ ...s, donnees: { ...(s.donnees ?? {}), saison: null } }),
+};
 
 export class ErreurSauvegarde extends Error {}
 const refuser = (m) => {

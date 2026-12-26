@@ -6,15 +6,15 @@ Jeu de gestion de football, dans le navigateur. Projet à deux, chacun avec son 
 
 ## Avancement
 
-| Partie                                                                                                                     | État                                                       |
-| -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Introduction, menu principal, paramètres, personnalisation, crédits                                                        | Fonctionne                                                 |
-| Carrières : créer, reprendre, renommer, copier, exporter, importer, supprimer                                              | Fonctionne                                                 |
-| Choix du club, effectif, fiches, comparaison, clubs, compétitions, palmarès, recherche, budget annuel                      | Fonctionne avec la base de données, en lecture             |
-| Tactique : composition, consignes, tireurs, tactiques enregistrées                                                         | Fonctionne et se sauvegarde ; aucun match de saison encore |
-| Match amical en direct, mi-temps, bilan                                                                                    | Fonctionne                                                 |
-| Calendrier, résultats, classement évolutif, bouton « Continuer »                                                           | Écrans prêts, visibles dans l'aperçu ; métier à écrire     |
-| Offres et contrats, messagerie, entraînement, blessures, staff, académie, comptes mensuels, chiffres et bilan de la saison | Écrans prêts, visibles dans l'aperçu ; métier à écrire     |
+| Partie                                                                                                                                              | État                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Introduction, menu principal, paramètres, personnalisation, crédits                                                                                 | Fonctionne                                                           |
+| Carrières : créer, reprendre, renommer, copier, exporter, importer, supprimer                                                                       | Fonctionne                                                           |
+| Choix du club, effectif, fiches, comparaison, clubs, compétitions, palmarès, recherche, budget annuel                                               | Fonctionne avec la base de données, en lecture                       |
+| Tactique : composition, consignes, tireurs, tactiques enregistrées                                                                                  | Fonctionne, se sauvegarde et sert aux matchs de la saison            |
+| Match amical en direct, mi-temps, bilan                                                                                                             | Fonctionne                                                           |
+| Bouton « Continuer » : calendrier, matchs du club, résultats des dix championnats, classements, buteurs, chiffres, bilan                            | Fonctionne pour la saison 2026-2027, du 1er juillet au dernier match |
+| Saison suivante, coupes, barrages, offres et contrats, messagerie, entraînement, fatigue, blessures, suspensions, staff, académie, comptes mensuels | Métier à écrire ; la plupart des écrans sont visibles dans l'aperçu  |
 
 L'aperçu (« Voir l'interface ») montre tous les écrans avec des données fictives. Il existe avec `npm run dev`, et reste absent du site construit, sauf avec `VITE_APERCU=1 npm run build`.
 
@@ -44,6 +44,7 @@ npm run dev
 src/
   moteur/      le match, sans aucun accès à la page
   donnees/     base de données, notes sur 100, carrières, lien avec le moteur
+  saison/      calendrier, résultats rapides, classement, sans aucun accès à la page
   interface/   menus, carrière et écrans de gestion
   apercu/      monde fictif de l'aperçu, pour le développement
   affichage/   terrain, bandeau, vitesse, bilan, choix des équipes

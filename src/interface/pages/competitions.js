@@ -2,7 +2,7 @@
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
-import { date, nombre, pluriel, signe } from '../noyau/format.js';
+import { date, nombre, pluriel, signe, ordinal } from '../noyau/format.js';
 import { drapeau, ecusson, nomPays, trace, trophee } from '../composants/dessins.js';
 import {
   bouton,
@@ -129,7 +129,7 @@ export function competition(ctx) {
   const parJournee = (l) => {
     const g = new Map();
     for (const m of l) g.set(m.journee, [...(g.get(m.journee) || []), m]);
-    return h`<div class="journees">${[...g].slice(0, Number(q.max) || 6).map(([n, ms]) => carte(ms[0].tour || `${n}e journée`, h`<div class="liste-matchs">${ms.map((m) => ligneMatch(s, m))}</div>`, { action: h`<a class="lien-carte" href="${lien(`journee/${c.id}/${n}`)}">Ouvrir${icone('faChevronRight')}</a>` }))}</div>${g.size > (Number(q.max) || 6) && h`<div class="suite">${bouton('Afficher plus', { action: 'plus', id: (Number(q.max) || 6) + 6 })}</div>`}`;
+    return h`<div class="journees">${[...g].slice(0, Number(q.max) || 6).map(([n, ms]) => carte(ms[0].tour || `${ordinal(n, 're')} journée`, h`<div class="liste-matchs">${ms.map((m) => ligneMatch(s, m))}</div>`, { action: h`<a class="lien-carte" href="${lien(`journee/${c.id}/${n}`)}">Ouvrir${icone('faChevronRight')}</a>` }))}</div>${g.size > (Number(q.max) || 6) && h`<div class="suite">${bouton('Afficher plus', { action: 'plus', id: (Number(q.max) || 6) + 6 })}</div>`}`;
   };
   const vues = {
     tableau: () => {
@@ -140,7 +140,10 @@ export function competition(ctx) {
         ? h`${filtres(
             choix(
               'journee',
-              [['', 'Actuelle'], ...Array.from({ length: max }, (_, i) => [max - i, `${max - i}e journée`])],
+              [
+                ['', 'Actuelle'],
+                ...Array.from({ length: max }, (_, i) => [max - i, `${ordinal(max - i, 're')} journée`]),
+              ],
               q.journee,
               'Après la',
             ),

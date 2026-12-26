@@ -1,5 +1,8 @@
 /** Prépare un club de l'interface pour le moteur de match, sans rien changer au moteur. */
 import { FRANCE } from '../../donnees/equipes/france.js';
+import { notesMoteur, traits } from '../../donnees/adaptateurs/adaptateurMoteur.js';
+import { VERS_MOTEUR } from '../../donnees/configuration/postes.js';
+import { replier, CLES_ATTRIBUTS } from '../../donnees/configuration/attributs.js';
 import { FORMATIONS } from '../tactique/formations.js';
 import { affecter, CONSIGNES } from '../tactique/composition.js';
 
@@ -69,15 +72,77 @@ function fiche(j, slot) {
         ];
   return { slot, num: j.numero, name: j.court, a: t, tr: {}, ref: j.id };
 }
+/** Douze remplaçants : un gardien, un joueur par poste, puis les meilleurs restants. */
+export function bancDeMatch(compo, joueurDe, n = 12) {
+  const valeur = (j) => j.niveau ?? Math.log10(j.valeur || 1) * 10,
+    libres = compo.banc
+      .map(joueurDe)
+      .filter((j) => j && !j.blessure && !j.suspendu)
+      .sort((a, b) => valeur(b) - valeur(a)),
+    r = [];
+  for (const poste of ['G', 'DC', 'MC', 'BU', 'DD', 'DG', 'MDC', 'MOC', 'AD', 'AG']) {
+    const j = libres.find((x) => !r.includes(x) && (x.poste === poste || x.autresPostes?.includes(poste)));
+    if (j) r.push(j);
+  }
+  for (const j of libres) if (r.length < n && j.poste !== 'G' && !r.includes(j)) r.push(j);
+  return r.slice(0, n);
+}
+/**
+ * Notre équipe avec les notes de la base : le onze, le banc et les consignes du joueur remplacent le choix automatique.
+ * `base` est l'équipe préparée par l'adaptateur de la base ; `origines` : Map identifiant → fiche de la base.
+ */
+export function equipeChoisie(base, compo, joueurDe, origines) {
+  const tit = compo.xi.map(joueurDe);
+  if (tit.length !== 11 || tit.some((j) => !j)) throw new Error('La composition est incomplète.');
+  const parPlace = affecter(
+      tit,
+      PLACES.map(([, poste]) => ({ poste })),
+    ).map(joueurDe),
+    banc = bancDeMatch(compo, joueurDe),
+    feuille = [...parPlace, ...banc],
+    pris = new Set();
+  const nom = (j) => (feuille.filter((x) => x.court === j.court).length === 1 ? j.court : j.nom);
+  const numero = (j) => {
+    let n = j.numero;
+    if (!n || pris.has(n)) for (n = 30; pris.has(n) || feuille.some((x) => x.numero === n);) n++;
+    pris.add(n);
+    return n;
+  };
+  const fiche = (j, slot, place, gardien) => {
+    const o = origines.get(j.id),
+      notes = replier(o.caracteristiques),
+      pied = o.identite.piedFort ?? (['DG', 'MG'].includes(j.poste) ? 'G' : 'D');
+    return {
+      slot,
+      num: numero(j),
+      name: nom(j),
+      a: notesMoteur(notes, gardien ? 'GK' : 'CM', pied),
+      tr: traits(notes, place, j.id),
+      ref: j.id,
+    };
+  };
+  const tireur = joueurDe(compo.tireurs?.penalties?.[0]),
+    penalty = (j) => replier(origines.get(j.id).caracteristiques)[CLES_ATTRIBUTS.indexOf('penaltys')];
+  return {
+    ...base,
+    tireur: nom(
+      tireur && tit.includes(tireur) ? tireur : parPlace.slice(1).reduce((a, b) => (penalty(b) > penalty(a) ? b : a)),
+    ),
+    plan: planDepuis(compo.consignes),
+    xi: parPlace.map((j, i) => fiche(j, PLACES[i][0], PLACES[i][0], !i)),
+    bench: banc.map((j) => {
+      const p = origines.get(j.id).profilSportif,
+        slots = [...new Set([p.postePrincipal, ...(p.postesSecondaires ?? [])].flatMap((x) => VERS_MOTEUR[x] ?? []))];
+      return fiche(j, slots.join(' '), slots[0], j.poste === 'G');
+    }),
+  };
+}
 export function versMoteur(club, compo, joueurDe, consignes, tenue) {
   const tit = compo.xi.map(joueurDe),
     places = PLACES.map(([, poste]) => ({ poste }));
   if (tit.some((j) => !j) || tit.length !== 11) throw new Error('La composition est incomplète.');
   const parPlace = affecter(tit, places).map(joueurDe);
-  const banc = compo.banc
-    .map(joueurDe)
-    .filter((j) => j && !j.blessure && !j.suspendu)
-    .slice(0, 12);
+  const banc = bancDeMatch(compo, joueurDe);
   const tireur = joueurDe(compo.tireurs?.penalties?.[0]);
   const t = tenue || club.tenue;
   const libre = [...tit]
@@ -104,7 +169,7 @@ export const formationConnue = (f) => Boolean(FORMATIONS[f]);
 /** Compte rendu lisible par les écrans, tiré du bilan du moteur sans recalcul. */
 export function compteRendu(m, equipes) {
   const s = m.summary(),
-    refs = equipes.map((e) => new Map([...e.xi, ...e.bench].map((f) => [f.name, f.ref ?? null])));
+    refs = equipes.map((e) => new Map([...e.xi, ...e.bench].map((f) => [f.name, f.ref ?? f.tr?.cle ?? null])));
   return {
     score: [...s.score],
     homme: s.best

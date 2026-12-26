@@ -364,6 +364,65 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('heading', { level: 1, name: 'Tactique' }).waitFor();
     }));
 
+  test('carrière : « Continuer » mène au match, le résultat compte et survit au rechargement', () =>
+    ouvrir('#/nouvelle', { prefs: suivreEcran }, async (p) => {
+      p.setDefaultTimeout(20000);
+      await p.getByRole('button', { name: /^France/ }).click();
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByLabel('Nom du manager').fill('Alex Test');
+      await p.getByLabel('Âge').fill('40');
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
+      const continuer = p.locator('.btn.continuer'),
+        calme = () => p.waitForFunction(() => !document.querySelector('.continuer.charge'));
+      for (let k = 0; k < 9 && !/\/match\//.test(chemin(p)); k++) {
+        await continuer.dblclick();
+        await calme();
+        await p.waitForTimeout(150);
+      }
+      assert.match(chemin(p), /\/match\//);
+      /* sans composition, le match ne peut pas commencer */
+      assert.ok(await p.locator('.btn', { hasText: 'Entrer sur le terrain' }).isDisabled());
+      await p.getByRole('button', { name: 'Composition rapide' }).click();
+      await p.getByRole('link', { name: 'Entrer sur le terrain' }).click();
+      await p.frameLocator('iframe').locator('#lancer').click();
+      await jouerJusqua(p, 'mi-temps');
+      await p.locator('dialog').getByRole('button', { name: 'Reprendre le match' }).click();
+      await jouerJusqua(p, 'fin');
+      await p.getByRole('heading', { level: 1, name: /Victoire|Match nul|Défaite/ }).waitFor();
+      await p.getByRole('link', { name: 'Rapport complet' }).click();
+      await p.getByRole('heading', { level: 1, name: /Rapport/ }).waitFor();
+      await aller(p, '#/carriere/quartier');
+      await continuer.click();
+      await p.getByText(/rencontres jouées/).waitFor();
+      const jour = await p.locator('.barre-date').innerText();
+      await p.reload();
+      await p.locator('.bande-resultats a').waitFor();
+      assert.equal(await p.locator('.barre-date').innerText(), jour);
+      for (const r of [
+        ...RUBRIQUES,
+        'calendrier?vue=liste',
+        'calendrier?mois=2026-08',
+        'competition/L00005',
+        'competition/L00001?onglet=statistiques',
+        'competition/L00001?onglet=resultats',
+        'journee/L00005/1',
+        'rapport/L00001-1-1',
+        'club/C000100',
+        'palmares',
+        'manager?onglet=statistiques',
+      ]) {
+        await aller(p, `#/carriere/${r}`);
+        await p.locator('#page h1').first().waitFor({ state: 'attached' });
+        await p.waitForFunction(() => !document.querySelector('#page .rotor'));
+        assert.doesNotMatch(await p.locator('#page').innerText(), /undefined|NaN|null|\[object|introuvable|inconnu/, r);
+        assert.deepEqual(await p.evaluate(controler), { contraste: [], sansNom: [], largeur: 0 }, r);
+      }
+    }));
+
   test('base illisible : le jeu le dit et permet de réessayer', async () => {
     const contexte = await navigateur.newContext(),
       p = await contexte.newPage();

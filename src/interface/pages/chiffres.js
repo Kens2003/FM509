@@ -82,7 +82,7 @@ export function chiffres(ctx) {
         { nom: 'Défaites', v: x.d, cls: 'p-rouge' },
       ],
       { titre: nom },
-    )}<p class="doux">${nombre(x.bp / x.mj, 2)} but marqué et ${nombre(x.bc / x.mj, 2)} encaissé par match</p></div>`;
+    )}<p class="doux">Par match : ${nombre(x.bp / x.mj, 2)} marqués, ${nombre(x.bc / x.mj, 2)} encaissés</p></div>`;
   /* Les plus utilisés viennent des minutes réellement jouées dans le périmètre. */
   const minutes = new Map();
   for (const m of l)
@@ -116,7 +116,7 @@ export function chiffres(ctx) {
     if (!t.length) return carte(nom, vide('faChartSimple', 'Rien à afficher.'), { ic });
     return carte(
       nom,
-      h`<div class="premier" data-joueur="${t[0].j.id}">${maillot(c.tenue, t[0].j.numero, { taille: 68 })}<div>${lienJoueur(t[0].j)}<small>${t[0].j.poste} · ${t[0].n} matchs</small></div><strong>${nombre(t[0].v, dec)}</strong></div><ol class="rang-liste" start="2">${t.slice(1).map((x, k) => h`<li><i>${k + 2}</i>${lienJoueur(x.j)}<small>−${nombre(t[0].v - x.v, dec)}</small><b>${nombre(x.v, dec)}</b></li>`)}</ol>`,
+      h`<div class="premier" data-joueur="${t[0].j.id}">${maillot(c.tenue, t[0].j.numero, { taille: 68 })}<div>${lienJoueur(t[0].j)}<small>${t[0].j.poste} · ${t[0].n} matchs</small></div><strong>${nombre(t[0].v, dec)}</strong></div><ol class="rang-liste" start="2">${t.slice(1).map((x, k) => h`<li><i>${k + 2}</i>${lienJoueur(x.j)}<small>${x.v === t[0].v ? '=' : `−${nombre(t[0].v - x.v, dec)}`}</small><b>${nombre(x.v, dec)}</b></li>`)}</ol>`,
       { ic },
     );
   };

@@ -5,7 +5,7 @@
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
-import { ABSENT, date, nombre, pluriel } from '../noyau/format.js';
+import { ABSENT, date, nombre, pluriel, ordinal } from '../noyau/format.js';
 import { ecusson, drapeau, maillot, miniTerrain, trace } from '../composants/dessins.js';
 import {
   bouton,
@@ -25,9 +25,9 @@ import {
   tableau,
   puce,
 } from '../composants/elements.js';
-import { versMoteur, compteRendu } from '../match/adaptateur.js';
+import { bancDeMatch, versMoteur, compteRendu } from '../match/adaptateur.js';
 import { controler, postesDe, inhabituel, STYLES } from '../tactique/composition.js';
-import { compoCourante, pointsFormation } from './tactique.js';
+import { compoCourante, compositionRapide, pointsFormation } from './tactique.js';
 import { FRANCE } from '../../donnees/equipes/france.js';
 import { BRESIL } from '../../donnees/equipes/bresil.js';
 import { Match } from '../../moteur/match.js';
@@ -88,15 +88,16 @@ function dossier(ctx, id) {
     clubs,
     nous,
     comp: s.competition(m.comp).nom,
-    tour: m.tour || `${m.journee}e journée`,
+    tour: m.tour || `${ordinal(m.journee, 're')} journée`,
     quand: `${date(m.date, 'longue')}${m.heure ? `, ${m.heure}` : ''}`,
     lieu: m.neutre ? 'Terrain neutre' : clubs[0].stade ? `${clubs[0].stade.nom}, ${clubs[0].ville}` : null,
     cr: m.cr,
     tab: m.tab,
     equipes: () => {
       const de = (x) => s.joueur(x),
-        n = compoCourante(s),
-        a = s.compoAdverse(clubs[1 - nous].id),
+        n = compoCourante(s);
+      if (s.equipesDuMatch) return s.equipesDuMatch(m, n);
+      const a = s.compoAdverse(clubs[1 - nous].id),
         pareil = clubs[0].tenue.principale === clubs[1].tenue.principale;
       return [0, 1].map((i) =>
         versMoteur(
@@ -137,6 +138,10 @@ export function jourDeMatch(ctx, id = ctx.id) {
     entete: h`<h1 class="invisible" tabindex="-1">${d.clubs[0].nom} contre ${d.clubs[1].nom}</h1>`,
     corps: s ? corps : cadre('Match amical', corps),
     actions: {
+      composer: async () => {
+        await ctx.agir('compo', compositionRapide(s, c));
+        ctx.redessiner();
+      },
       voirCompo: () => document.querySelector('#composition')?.scrollIntoView({ behavior: 'smooth' }),
       simuler: async () => {
         const f = ctx.fenetre({
@@ -174,18 +179,14 @@ function avantMatch(ctx, d, c) {
     h`<div class="compo-avant">${miniTerrain(pointsFormation(c.formation, c, s), { titre: `Composition en ${c.formation}`, cls: 'moyen' })}<div><ol class="feuille">${c.xi.map(
       (id, i) => {
         const j = de(id);
-        return h`<li><abbr title="Poste">${postes[i].poste}</abbr>${j ? h`${maillot(s.monClub.tenue, j.numero, { taille: 26 })}${lienJoueur(j)}${inhabituel(j, postes[i].poste) && h`<span class="ton-moyen" title="Poste inhabituel">${icone('faTriangleExclamation')}</span>`}${condition(j)}` : h`<span class="ton-mauvais">Place vide</span>`}</li>`;
+        return h`<li><abbr title="Poste">${postes[i].poste}</abbr>${j ? h`${maillot(s.monClub.tenue, j.numero, { taille: 26 })}${lienJoueur(j)}${inhabituel(j, postes[i].poste) && h`<span class="ton-moyen" title="Poste inhabituel">${icone('faTriangleExclamation')}</span>`}${s.suitLaSante && condition(j)}` : h`<span class="ton-mauvais">Place vide</span>`}</li>`;
       },
-    )}</ol></div><div><h3>Banc</h3><ul class="feuille">${c.banc
-      .map(de)
-      .filter((j) => !indisponible(j))
-      .slice(0, 9)
-      .map(
-        (j) => h`<li><abbr>${j.poste}</abbr>${lienJoueur(j, j.court)}${condition(j)}</li>`,
-      )}</ul></div></div>${avis.length > 0 && h`<p class="alerte">${icone('faTriangleExclamation')}${pluriel(avis.length, 'joueur')} hors poste habituel. Le match peut se jouer.</p>`}<p class="doux">Consignes : ${STYLES[c.consignes.style]?.nom ?? 'personnalisées'}. En match, les onze titulaires se répartissent selon l’organisation en 4-2-3-1.</p><div class="rang">${bouton('Modifier la tactique', { href: lien(`tactique?match=${d.id}`), icone: 'faChessBoard' })}${bouton('Confirmer la composition', { href: lienDe(d, 'direct'), genre: 'fort', icone: 'faCheck', raison: d.m.date !== s.date ? `Le coup d’envoi est prévu le ${date(d.m.date)}.` : c.xi.includes(null) ? 'Une place reste vide.' : controler(c, de, indisponible).erreurs[0] })}</div>`,
+    )}</ol></div><div><h3>Banc</h3><ul class="feuille">${bancDeMatch(c, de).map(
+      (j) => h`<li><abbr>${j.poste}</abbr>${lienJoueur(j, j.court)}${s.suitLaSante && condition(j)}</li>`,
+    )}</ul></div></div>${avis.length > 0 && h`<p class="alerte">${icone('faTriangleExclamation')}${pluriel(avis.length, 'joueur')} hors poste habituel. Le match peut se jouer.</p>`}<p class="doux">Consignes : ${STYLES[c.consignes.style]?.nom ?? 'personnalisées'}. En match, les onze titulaires se répartissent selon l’organisation en 4-2-3-1.</p><div class="rang">${c.xi.includes(null) ? bouton('Composition rapide', { action: 'composer', icone: 'faWandMagicSparkles' }) : ''}${bouton('Modifier la tactique', { href: lien(`tactique?match=${d.id}`), icone: 'faChessBoard' })}${bouton('Confirmer la composition', { href: lienDe(d, 'direct'), genre: 'fort', icone: 'faCheck', raison: d.m.date !== s.date ? `Le coup d’envoi est prévu le ${date(d.m.date)}.` : c.xi.includes(null) ? 'Une place reste vide.' : controler(c, de, indisponible).erreurs[0] })}</div>`,
     { ic: 'faShirt', sous: c.formation },
   )}</div>
-  <div class="c4">${carte('L’adversaire', h`<div class="adversaire">${ecusson(adv, 54)}<div><b>${nomDe(adv)}</b><p>${cl?.mj ? `${cl.place}e, ${pluriel(cl.pts, 'point')}` : s.competition(adv.comp)?.nom}</p>${forme(s.forme(adv.id))}</div></div><h3>Joueurs clés</h3>${cles.length ? h`<ul class="simple">${cles.map((x) => h`<li>${maillot(adv.tenue, x.j.numero, { taille: 26 })}${lienJoueur(x.j)}<small>${x.j.poste}</small><b class="note">${nombre(x.v, 2)}</b></li>`)}</ul>` : h`<p class="doux">Aucune note cette saison.</p>`}<h3>Formation habituelle</h3><p>${f || ABSENT}</p>${a && b && h`<h3>Par match</h3>${duel('Buts marqués', a.bp / a.mj, b.bp / b.mj, { dec: 1 })}${duel('Buts encaissés', a.bc / a.mj, b.bc / b.mj, { dec: 1 })}${duel('Tirs', a.tirs / a.mj, b.tirs / b.mj, { dec: 1 })}`}`, { ic: 'faBinoculars' })}</div></div>`;
+  <div class="c4">${carte('L’adversaire', h`<div class="adversaire">${ecusson(adv, 54)}<div><b>${nomDe(adv)}</b><p>${cl?.mj ? `${ordinal(cl.place, 'er')}, ${pluriel(cl.pts, 'point')}` : s.competition(adv.comp)?.nom}</p>${forme(s.forme(adv.id))}</div></div><h3>Joueurs clés</h3>${cles.length ? h`<ul class="simple">${cles.map((x) => h`<li>${maillot(adv.tenue, x.j.numero, { taille: 26 })}${lienJoueur(x.j)}<small>${x.j.poste}</small><b class="note">${nombre(x.v, 2)}</b></li>`)}</ul>` : h`<p class="doux">Aucune note cette saison.</p>`}<h3>Formation habituelle</h3><p>${f || ABSENT}</p>${a && b && h`<h3>Par match</h3>${duel('Buts marqués', a.bp / a.mj, b.bp / b.mj, { dec: 1 })}${duel('Buts encaissés', a.bc / a.mj, b.bc / b.mj, { dec: 1 })}${duel('Tirs', a.tirs / a.mj, b.tirs / b.mj, { dec: 1 })}`}`, { ic: 'faBinoculars' })}</div></div>`;
 }
 
 /* ---------- Pendant ---------- */

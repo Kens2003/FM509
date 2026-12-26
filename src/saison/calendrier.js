@@ -1,0 +1,146 @@
+/**
+ * Calendrier d'un championnat aller-retour. C'est un calendrier propre au jeu : seuls le nombre de journées, la date
+ * de début et la date de fin viennent du règlement. Même graine, même calendrier. Aucun accès à la page.
+ */
+import { generateur } from '../donnees/services/hasard.js';
+import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
+
+export function melanger(liste, R) {
+  const l = [...liste];
+  for (let i = l.length - 1; i > 0; i--) {
+    const k = Math.floor(R() * (i + 1));
+    [l[i], l[k]] = [l[k], l[i]];
+  }
+  return l;
+}
+/** 0 = lundi, 5 = samedi. */
+export const jourSemaine = (d) => ((joursEntre('2026-06-29', d) % 7) + 7) % 7;
+
+/** Tours d'un aller simple pour n places : la place n - 1 est fixe, les autres tournent. [reçoit, se déplace] */
+function tours(n) {
+  const m = n - 1;
+  return Array.from({ length: m }, (_, t) =>
+    Array.from({ length: n / 2 }, (_, i) => {
+      if (!i) return t % 2 ? [t, m] : [m, t];
+      const a = (t + i) % m,
+        b = (t - i + m) % m;
+      return i % 2 ? [a, b] : [b, a];
+    }),
+  );
+}
+/** Deux clubs d'un même stade reçoivent leurs places de façon à ne jamais recevoir le même jour. */
+function repartir(clubs, stadeDe, R) {
+  const n = clubs.length,
+    T = tours(n),
+    recoit = Array.from({ length: n }, (_, p) => T.map((t) => t.some(([a]) => a === p))),
+    places = Array(n).fill(null),
+    libres = new Set(places.keys()),
+    parStade = new Map();
+  for (const id of clubs) {
+    const st = stadeDe(id);
+    if (st) parStade.set(st, [...(parStade.get(st) ?? []), id]);
+  }
+  for (const duo of [...parStade.values()].filter((x) => x.length === 2)) {
+    const l = melanger(libres, R);
+    for (const a of l) {
+      const b = l.find((x) => x !== a && recoit[a].every((v, t) => v !== recoit[x][t]));
+      if (b === undefined) continue;
+      [places[a], places[b]] = duo;
+      libres.delete(a);
+      libres.delete(b);
+      break;
+    }
+  }
+  const reste = melanger(
+    clubs.filter((id) => !places.includes(id)),
+    R,
+  );
+  return places.map((id) => id ?? reste.pop());
+}
+
+/** Une fin connue au mois près est placée au premier dimanche de ce mois. */
+function dateComplete(d) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  let x = `${d.slice(0, 7)}-01`;
+  while (jourSemaine(x) !== 6) x = ajouterJours(x, 1);
+  return x;
+}
+
+/** Les week-ends retenus, puis les mercredis nécessaires, dans l'ordre. */
+export function creneaux(debut, fin, n) {
+  /* samedi du week-end qui contient la date, du vendredi au lundi */
+  const j = jourSemaine(debut),
+    premier = ajouterJours(debut, j === 0 ? -2 : 5 - j),
+    jf = jourSemaine(fin),
+    dernier = ajouterJours(fin, jf === 0 ? -2 : 5 - jf),
+    a = debut.slice(0, 4),
+    b = String(+a + 1);
+  let l = [];
+  for (let d = premier; d <= dernier; d = ajouterJours(d, 7)) l.push(d);
+  /* trêves internationales : dernier week-end de septembre, premier d'octobre, deuxième de novembre, dernier de mars */
+  const pause = (d) => {
+    const m = d.slice(5, 7),
+      k = +d.slice(8);
+    return (m === '09' && k > 23) || (m === '10' && k < 8) || (m === '11' && k > 7 && k < 15) || (m === '03' && k > 24);
+  };
+  l = l.filter((d) => !pause(d));
+  /* repos d'hiver, tant qu'il reste assez de week-ends */
+  const hiver = l
+    .filter((d) => d > `${a}-12-15` && d < `${b}-01-31`)
+    .sort((x, y) => Math.abs(joursEntre(`${a}-12-30`, x)) - Math.abs(joursEntre(`${a}-12-30`, y)));
+  while (l.length > n && hiver.length) {
+    const d = hiver.shift();
+    l = l.filter((x) => x !== d);
+  }
+  while (l.length > n) l.splice(Math.floor(l.length / 2), 1);
+  const r = l.map((date) => ({ date, semaine: false })),
+    manque = n - l.length;
+  if (manque > 0) {
+    const semaines = l.slice(1, -2).filter((d) => l.includes(ajouterJours(d, 7)));
+    if (semaines.length < manque) throw new Error('Pas assez de dates entre le début et la fin du championnat.');
+    for (let k = 0; k < manque; k++) {
+      const d = semaines[Math.floor(((k + 0.5) * semaines.length) / manque)];
+      r.push({ date: ajouterJours(d, 4), semaine: true });
+    }
+  }
+  return r.sort((x, y) => (x.date < y.date ? -1 : 1));
+}
+const HEURES = { 4: ['20:45'], 5: ['15:00', '17:00', '19:00', '21:00'], 6: ['13:00', '15:00', '17:00', '20:45'] };
+
+/** Toutes les rencontres, dans l'ordre des journées. */
+export function creerCalendrier({ id, clubs, debut, fin, journees }, graine, stadeDe = () => null) {
+  const n = clubs.length;
+  if (n < 2 || n % 2 || journees !== 2 * (n - 1))
+    throw new Error(`Format non pris en charge : ${n} clubs, ${journees} journées`);
+  const R = generateur(graine, 'calendrier', id),
+    places = repartir(clubs, stadeDe, R),
+    aller = tours(n),
+    toutes = [...aller, ...aller.map((t) => t.map(([a, b]) => [b, a]))],
+    terme = dateComplete(fin),
+    dates = creneaux(debut, terme, journees);
+  return toutes.flatMap((paires, k) => {
+    const { date, semaine } = dates[k],
+      fermeture = k === journees - 1,
+      apresSemaine = dates[k - 1]?.semaine && joursEntre(dates[k - 1].date, date) < 7;
+    return melanger(paires, R).map(([a, b], i) => {
+      let d = date,
+        heure = ['19:00', '21:00'][i % 2];
+      if (fermeture) [d, heure] = [terme, '21:00'];
+      else if (!semaine) {
+        const jour = i === 0 && !apresSemaine ? 4 : i <= n / 4 ? 5 : 6;
+        d = ajouterJours(date, jour - 5);
+        if (d < debut) d = debut;
+        heure = HEURES[jourSemaine(d)]?.[i % HEURES[jourSemaine(d)].length] ?? '20:45';
+      }
+      return {
+        id: `${id}-${k + 1}-${i + 1}`,
+        comp: id,
+        journee: k + 1,
+        date: d,
+        heure,
+        dom: places[a],
+        ext: places[b],
+      };
+    });
+  });
+}

@@ -109,6 +109,7 @@ export const competition = (c, e) => ({
   clubs: [...e.clubs],
   zones: zones(e),
   points: e.points,
+  departage: e.departage,
   journees: e.nombreJournees,
   debut: e.dateDebut,
   fin: e.dateFin,

@@ -12,9 +12,10 @@
 - [x] Écran d'effectif et choix du onze
 - [x] Écran de tactique : formation et consignes enregistrées
 - [ ] Formation reliée au moteur (il garde aujourd'hui son organisation)
-- [ ] Calendrier, classement, résultats rapides des autres matchs
+- [x] Calendrier, classement, résultats rapides des autres matchs, bouton « Continuer » ([fonctionnement](saison.md))
+- [ ] Passage à la saison suivante : montées, relégations, barrages, fins de contrat
 - [x] Écran des sauvegardes
-- [ ] Carrière copiée avec `creerCarriere` dès que le temps avance
+- [ ] Carrière copiée avec `creerCarriere` avant le premier transfert (les résultats, eux, sont déjà dans la sauvegarde)
 
 ## Étape 2 : la gestion
 
@@ -26,5 +27,5 @@
 
 - [ ] Centre de formation, recruteurs, staff
 - [ ] Moral et presse
-- [ ] Coupes et plusieurs championnats
+- [ ] Coupes
 - [ ] Identités fictives, à la toute fin du développement

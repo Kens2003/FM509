@@ -125,10 +125,11 @@ export function bilan(ctx) {
     star = s.joueur(b.joueurId),
     ss = star && s.statsJoueur(star.id),
     f = s.finances,
-    tr = s.transferts.filter((t) => t.de === c.id || t.vers === c.id),
+    tr = s.transferts.filter((t) => (t.de === c.id || t.vers === c.id) && t.date >= `${s.saison.slice(0, 4)}-07-01`),
     titres = s.palmares.filter((p) => p.saison === s.saison && p.clubId === c.id),
     formes = Object.entries(st.formations).sort((x, y) => y[1] - x[1]),
-    som = (k) => f.mois.reduce((t, m) => t + m[k], 0),
+    /* sans comptes mensuels, seul le budget annuel est connu */
+    som = (k) => (f?.mois ? f.mois.reduce((t, m) => t + m[k], 0) : (f?.[k] ?? null)),
     S = [
       ['resultats', 'Résultats'],
       ['joueurs', 'Joueurs'],
@@ -159,15 +160,15 @@ export function bilan(ctx) {
         formes.map(([nom, v], i) => ({ nom, v, fort: !i, texte: pluriel(v, 'match', 'matchs') })),
         { titre: 'Formations' },
       )}`,
-    )}${carte('Blessures en cours', s.medical.length ? h`<ul class="simple">${s.medical.map((m) => h`<li>${lienJoueur(s.joueur(m.joueurId))}<span>${m.type}</span><b>${gravite(m.gravite)[0]}</b></li>`)}</ul>` : h`<p class="doux">Aucun blessé en fin de saison.</p>`)}</div></div></section>
+    )}${carte('Blessures en cours', s.medical.length ? h`<ul class="simple">${s.medical.map((m) => h`<li>${lienJoueur(s.joueur(m.joueurId))}<span>${m.type}</span><b>${gravite(m.gravite)[0]}</b></li>`)}</ul>` : h`<p class="doux">${s.suitLaSante ? 'Aucun blessé en fin de saison.' : 'Suivi médical non disponible.'}</p>`)}</div></div></section>
     <section id="club"><h2 class="titre-groupe">Club</h2><div class="grille"><div class="c6">${carte(
       'Finances',
       h`${fiche([
-        ['Recettes', euros(som('totalR'))],
-        ['Dépenses', euros(som('totalD'))],
-        ['Masse salariale', salaire(f.salaires.utilise)],
-        ['Trésorerie finale', euros(f.tresorerie)],
-        ['Marge transferts', euros(f.transferts.initial - f.transferts.utilise)],
+        [f?.mois ? 'Recettes' : 'Recettes prévues au budget', euros(som('totalR'))],
+        [f?.mois ? 'Dépenses' : 'Dépenses prévues au budget', euros(som('totalD'))],
+        ['Masse salariale', salaire(f?.salaires.utilise ?? null)],
+        [f?.mois ? 'Trésorerie finale' : 'Trésorerie', euros(f?.tresorerie ?? null)],
+        ['Marge transferts', f ? euros(f.transferts.initial - f.transferts.utilise) : null],
       ])}`,
     )}</div><div class="c6">${carte('Mouvements', tr.length ? h`<ul class="simple">${tr.map((t) => h`<li>${icone(t.vers === c.id ? 'faArrowRight' : 'faArrowLeft')}${lienJoueur(s.joueur(t.joueurId))}<small>${s.club(t.vers === c.id ? t.de : t.vers).nom}</small><b>${t.montant ? euros(t.montant) : t.type}</b></li>`)}</ul>` : vide('faRightLeft', 'Aucun mouvement.'))}</div></div></section>
     <section id="objectifs"><h2 class="titre-groupe">Objectifs</h2>${objectifs(s)}</section>
@@ -216,11 +217,6 @@ export function saisonSuivante(ctx) {
   return {
     titre: 'Nouvelle saison',
     entete: h``,
-    corps: h`<section class="nouvelle-saison">${trace()}<p class="ns-avant">${s.saison}</p><h1 tabindex="-1">${b.prochaine}</h1><ol class="ns-frise"><li class="fait"><b>${date(s.date)}</b><span>Fin de l’exercice</span></li><li><b>${date(`${b.prochaine.slice(0, 4)}-06-30`)}</b><span>${pluriel(fins.length, 'contrat')} à échéance</span></li><li><b>${date(`${b.prochaine.slice(0, 4)}-07-01`)}</b><span>Ouverture de la saison</span></li></ol><footer>${bouton('Revoir le bilan', { href: lien('bilan') })}${bouton('Commencer la saison', { action: 'lancer', genre: 'fort', icone: 'faPlay' })}</footer></section>`,
-    actions: {
-      lancer: async () => {
-        throw new Error('Le passage à la saison suivante n’est pas encore disponible.');
-      },
-    },
+    corps: h`<section class="nouvelle-saison">${trace()}<p class="ns-avant">${s.saison}</p><h1 tabindex="-1">${b.prochaine}</h1><ol class="ns-frise"><li class="fait"><b>${date(s.date)}</b><span>Fin de l’exercice</span></li><li><b>${date(`${b.prochaine.slice(0, 4)}-06-30`)}</b><span>${pluriel(fins.length, 'contrat')} à échéance</span></li><li><b>${date(`${b.prochaine.slice(0, 4)}-07-01`)}</b><span>Ouverture de la saison</span></li></ol><footer>${bouton('Revoir le bilan', { href: lien('bilan') })}${bouton('Commencer la saison', { genre: 'fort', icone: 'faPlay', raison: 'Le passage à la saison suivante n’est pas encore disponible.' })}</footer></section>`,
   };
 }
