@@ -110,6 +110,9 @@ canvas {
   font-size: 24px;
   padding: 14px 24px 14px 18px;
 }
+footer[inert] {
+  opacity: 0.35;
+}
 footer {
   display: flex;
   justify-content: center;
@@ -180,6 +183,91 @@ button:focus-visible {
   background: var(--fond);
   overflow: auto;
   display: flex;
+}
+#choix {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--fond);
+  overflow: auto;
+  display: flex;
+}
+#choix form {
+  margin: auto;
+  width: min(720px, 100%);
+  padding: 16px;
+}
+#choix h2 {
+  font-size: 24px;
+  text-align: center;
+  margin-bottom: 18px;
+}
+.cotes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.cotes fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.cotes legend {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.cotes label {
+  display: block;
+  color: var(--doux);
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+.cotes select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--texte);
+  background: #1a2c23;
+  border: 1px solid var(--bord);
+  border-radius: 6px;
+}
+.cotes select:focus-visible {
+  outline: 3px solid #7fb0ff;
+  outline-offset: 2px;
+}
+.fiche-club {
+  color: var(--doux);
+  font-size: 14px;
+  min-height: 3em;
+}
+#choix .credit {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.7;
+}
+#choix .credit a {
+  color: inherit;
+}
+#choix-message {
+  min-height: 1.5em;
+  margin: 6px 0 12px;
+  text-align: center;
+}
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+@media (max-width: 480px) {
+  .cotes {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
 }
 #bilan > div {
   margin: auto;

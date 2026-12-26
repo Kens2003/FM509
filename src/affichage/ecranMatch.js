@@ -9,6 +9,7 @@ import { afficherBilan } from './bilan.js';
 const $ = (id) => document.getElementById(id);
 const graine = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
+/** equipes : les deux équipes de départ. Rend `changer`, qui prépare un match entre deux autres équipes. */
 export function lancerEcranMatch(equipes) {
   const terrain = creerTerrain($('terrain')),
     bandeau = creerBandeau($('bandeau')),
@@ -23,8 +24,14 @@ export function lancerEcranMatch(equipes) {
     aDessiner = true,
     entete = '';
 
-  $('nom-dom').textContent = equipes[0].code;
-  $('nom-ext').textContent = equipes[1].code;
+  function nommer() {
+    for (const [i, cote] of ['dom', 'ext'].entries()) {
+      $(`nom-${cote}`).textContent = equipes[i].code;
+      $(`nom-${cote}`).title = equipes[i].name;
+      $(`maillot-${cote}`).style.background = equipes[i].couleurs.maillot;
+    }
+  }
+  nommer();
 
   function majEntete() {
     const score = m.score.join(' – '),
@@ -43,7 +50,7 @@ export function lancerEcranMatch(equipes) {
     terrain.reset();
     commence = enCours = true;
     dernier = performance.now();
-    $('bilan').hidden = $('lancer').hidden = $('nouveau').hidden = true;
+    $('bilan').hidden = $('lancer').hidden = $('nouveau').hidden = $('equipes').hidden = true;
     $('pause').hidden = false;
     $('pause').textContent = 'Pause';
     vitesse.montrer(true);
@@ -52,7 +59,7 @@ export function lancerEcranMatch(equipes) {
     enCours = false;
     $('pause').hidden = true;
     vitesse.montrer(false);
-    $('nouveau').hidden = false;
+    $('nouveau').hidden = $('equipes').hidden = false;
     afficherBilan($('bilan'), m);
     $('nouveau').focus({ preventScroll: true });
   }
@@ -91,4 +98,20 @@ export function lancerEcranMatch(equipes) {
     aDessiner = true;
   }).observe($('scene'));
   requestAnimationFrame(image);
+
+  /** Remet le terrain au coup d'envoi avec deux nouvelles équipes ; le match attend « Lancer le match ». */
+  return function changer(nouvelles) {
+    equipes = nouvelles;
+    m = new Match(graine(), equipes);
+    enCours = commence = false;
+    entete = '';
+    bandeau.reset();
+    terrain.reset();
+    nommer();
+    majEntete();
+    aDessiner = true;
+    $('bilan').hidden = $('nouveau').hidden = true;
+    $('lancer').hidden = false;
+    $('lancer').focus({ preventScroll: true });
+  };
 }
