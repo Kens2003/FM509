@@ -518,7 +518,7 @@ input[type='range']::-moz-range-thumb {
 }
 .changements li {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto minmax(0, 118px);
+  grid-template-columns: 26px minmax(0, 1fr) auto minmax(0, 98px);
   padding: 5px 0;
   border-bottom: 1px solid var(--bord);
 }
