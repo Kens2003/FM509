@@ -1,0 +1,111 @@
+/** Fiche d'un club. */
+import { h } from '../noyau/html.js';
+import { lien } from '../noyau/routeur.js';
+import { nombre, pluriel, signe } from '../noyau/format.js';
+import { ecusson, maillot, drapeau, nomPays, trace, trophee } from '../composants/dessins.js';
+import {
+  carte,
+  vide,
+  fiche,
+  onglets,
+  ongletActif,
+  panneau,
+  tableau,
+  chiffre,
+  forme,
+  ligneMatch,
+} from '../composants/elements.js';
+import { COLONNES, attrsJoueur, filtrePoste, auPoste } from './effectif.js';
+
+const ONGLETS = [
+  ['presentation', 'Présentation'],
+  ['effectif', 'Effectif'],
+  ['calendrier', 'Calendrier'],
+  ['resultats', 'Résultats'],
+  ['statistiques', 'Statistiques'],
+  ['palmares', 'Palmarès'],
+];
+export function club(ctx) {
+  const { s } = ctx,
+    c = s.club(ctx.id);
+  if (!c || c.reference) return null;
+  const o = ongletActif(ctx, ONGLETS),
+    comp = s.competition(c.comp),
+    cl = comp && s.classement(comp.id)?.find((x) => x.clubId === c.id),
+    C = COLONNES(s),
+    titres = s.palmares.filter((p) => p.clubId === c.id),
+    connus = c.titres?.(s.date) ?? null,
+    nb = connus ? connus.reduce((t, x) => t + x.saisons.length, 0) : titres.length,
+    st = s.statsClub(c.id),
+    aVenir = s.prochains(c.id, 60);
+  const vues = {
+    presentation: () =>
+      h`<div class="grille"><div class="c4">${carte(
+        'Le club',
+        fiche([
+          ['Entraîneur', c.entraineur],
+          ['Fondation', c.fondation],
+          ['Ville', c.ville],
+          ['Stade', c.stade ? `${c.stade.nom}${c.stade.capacite ? `, ${nombre(c.stade.capacite)} places` : ''}` : null],
+        ]),
+      )}</div><div class="c4">${carte(
+        'Situation',
+        cl
+          ? h`${fiche([
+              ['Championnat', h`<a href="${lien('competition/' + comp.id)}">${comp.nom}</a>`],
+              ['Place', cl.mj ? `${cl.place} sur ${comp.clubs.length}` : 'Pas commencé'],
+              ['Points', cl.mj ? cl.pts : null],
+              ['Forme', forme(cl.forme)],
+            ])}`
+          : vide('faTableList', 'Classement non disponible.'),
+      )}</div><div class="c4">${carte('Maillots', h`<div class="tenues"><figure>${maillot(c.tenue, 10, { taille: 92 })}<figcaption>Domicile</figcaption></figure>${c.exterieur && h`<figure>${maillot(c.exterieur, 10, { taille: 92 })}<figcaption>Extérieur</figcaption></figure>`}</div>`)}</div>
+      ${c.precedentes?.length > 0 && h`<div class="c12">${carte('Saisons précédentes', h`<div class="tableau-cadre"><table class="tableau"><thead><tr><th>Saison</th><th>Championnat</th><th class="num">Place</th><th class="num">Matchs</th><th class="num">Points</th></tr></thead><tbody>${c.precedentes.filter((x) => x.saison < s.saison).map((x) => h`<tr><td class="nowrap">${x.saison}</td><td>${s.competition(x.comp)?.nom ?? 'Autre division'}</td><td class="num">${x.rang ?? '–'}</td><td class="num">${x.matchs ?? '–'}</td><td class="num"><b>${x.points ?? '–'}</b></td></tr>`)}</tbody></table></div>`)}</div>`}
+      <div class="c6">${carte(
+        'Derniers résultats',
+        h`<div class="liste-matchs">${s
+          .resultats(c.id, 5)
+          .reverse()
+          .map((m) => ligneMatch(s, m))}${!s.resultats(c.id, 1).length && vide('faFutbol', 'Aucun match joué.')}</div>`,
+      )}</div><div class="c6">${carte('Prochaines rencontres', h`<div class="liste-matchs">${aVenir.slice(0, 5).map((m) => ligneMatch(s, m))}${!aVenir.length && vide('faCalendarDays', 'Aucun match à venir.')}</div>`)}</div></div>`,
+    effectif: () =>
+      h`<div class="filtres">${filtrePoste(ctx.q)}</div>${tableau(
+        ctx,
+        [C.joueur, C.poste, C.age, C.nat, C.valeur, C.note, C.buts, C.contrat, C.menu],
+        s.effectif(c.id).filter((j) => auPoste(j, ctx.q.poste)),
+        { defaut: 'poste:asc', attrsLigne: attrsJoueur, legende: `Effectif de ${c.nom}` },
+      )}`,
+    calendrier: () =>
+      carte(
+        null,
+        aVenir.length
+          ? h`<div class="liste-matchs deux">${aVenir.map((m) => ligneMatch(s, m))}</div>`
+          : vide('faCalendarDays', 'Aucun match à venir.'),
+      ),
+    resultats: () =>
+      carte(
+        null,
+        s.resultats(c.id).length
+          ? h`<div class="liste-matchs deux">${s
+              .resultats(c.id)
+              .reverse()
+              .map((m) => ligneMatch(s, m))}</div>`
+          : vide('faFutbol', 'Aucun match joué cette saison.'),
+      ),
+    statistiques: () =>
+      st
+        ? h`<div class="chiffres">${chiffre('Matchs', st.mj)}${chiffre('Bilan', `${st.v} V ${st.n} N ${st.d} D`)}${chiffre('Buts pour', st.bp)}${chiffre('Buts contre', st.bc)}${chiffre('Différence', signe(st.bp - st.bc))}${chiffre('Matchs sans but encaissé', st.inviole)}${chiffre('Possession moyenne', st.possession, { suffixe: ' %' })}${chiffre('Tirs par match', st.tirs / st.mj, { dec: 1 })}</div>`
+        : vide('faChartSimple', 'Aucun match joué cette saison.'),
+    palmares: () =>
+      connus?.length
+        ? h`<div class="vitrine">${connus.map((t) => h`<div class="carte titre-gagne">${trophee('coupe', 72)}<b>${t.nom}</b><small>${pluriel(t.saisons.length, 'titre')} · dernier : ${t.saisons.at(-1)}</small></div>`)}</div>`
+        : titres.length
+          ? h`<div class="vitrine">${titres.map((p) => h`<a class="carte titre-gagne" href="${lien('competition/' + p.comp + '?onglet=historique')}">${trophee(s.competition(p.comp).type, 72)}<b>${s.competition(p.comp).nom}</b><small>${p.saison}</small></a>`)}</div>`
+          : vide('faTrophy', 'Aucun titre enregistré.'),
+  };
+  return {
+    titre: c.nom,
+    fil: [['Compétitions', 'competitions'], ...(comp ? [[comp.nom, 'competition/' + comp.id]] : [])],
+    entete: h`<header class="bandeau-club" style="--club:${c.tenue.principale}">${trace()}${ecusson(c, 84)}<div><h1 tabindex="-1">${c.nom}</h1><p>${drapeau(c.pays)} ${nomPays(c.pays)} · ${comp?.nom ?? 'Sans championnat'}${nb ? ` · ${pluriel(nb, 'titre')}` : ''}</p></div></header>`,
+    corps: h`${onglets(ONGLETS, o)}${panneau(vues[o](), o)}`,
+  };
+}

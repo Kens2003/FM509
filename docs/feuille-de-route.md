@@ -4,14 +4,17 @@
 
 - [x] Moteur de match n° 2, affichage vu de haut, vitesse, bilan
 - [x] Base de données des dix championnats, notes sur 100, choix de deux clubs ([documentation](base-de-donnees/README.md))
+- [x] Interface complète : menu, carrières, douze rubriques, aperçu en données fictives ([contrat](contrat-interface.md))
 - [x] Fondations des carrières : sauvegarde indépendante, transferts, prêts, progression, stockage dans le navigateur
 
 ## Étape 1 : une saison jouable
 
-- [ ] Écran d'effectif et choix du onze
-- [ ] Tactique : formation et consignes, reliées au moteur
+- [x] Écran d'effectif et choix du onze
+- [x] Écran de tactique : formation et consignes enregistrées
+- [ ] Formation reliée au moteur (il garde aujourd'hui son organisation)
 - [ ] Calendrier, classement, résultats rapides des autres matchs
-- [ ] Écran des sauvegardes (le stockage existe déjà)
+- [x] Écran des sauvegardes
+- [ ] Carrière copiée avec `creerCarriere` dès que le temps avance
 
 ## Étape 2 : la gestion
 

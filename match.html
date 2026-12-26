@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>FM509 · Match</title>
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <div id="score">
+          <i id="maillot-dom" style="background: var(--fra)"></i><span id="nom-dom">FRA</span><b id="pts">0 – 0</b
+          ><span id="nom-ext">BRE</span><i id="maillot-ext" style="background: var(--bre)"></i>
+        </div>
+        <div id="chrono">00:00</div>
+      </header>
+      <main id="scene">
+        <canvas id="terrain" role="img" aria-label="Terrain vu du dessus"></canvas>
+        <div id="bandeau" role="status" aria-live="polite"><i></i><span></span></div>
+        <section id="bilan" aria-label="Bilan du match" hidden></section>
+        <section id="choix" aria-label="Choix des équipes" hidden></section>
+      </main>
+      <footer>
+        <button id="lancer" class="fort">Lancer le match</button><button id="pause" hidden>Pause</button>
+        <div class="vit" id="vitesse" role="group" aria-label="Vitesse du match" hidden></div>
+        <button id="nouveau" class="fort" hidden>Nouveau match</button><button id="equipes">Choisir les équipes</button>
+      </footer>
+    </div>
+    <script type="module" src="/src/match.js"></script>
+  </body>
+</html>

@@ -448,3 +448,8 @@ th {
     transition: none;
   }
 }
+
+/* rencontre du calendrier : les deux équipes sont déjà fixées */
+.equipes-fixes #equipes {
+  display: none;
+}

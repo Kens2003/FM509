@@ -1,0 +1,450 @@
+.coquille {
+  min-height: 100dvh;
+}
+.evitement {
+  position: fixed;
+  left: 12px;
+  top: -60px;
+  z-index: 90;
+  background: var(--noir);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: var(--r1);
+}
+.evitement:focus {
+  top: 12px;
+}
+.lateral {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 40;
+  width: var(--lateral);
+  background: var(--blanc);
+  border-right: 1px solid var(--bord);
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  transition: width var(--moyen) var(--elan);
+}
+.lateral-logo {
+  display: flex;
+  align-items: center;
+  min-height: 68px;
+  padding: 0 12px;
+}
+.logo-court {
+  display: none;
+  font-size: 2.3rem;
+}
+.logo-court .logo-zero {
+  display: block;
+  margin: 0 auto;
+}
+.lateral nav {
+  display: grid;
+  gap: 2px;
+}
+.lateral nav a,
+.lateral-bas a,
+.lateral-bas button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-weight: 550;
+  white-space: nowrap;
+  transition: background var(--vite);
+}
+.lateral nav .ic,
+.lateral-bas .ic {
+  width: 20px;
+  height: 17px;
+}
+.lateral nav a > span,
+.lateral-bas span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lateral :is(a, button):hover:not(.lateral-logo) {
+  background: var(--pale-2);
+}
+.lateral [aria-current='page'] {
+  background: linear-gradient(90deg, var(--orange-moyen), var(--orange-doux) 70%);
+  font-weight: 700;
+}
+.lateral [aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--orange);
+}
+.lateral-bas {
+  margin-top: auto;
+  padding-top: 12px;
+  display: grid;
+  gap: 2px;
+}
+.lateral-bas::before {
+  content: '';
+  height: 1px;
+  margin: 0 12px 8px;
+  background: var(--bord);
+}
+.reduire {
+  color: var(--texte-2);
+}
+.reduire .ic {
+  transition: rotate var(--moyen);
+}
+.pastille {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--orange);
+  color: var(--noir);
+  font-size: 0.75rem;
+  font-weight: 750;
+  line-height: 20px;
+  text-align: center;
+}
+.principal {
+  margin-left: var(--lateral);
+  min-width: 0;
+  transition: margin-left var(--moyen) var(--elan);
+}
+.barre {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 68px;
+  padding: 0 var(--e6);
+  background: rgb(255 255 255 / 94%);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--bord);
+}
+[data-effets='legers'] .barre {
+  backdrop-filter: none;
+  background: #fff;
+}
+.barre-g,
+.barre-d {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.barre-d {
+  margin-left: auto;
+  gap: 10px;
+}
+.barre-club {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 8px;
+  font-weight: 700;
+  min-width: 0;
+}
+.barre-club span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.barre-recherche {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 320px;
+  min-width: 44px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--pale-2);
+  color: var(--texte-2);
+  transition: background var(--vite);
+}
+.barre-recherche:hover {
+  background: #e9e6e1;
+}
+.barre-recherche span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+kbd {
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 650;
+  padding: 1px 7px;
+  border: 1px solid var(--bord-fort);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--noir);
+}
+.barre-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.barre-date .ic {
+  color: var(--texte-2);
+}
+.barre-manager {
+  border-radius: 10px;
+}
+.cloche {
+  position: relative;
+}
+.cloche .pastille {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  line-height: 18px;
+  padding: 0 4px;
+}
+.mobile {
+  display: none;
+}
+.voile {
+  display: none;
+}
+#page {
+  position: relative;
+}
+.page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--e5) var(--e6) 64px;
+}
+.page-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 18px;
+}
+.fil {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 12px;
+  font-size: var(--t-petit);
+  color: var(--texte-2);
+}
+.fil a:hover {
+  color: var(--orange-texte);
+  text-decoration: underline;
+}
+.fil .ic {
+  width: 8px;
+  height: 8px;
+}
+.fil span {
+  color: var(--noir);
+  font-weight: 600;
+}
+.entree > .page {
+  animation: entree var(--moyen) var(--elan);
+}
+@keyframes entree {
+  from {
+    opacity: 0.4;
+    transform: translateY(8px);
+  }
+}
+.a-reveler {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.a-reveler.revele {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 280ms,
+    transform 280ms var(--elan);
+}
+.ruban {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 7px var(--e6);
+  background: repeating-linear-gradient(-45deg, var(--orange-doux) 0 14px, #fff8f5 14px 28px);
+  border-bottom: 1px solid var(--orange-moyen);
+  font-size: var(--t-petit);
+}
+.ruban label {
+  margin-left: auto;
+}
+.ruban select {
+  min-height: 30px;
+  border: 1px solid var(--bord-fort);
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 6px;
+}
+.ruban a {
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (min-width: 1024px) {
+  [data-sidebar='reduite'] :is(.lateral a > span, .lateral-bas button > span, .lateral-logo .logo) {
+    display: none;
+  }
+  [data-sidebar='reduite'] .logo-court {
+    display: block;
+    width: 100%;
+  }
+  [data-sidebar='reduite'] .lateral-logo {
+    padding: 0;
+  }
+  [data-sidebar='reduite'] :is(.lateral nav a, .lateral-bas a, .lateral-bas button) {
+    justify-content: center;
+    padding: 0;
+  }
+  [data-sidebar='reduite'] .reduire .ic {
+    rotate: 180deg;
+  }
+  [data-sidebar='reduite'] .lateral .pastille {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    min-width: 17px;
+    height: 17px;
+    line-height: 17px;
+    padding: 0 4px;
+    font-size: 0.68rem;
+  }
+}
+@media (max-width: 1320px) {
+  .barre-recherche {
+    flex: 0 0 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .barre-recherche :is(span, kbd) {
+    display: none;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .barre {
+    gap: 10px;
+    padding-inline: var(--e5);
+  }
+  .barre-club span {
+    display: none;
+  }
+}
+@media (max-width: 1023px) {
+  .principal {
+    margin-left: 0;
+  }
+  .mobile {
+    display: inline-grid;
+  }
+  .bureau {
+    display: none !important;
+  }
+  .reduire {
+    display: none !important;
+  }
+  .lateral {
+    width: min(300px, 86vw);
+    transform: translateX(-102%);
+    visibility: hidden;
+    transition:
+      transform var(--moyen) var(--elan),
+      visibility 0s var(--moyen);
+  }
+  .lateral-ouvert .lateral {
+    transform: none;
+    visibility: visible;
+    box-shadow: var(--o3);
+    transition: transform var(--moyen) var(--elan);
+  }
+  .lateral-ouvert .voile {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: rgb(17 17 17 / 34%);
+  }
+  .barre,
+  .ruban {
+    padding-inline: var(--e5);
+  }
+  .page {
+    padding-inline: var(--e5);
+  }
+  .barre-date span.mobile {
+    display: inline;
+  }
+}
+@media (max-width: 640px) {
+  .barre {
+    min-height: 60px;
+    padding-inline: 12px;
+    gap: 4px;
+  }
+  .barre-club,
+  .barre-date .ic,
+  .barre-manager {
+    display: none;
+  }
+  .barre-g {
+    gap: 0;
+  }
+  .barre-recherche {
+    background: none;
+  }
+  .barre-d {
+    gap: 4px;
+  }
+  .barre-d .btn.continuer {
+    padding-inline: 13px;
+  }
+  .barre-d .btn.continuer .ic {
+    display: none;
+  }
+  .ruban {
+    padding-inline: 16px;
+  }
+  .ruban > span {
+    display: none;
+  }
+  .page {
+    padding: 16px 16px 72px;
+  }
+  :root {
+    --t-page: 1.4rem;
+  }
+}
+.en-match :is(.lateral, .barre, .ruban) {
+  display: none;
+}
+.en-match .principal {
+  margin: 0;
+}

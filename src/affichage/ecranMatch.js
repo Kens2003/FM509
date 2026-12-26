@@ -9,8 +9,12 @@ import { afficherBilan } from './bilan.js';
 const $ = (id) => document.getElementById(id);
 const graine = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
-/** equipes : les deux équipes de départ. Rend `changer`, qui prépare un match entre deux autres équipes. */
-export function lancerEcranMatch(equipes) {
+/**
+ * equipes : les deux équipes de départ. Rend `changer`, qui prépare un match entre deux autres équipes.
+ * `suivi` est facultatif : { mitemps(), fin() }. Avec `mitemps`, le match attend `changer.reprendre()`.
+ * `changer` porte aussi de quoi lire le match et le suspendre, sans toucher à la simulation.
+ */
+export function lancerEcranMatch(equipes, suivi = {}) {
   const terrain = creerTerrain($('terrain')),
     bandeau = creerBandeau($('bandeau')),
     vitesse = creerVitesse($('vitesse'));
@@ -22,7 +26,9 @@ export function lancerEcranMatch(equipes) {
     dernier = 0,
     fin = 0,
     aDessiner = true,
-    entete = '';
+    entete = '',
+    mitemps = false,
+    prevenu = false;
 
   function nommer() {
     for (const [i, cote] of ['dom', 'ext'].entries()) {
@@ -45,6 +51,7 @@ export function lancerEcranMatch(equipes) {
     if (nouveau) m = new Match(graine(), equipes);
     reste = 0;
     fin = 0;
+    mitemps = prevenu = false;
     entete = '';
     bandeau.reset();
     terrain.reset();
@@ -62,14 +69,16 @@ export function lancerEcranMatch(equipes) {
     $('nouveau').hidden = $('equipes').hidden = false;
     afficherBilan($('bilan'), m);
     $('nouveau').focus({ preventScroll: true });
+    suivi.fin?.();
   }
   $('lancer').onclick = () => demarrer(false);
   $('nouveau').onclick = () => demarrer(true);
-  $('pause').onclick = () => {
-    if (m.phase === 'end') return;
-    enCours = !enCours;
+  function basculer(oui) {
+    if (!commence || m.phase === 'end') return;
+    enCours = oui;
     $('pause').textContent = enCours ? 'Pause' : 'Reprendre';
-  };
+  }
+  $('pause').onclick = () => basculer(!enCours);
 
   function image(maintenant) {
     const dt = Math.min(0.1, Math.max(0, (maintenant - dernier) / 1000));
@@ -79,9 +88,19 @@ export function lancerEcranMatch(equipes) {
       while (reste >= phys) {
         m.step();
         reste -= phys;
+        /* la pause est vue dès son premier pas, même si une image lente en regroupe beaucoup */
+        if (suivi.mitemps && !mitemps && m.phase === 'half') {
+          reste = 0;
+          mitemps = true;
+        }
       }
       bandeau.maj(m, dt);
       majEntete();
+      if (mitemps && !prevenu) {
+        prevenu = true;
+        basculer(false);
+        suivi.mitemps();
+      }
       if (m.phase === 'end') {
         fin += dt;
         if (fin > 2.4) terminer();
@@ -100,10 +119,10 @@ export function lancerEcranMatch(equipes) {
   requestAnimationFrame(image);
 
   /** Remet le terrain au coup d'envoi avec deux nouvelles équipes ; le match attend « Lancer le match ». */
-  return function changer(nouvelles) {
+  function changer(nouvelles) {
     equipes = nouvelles;
     m = new Match(graine(), equipes);
-    enCours = commence = false;
+    enCours = commence = mitemps = prevenu = false;
     entete = '';
     bandeau.reset();
     terrain.reset();
@@ -113,5 +132,10 @@ export function lancerEcranMatch(equipes) {
     $('bilan').hidden = $('nouveau').hidden = true;
     $('lancer').hidden = false;
     $('lancer').focus({ preventScroll: true });
-  };
+  }
+  Object.defineProperties(changer, { match: { get: () => m }, commence: { get: () => commence } });
+  return Object.assign(changer, {
+    suspendre: () => basculer(false),
+    reprendre: () => basculer(true),
+  });
 }

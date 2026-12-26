@@ -1,0 +1,145 @@
+/** Quartier général : le prochain match d'abord, puis la situation du club. */
+import { h } from '../noyau/html.js';
+import { icone } from '../noyau/icones.js';
+import { lien } from '../noyau/routeur.js';
+import { date, ecartJours, euros, pluriel, signe } from '../noyau/format.js';
+import { ecusson, avatar, trace, drapeau } from '../composants/dessins.js';
+import {
+  bouton,
+  carte,
+  lienCarte,
+  vide,
+  forme,
+  nomClub,
+  ligneMatch,
+  lettre,
+  riche,
+  puce,
+  statutMatch,
+  jauge,
+  teinte,
+  indisponible,
+} from '../composants/elements.js';
+
+/** Quatre équipes devant et cinq derrière, décalées près du haut ou du bas. */
+export function fenetreClassement(l, clubId, avant = 4, apres = 5) {
+  const i = l.findIndex((x) => x.clubId === clubId),
+    n = avant + apres + 1;
+  if (i < 0) return l.slice(0, n);
+  const a = Math.max(0, Math.min(i - avant, l.length - n));
+  return l.slice(a, a + n);
+}
+export const zoneDe = (comp, place) => comp?.zones?.find(([a, b]) => place >= a && place <= b);
+
+export const affiche = (s, m, { actions, cls = '' } = {}) => {
+  const c = s.competition(m.comp),
+    n = ecartJours(s.date, m.date),
+    camp = (id) =>
+      h`<div class="affiche-club"><a href="${lien('club/' + id)}" tabindex="-1" aria-hidden="true">${ecusson(s.club(id), 92)}</a><a class="affiche-nom" href="${lien('club/' + id)}">${s.club(id).nom}</a>${forme(s.forme(id))}</div>`;
+  return h`<section class="affiche ${cls}" aria-label="Rencontre"><svg class="affiche-courbe" viewBox="0 0 800 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 250Q400 150 800 232V300H0Z"/></svg><header><span>${icone('faTrophy')}<a href="${lien('competition/' + m.comp)}">${c?.nom}</a> · ${m.tour || `${m.journee}e journée`}</span>${statutMatch(m)}</header><div class="affiche-duel">${camp(m.dom)}<div class="affiche-centre"><b>${m.heure || 'À fixer'}</b><span>${n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : date(m.date, 'jour')}</span><small>${m.neutre ? 'Terrain neutre' : [s.club(m.dom).stade?.nom, s.club(m.dom).ville].filter(Boolean).join(', ')}</small></div>${camp(m.ext)}</div>${actions && h`<footer>${actions}</footer>`}</section>`;
+};
+
+export function quartier(ctx) {
+  const { s } = ctx,
+    c = s.monClub;
+  if (!c) return sansClub(ctx);
+  const comp = s.competitionsDe(c.id).find((x) => x.type === 'championnat'),
+    cl = comp && s.classement(comp.id),
+    nous = cl?.find((x) => x.clubId === c.id),
+    proch = s.prochains(c.id, 6),
+    m = proch[0],
+    res = s.resultats(c.id, 8).reverse(),
+    ef = s.effectif(),
+    fin = s.finances;
+  const groupes = [
+    ['Prêts', ef.filter((j) => !indisponible(j) && j.condition >= 80).length, 'n5'],
+    ['À surveiller', ef.filter((j) => !indisponible(j) && j.condition < 80).length, 'n3'],
+    ['Indisponibles', ef.filter(indisponible).length, 'n1'],
+  ];
+  const bandeau = h`<header class="bandeau-club" style="--club:${c.tenue?.principale ?? '#ddd'}">${trace()}${ecusson(c, 72)}<div><h1 tabindex="-1">${c.nom}</h1><p>${s.manager.nom} · ${comp?.nom ?? 'Sans championnat'} · Saison ${s.saison}</p></div>${
+    nous?.mj
+      ? h`<dl><div><dt>Place</dt><dd>${nous.place}<sup>${nous.place === 1 ? 'er' : 'e'}</sup></dd></div><div><dt>Points</dt><dd>${nous.pts}</dd></div><div><dt>Bilan</dt><dd class="petit">${nous.v} V ${nous.n} N ${nous.d} D</dd></div></dl>`
+      : ''
+  }</header>`;
+  return {
+    titre: 'Quartier général',
+    entete: bandeau,
+    corps: h`<div class="grille">
+      <div class="c8">${
+        m
+          ? affiche(s, m, {
+              actions: h`${bouton('Préparer', { href: lien(`match/${m.id}`), icone: 'faChessBoard' })}${bouton('Jouer', { href: lien(`match/${m.id}`), icone: 'faFutbol', genre: 'fort', raison: m.date === s.date ? null : `Disponible le ${date(m.date)}.` })}`,
+            })
+          : carte(
+              null,
+              vide(
+                'faCalendarCheck',
+                s.bilanSaison ? 'La saison est terminée.' : 'Aucun match à venir.',
+                s.bilanSaison ? bouton('Voir le bilan', { href: lien('bilan'), genre: 'fort', icone: 'faTrophy' }) : '',
+              ),
+            )
+      }
+      ${
+        proch.length > 1 &&
+        h`<ol class="frise" aria-label="Rencontres suivantes">${proch.slice(1, 6).map((x) => {
+          const chez = x.dom === c.id,
+            adv = s.club(chez ? x.ext : x.dom);
+          return h`<li><a href="${lien('rencontre/' + x.id)}"><time>${date(x.date, 'courte')}</time>${ecusson(adv, 34)}<b>${adv.court}</b><small>${chez ? 'Domicile' : 'Extérieur'}</small>${statutMatch(x)}</a></li>`;
+        })}</ol>`
+      }
+      ${carte(
+        'Résultats récents',
+        res.length
+          ? h`<div class="bande-resultats">${res.map((x) => {
+              const i = x.dom === c.id ? 0 : 1,
+                adv = s.club(i ? x.dom : x.ext);
+              return h`<a href="${lien('rapport/' + x.id)}">${lettre(s.issue(x, c.id))}<b>${x.score.join(' – ')}</b>${ecusson(adv, 28)}<span>${adv.court}</span><small>${date(x.date, 'courte')}</small></a>`;
+            })}</div>`
+          : vide('faFutbol', 'Aucun match joué cette saison.'),
+        { ic: 'faClockRotateLeft', action: lienCarte('Calendrier', lien('calendrier?vue=liste')) },
+      )}</div>
+      <div class="c4">${carte(comp?.nom || 'Classement', cl ? h`<table class="tableau mini"><thead><tr><th scope="col">Place</th><th scope="col">Club</th><th scope="col" class="num">Points</th><th scope="col" class="num">Diff.</th></tr></thead><tbody>${fenetreClassement(cl, c.id).map((x) => h`<tr class="${x.clubId === c.id ? 'nous' : ''}"><td><i class="zone ${(x.mj && zoneDe(comp, x.place)?.[3]) || ''}"></i>${x.mj ? x.place : '–'}</td><td>${nomClub(s.club(x.clubId), { court: true, taille: 20 })}</td><td class="num"><b>${x.pts}</b></td><td class="num">${signe(x.diff)}</td></tr>`)}</tbody></table>` : vide('faTableList', 'Classement non disponible.'), { ic: 'faTableList', action: comp && lienCarte('Complet', lien('competition/' + comp.id)) })}
+      ${carte('Condition du groupe', ef.some((j) => j.condition !== null) ? h`<div class="trio">${groupes.map(([n, v, t]) => h`<div><strong>${v}</strong><i class="${t}"></i><span>${n}</span></div>`)}</div>` : vide('faHeartPulse', ef.length ? 'Condition des joueurs non disponible.' : 'Aucun effectif.'), { ic: 'faHeartPulse', action: lienCarte('Détail', lien('preparation?onglet=condition')) })}</div>
+      <div class="c5">${carte('À surveiller', s.conseils.length ? h`<ul class="conseils">${s.conseils.slice(0, 4).map((x) => h`<li class="${x.priorite}">${icone(x.ic)}<div><b>${x.titre}</b><p>${riche(s, x.texte)}</p></div>${lienCarte(x.action, lien(x.lien))}</li>`)}</ul>` : vide('faClipboardCheck', 'Le staff n’a rien à signaler.'), { ic: 'faClipboardList', sous: 'Conseils du staff' })}</div>
+      <div class="c4">${carte('Compétitions', competitions(s, c), { ic: 'faTrophy' })}</div>
+      <div class="c3">${carte('Finances', fin ? h`<div class="pile-serree"><div class="gros-chiffre"><small>Marge pour les transferts</small><strong>${euros(fin.transferts.initial - fin.transferts.utilise - fin.transferts.engage)}</strong></div>${jauge('Masse salariale', fin.salaires.utilise, { max: fin.salaires.plafond, texte: euros(fin.salaires.utilise), ton: 'accent' })}<small class="doux">Plafond : ${euros(fin.salaires.plafond)} par an</small></div>` : vide('faCoins', 'Finances non disponibles.'), { ic: 'faCoins', action: lienCarte('Détail', lien('finances')) })}</div>
+    </div>`,
+  };
+}
+const competitions = (s, c) => {
+  const l = s.competitionsDe(c.id);
+  if (!l.length) return vide('faTrophy', 'Aucune compétition engagée.');
+  return h`<ul class="liste-comp">${l.map((k) => {
+    const cl = s.classement(k.id)?.find((x) => x.clubId === c.id),
+      tous = s.resultats(c.id).filter((m) => m.comp === k.id),
+      der = tous[tous.length - 1],
+      pro = s.prochains(c.id, 60).find((m) => m.comp === k.id),
+      ob = s.objectifs.find((o) => o.comp === k.id);
+    const etat = cl
+      ? cl.mj
+        ? `${cl.place}e, ${pluriel(cl.pts, 'point')}`
+        : 'Pas commencé'
+      : pro
+        ? pro.tour
+        : der
+          ? s.issue(der, c.id) === 'D'
+            ? `Éliminé : ${der.tour.toLowerCase()}`
+            : `Vainqueur : ${der.tour.toLowerCase()}`
+          : 'Pas commencé';
+    return h`<li><a href="${lien('competition/' + k.id)}"><b>${k.nom}</b>${icone('faChevronRight')}</a><p>${etat}${cl?.mj ? h` ${forme(cl.forme)}` : ''}</p>${der && h`<small>Dernier : ${s.club(der.dom).court} ${der.score.join(' – ')} ${s.club(der.ext).court}</small>`}${pro && h`<small>Prochain : ${date(pro.date)}</small>`}${ob && h`<small>Objectif : ${ob.nom.charAt(0).toLowerCase() + ob.nom.slice(1)}</small>`}</li>`;
+  })}</ul>`;
+};
+
+function sansClub(ctx) {
+  const { s } = ctx;
+  return {
+    titre: 'Quartier général',
+    entete: h`<header class="bandeau-club">${trace()}${avatar(s.manager, 72)}<div><h1 tabindex="-1">${s.manager.nom}</h1><p>${puce('Sans club', 'accent')} Saison ${s.saison}</p></div></header>`,
+    corps: h`<div class="grille">
+      <div class="c8">${carte('Opportunités', s.opportunites?.length ? h`<ul class="opportunites">${s.opportunites.map((o) => h`<li>${nomClub(s.club(o.clubId), { taille: 40 })}<p>${o.detail}</p><small>${s.competition(s.club(o.clubId).comp).nom}</small></li>`)}</ul>` : vide('faBriefcase', 'Aucun club ne vous a encore contacté.', null, 'Les propositions des dirigeants arriveront dans la messagerie.'), { ic: 'faBriefcase', action: lienCarte('Messagerie', lien('messagerie')) })}</div>
+      <div class="c4">${carte('Votre profil', h`<dl class="fiche"><div><dt>Nationalité</dt><dd>${drapeau(s.manager.nationalite)}</dd></div><div><dt>Âge</dt><dd>${s.manager.age} ans</dd></div><div><dt>Date</dt><dd>${date(s.date)}</dd></div></dl>`, { ic: 'faIdCard', action: lienCarte('Profil', lien('manager')) })}</div>
+      <div class="c8"><a class="carte amical-carte" href="${lien('amical')}"><span class="nations">${drapeau('FRA', 54)}${drapeau('BRE', 54)}</span><span><b>Match amical France – Brésil</b><small>Onze contre onze, en direct. Deux clubs peuvent aussi être choisis sur le terrain.</small></span>${icone('faArrowRight')}</a></div>
+      <div class="c4">${carte('Préparer votre tactique', h`<p>Vous pouvez déjà choisir une formation et enregistrer vos consignes.</p>${bouton('Ouvrir la tactique', { href: lien('tactique'), icone: 'faChessBoard' })}`)}</div>
+    </div>`,
+  };
+}

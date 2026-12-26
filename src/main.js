@@ -1,7 +1,12 @@
-import './styles/match.css';
-import { lancerEcranMatch } from './affichage/ecranMatch.js';
-import { installerChoix } from './affichage/choixEquipes.js';
-import { FRANCE } from './donnees/equipes/france.js';
-import { BRESIL } from './donnees/equipes/bresil.js';
+/** Point d'entrée : l'interface du jeu. Le match animé vit dans match.html. */
+import '@fontsource-variable/archivo/wdth.css';
+import './styles/interface/jetons.css';
+import './styles/interface/base.css';
+import './styles/interface/coquille.css';
+import './styles/interface/composants.css';
+import './styles/interface/entree.css';
+import './styles/interface/pages.css';
+import './styles/interface/tactique.css';
+import { demarrer } from './interface/application.js';
 
-installerChoix([FRANCE, BRESIL], lancerEcranMatch([FRANCE, BRESIL]));
+demarrer(document.getElementById('jeu'));

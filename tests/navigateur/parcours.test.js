@@ -1,0 +1,551 @@
+/** Parcours réels dans Chromium : `npm run test:ecran`. Non lancé par `npm test`. */
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+
+let serveur, navigateur, base;
+before(async () => {
+  serveur = await createServer({ server: { port: 0 }, logLevel: 'error' });
+  await serveur.listen();
+  base = serveur.resolvedUrls.local[0];
+  navigateur = await chromium.launch();
+});
+after(async () => {
+  await navigateur?.close();
+  await serveur?.close();
+});
+
+/** Ouvre une page neuve ; le test échoue à la moindre erreur de script. */
+async function ouvrir(adresse, { mobile = false, prefs, ...options } = {}, essai) {
+  const contexte = await navigateur.newContext({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    hasTouch: mobile,
+    isMobile: mobile,
+    reducedMotion: 'reduce',
+    acceptDownloads: true,
+    ...options,
+  });
+  const p = await contexte.newPage(),
+    erreurs = [];
+  p.setDefaultTimeout(8000);
+  p.on('pageerror', (e) => erreurs.push(e.message));
+  p.on('console', (m) => m.type() === 'error' && erreurs.push(m.text()));
+  if (prefs) await p.addInitScript(prefs);
+  try {
+    await p.goto(base + adresse);
+    await essai(p);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await contexte.close();
+  }
+}
+const chemin = (p) => new URL(p.url()).hash;
+const aller = async (p, h) => {
+  await p.evaluate((x) => (location.hash = x), h);
+  await p.waitForFunction((x) => location.hash === x, h);
+};
+const RUBRIQUES =
+  'quartier calendrier messagerie effectif tactique preparation transferts finances personnel competitions monde chiffres'.split(
+    ' ',
+  );
+
+describe('parcours', { concurrency: 4 }, () => {
+  test('introduction : elle se passe, et ne se rejoue plus si on le demande', () =>
+    ouvrir('', { reducedMotion: 'no-preference' }, async (p) => {
+      await p.getByText('Uchimaki et OusenSama').waitFor({ state: 'attached' });
+      await p.getByLabel('Ne plus rejouer').check();
+      await p.getByRole('button', { name: 'Passer' }).click();
+      await p.getByRole('navigation', { name: 'Menu principal' }).waitFor();
+      await p.reload();
+      await p.getByRole('navigation', { name: 'Menu principal' }).waitFor();
+      assert.equal(await p.locator('.intro').count(), 0);
+    }));
+
+  test('introduction : elle se termine seule', () =>
+    ouvrir('', { reducedMotion: 'no-preference' }, async (p) => {
+      await p.locator('.intro').waitFor();
+      const t = Date.now();
+      await p.locator('.menu-principal').waitFor({ timeout: 14000 });
+      assert.ok(Date.now() - t > 7000);
+    }));
+
+  test('menu : les six entrées mènent quelque part', () =>
+    ouvrir('#/menu', {}, async (p) => {
+      for (const nom of [
+        'Nouvelle carrière',
+        'Continuer une carrière',
+        'Personnaliser le jeu',
+        'Paramètres',
+        'Crédits',
+      ]) {
+        await p.locator('.menu-grille a', { hasText: nom }).click();
+        await p.getByRole('heading', { level: 1, name: nom }).waitFor();
+        await p.getByRole('link', { name: 'Retour', exact: true }).click();
+        await p.locator('.menu-principal').waitFor();
+      }
+      await p.locator('.menu-grille a', { hasText: 'Voir l’interface' }).click();
+      await p.getByText('Aperçu développeur').waitFor();
+      assert.match(chemin(p), /^#\/apercu/);
+    }));
+
+  test('carrière : âge refusé, création, renommage, export, import, suppression', () =>
+    ouvrir('#/nouvelle', {}, async (p) => {
+      await p.getByRole('button', { name: 'Commencer sans club' }).click();
+      await p.getByLabel('Nom du manager').fill('Alex Test');
+      await p.getByLabel('Âge').fill('17');
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByText('au moins 18 ans').waitFor();
+      await p.getByLabel('Âge').fill('18');
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      const creer = p.getByRole('button', { name: 'Commencer la carrière' });
+      await creer.dblclick().catch(() => {});
+      await p.getByRole('heading', { level: 1, name: 'Alex Test' }).waitFor();
+      for (const r of RUBRIQUES) {
+        await aller(p, `#/carriere/${r}`);
+        await p.locator('h1').waitFor();
+        assert.doesNotMatch(await p.locator('#page').innerText(), /undefined|NaN|\[object|introuvable/, r);
+      }
+      await aller(p, '#/continuer');
+      assert.equal(await p.locator('.sauvegarde').count(), 1, 'un double clic ne crée qu’une carrière');
+      await p.getByRole('button', { name: /^Renommer/ }).click();
+      await p.locator('dialog input').fill('Ma partie');
+      await p.keyboard.press('Enter');
+      await p.getByRole('heading', { name: 'Ma partie' }).waitFor();
+      const attente = p.waitForEvent('download');
+      await p.getByRole('button', { name: /^Exporter/ }).click();
+      const fichier = await (await attente).path();
+      let choix = p.waitForEvent('filechooser');
+      await p.getByRole('button', { name: 'Importer' }).click();
+      await (await choix).setFiles(fichier);
+      await p.locator('dialog').getByText('Alex Test').waitFor();
+      await p.locator('dialog').getByRole('button', { name: 'Importer' }).click();
+      await p.waitForFunction(() => document.querySelectorAll('.sauvegarde').length === 2);
+      choix = p.waitForEvent('filechooser');
+      await p.getByRole('button', { name: 'Importer' }).click();
+      await (await choix).setFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"format":') });
+      await p.getByText('illisible ou incomplet').waitFor();
+      await p
+        .getByRole('button', { name: /^Supprimer/ })
+        .first()
+        .click();
+      await p.locator('dialog').getByRole('button', { name: 'Annuler' }).click();
+      assert.equal(await p.locator('.sauvegarde').count(), 2);
+      await p
+        .getByRole('button', { name: /^Supprimer/ })
+        .first()
+        .click();
+      await p.locator('dialog').getByRole('button', { name: 'Supprimer' }).click();
+      await p.waitForFunction(() => document.querySelectorAll('.sauvegarde').length === 1);
+    }));
+
+  test('aperçu : les douze rubriques, isolées des carrières', () =>
+    ouvrir('#/apercu', {}, async (p) => {
+      const liens = p.locator('.lateral nav a');
+      assert.equal(await liens.count(), 12);
+      for (const [i, r] of RUBRIQUES.entries()) {
+        await liens.nth(i).click();
+        await p.waitForFunction((x) => location.hash === `#/apercu/${x}`, r);
+        assert.equal(await liens.nth(i).getAttribute('aria-current'), 'page');
+        const texte = await p.locator('#page').innerText();
+        assert.doesNotMatch(texte, /undefined|NaN|\[object|introuvable/, r);
+        assert.doesNotMatch(texte, /\bmoral\b|coh[ée]sion|promouvoir/i, r);
+      }
+      const cles = await p.evaluate(() => Object.keys(localStorage));
+      assert.ok(!cles.some((k) => k.includes('carriere.')), cles.join());
+    }));
+
+  test('barre latérale : réduite, elle garde ses info-bulles et son état', () =>
+    ouvrir('#/apercu/quartier', {}, async (p) => {
+      await p.getByRole('button', { name: 'Réduire' }).click();
+      await p.waitForFunction(() => document.querySelector('.lateral').offsetWidth < 90);
+      await p.locator('.lateral nav a').nth(3).hover();
+      await p.locator('.bulle', { hasText: 'Effectif' }).waitFor();
+      await p.reload();
+      await p.locator('.lateral').waitFor();
+      assert.ok((await p.locator('.lateral').evaluate((e) => e.offsetWidth)) < 90);
+    }));
+
+  test('mobile : le tiroir s’ouvre, navigue et se ferme', () =>
+    ouvrir('#/apercu/quartier', { mobile: true }, async (p) => {
+      await p.getByRole('button', { name: /menu/i }).first().click();
+      await p.locator('.lateral nav a', { hasText: 'Tactique' }).click();
+      await p.getByRole('heading', { level: 1, name: 'Tactique' }).waitFor();
+      await p.locator('.lateral').waitFor({ state: 'hidden' });
+    }));
+
+  test('recherche, fiche joueur, club, précédent et suivant', () =>
+    ouvrir('#/apercu/effectif', {}, async (p) => {
+      const nom = await p.locator('tbody .lien-joueur').first().innerText();
+      await p.locator('h1').waitFor();
+      await p.keyboard.press('/');
+      await p.locator('dialog input').fill(nom.toUpperCase());
+      await p.locator('#trouves a').first().waitFor();
+      await p.keyboard.press('Enter');
+      await p.getByRole('heading', { level: 1, name: nom }).waitFor();
+      await p.locator('.tete-joueur').getByRole('link', { name: 'Olympique Valmont' }).click();
+      await p.getByRole('heading', { level: 1, name: 'Olympique Valmont' }).waitFor();
+      await p.getByRole('button', { name: 'Page précédente' }).click();
+      await p.getByRole('heading', { level: 1, name: nom }).waitFor();
+      await p.getByRole('button', { name: 'Page suivante' }).click();
+      await p.getByRole('heading', { level: 1, name: 'Olympique Valmont' }).waitFor();
+    }));
+
+  test('effectif : filtres, tri et menu contextuel', () =>
+    ouvrir('#/apercu/effectif', {}, async (p) => {
+      const lignes = p.locator('tbody tr');
+      const total = await lignes.count();
+      await p.getByLabel('État').selectOption({ index: 1 });
+      await p.waitForFunction((n) => document.querySelectorAll('tbody tr').length !== n || true, total);
+      await p.getByLabel('Poste').selectOption({ index: 1 });
+      await p.waitForFunction((n) => document.querySelectorAll('tbody tr').length < n, total);
+      await aller(p, '#/apercu/effectif');
+      await p.locator('thead button', { hasText: 'Âge' }).click();
+      await p.locator('th[aria-sort] button', { hasText: 'Âge' }).waitFor();
+      const ages = await lignes.evaluateAll((l) => l.map((x) => +x.cells[2].innerText));
+      const tri = [...ages].sort((a, b) => a - b);
+      assert.ok([tri.join(), tri.reverse().join()].includes(ages.join()));
+      await lignes.first().click({ button: 'right' });
+      const menu = p.locator('.menu-contexte');
+      await menu.waitFor();
+      assert.doesNotMatch(await menu.innerText(), /message|promouvoir/i);
+      await p.keyboard.press('Escape');
+      await menu.waitFor({ state: 'detached' });
+    }));
+
+  test('Continuer s’arrête sur une décision, puis reprend après la réponse', () =>
+    ouvrir('#/apercu/quartier', {}, async (p) => {
+      const continuer = p.locator('.btn.continuer');
+      await continuer.click();
+      await p.locator('dialog').getByText('Une décision importante').waitFor();
+      await p.locator('dialog').getByRole('button', { name: 'Voir le message' }).click();
+      await p.getByRole('heading', { level: 1, name: 'Messagerie' }).waitFor();
+      await p
+        .locator('.decision')
+        .getByRole('button', { name: /refuser/i })
+        .click();
+      const d = p.locator('dialog');
+      if (await d.count()) await d.getByRole('button', { name: 'Refuser' }).click();
+      await p.getByText('Décision prise').waitFor();
+      const avant = await p.locator('.barre-date').innerText();
+      await continuer.click();
+      await p.waitForFunction((x) => document.querySelector('.barre-date').innerText !== x, avant);
+    }));
+
+  test('tactique : échanger, annuler, sortir, placer sur une place vide, abandonner', () =>
+    ouvrir('#/apercu/tactique', {}, async (p) => {
+      const xi = () =>
+        p.locator('.pion').evaluateAll((l) =>
+          l
+            .map((x) => [x.dataset.place, x.querySelector('b').textContent])
+            .sort()
+            .join('|'),
+        );
+      const centre = async (s) => {
+        const r = await p.locator(s).boundingBox();
+        return [r.x + r.width / 2, r.y + r.height / 3];
+      };
+      const glisser = async (a, b, lacher = true) => {
+        await p.mouse.move(...a);
+        await p.mouse.down();
+        await p.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 4 });
+        await p.mouse.move(...b, { steps: 4 });
+        if (lacher) await p.mouse.up();
+      };
+      await p.locator('.pion').nth(10).waitFor();
+      const depart = await xi();
+      const nom = (k) => p.locator(`.pion[data-place="xi:${k}"] b`).innerText();
+      const [n5, n8] = [await nom(5), await nom(8)];
+      await glisser(await centre('.pion[data-place="xi:5"]'), await centre('.pion[data-place="xi:8"]'));
+      assert.deepEqual([await nom(5), await nom(8)], [n8, n5]);
+      await p.getByRole('button', { name: 'Annuler' }).click();
+      assert.equal(await xi(), depart);
+      await glisser(await centre('.pion[data-place="xi:5"]'), [700, 40]);
+      assert.equal(await xi(), depart, 'lâcher hors du terrain ne change rien');
+      await glisser(await centre('.pion[data-place="xi:5"]'), await centre('.pion[data-place="xi:8"]'), false);
+      await p.keyboard.press('Escape');
+      await p.mouse.up();
+      assert.equal(await xi(), depart, 'Échap abandonne le déplacement');
+      await p.locator('.pion[data-place="xi:9"]').click();
+      await p
+        .getByRole('button', { name: /Sortir|banc/i })
+        .first()
+        .click();
+      await p.locator('.place.libre').waitFor();
+      assert.equal(await p.locator('.pion').count(), 10);
+      await glisser(await centre('.banc [data-place="banc:4"]'), await centre('.place.libre'));
+      assert.equal(await p.locator('.pion').count(), 11);
+      await p.getByRole('button', { name: /Formation/ }).click();
+      await p.locator('dialog button', { hasText: /^3-5-2$/ }).click();
+      await p.locator('#nom-formation', { hasText: '3-5-2' }).waitFor();
+      assert.equal(await p.locator('.pion').count(), 11);
+    }));
+
+  test('tactique au clavier et au doigt', () =>
+    ouvrir('#/apercu/tactique', { mobile: true }, async (p) => {
+      const nom = (k) => p.locator(`.pion[data-place="xi:${k}"] b`).innerText();
+      await p.locator('.pion').nth(10).waitFor();
+      const [a, b] = [await nom(5), await nom(8)];
+      await p.locator('.pion[data-place="xi:5"]').tap();
+      await p.locator('.pion[data-place="xi:8"]').tap();
+      assert.deepEqual([await nom(5), await nom(8)], [b, a]);
+      await p.locator('.pion[data-place="xi:5"]').focus();
+      await p.keyboard.press('Enter');
+      await p.locator('.pion[data-place="xi:8"]').focus();
+      await p.keyboard.press('Enter');
+      assert.deepEqual([await nom(5), await nom(8)], [a, b]);
+      /* Appui long puis glissement, avec de vrais événements tactiles. */
+      const cdp = await p.context().newCDPSession(p);
+      const pt = async (k) => {
+        const r = await p.locator(`.pion[data-place="xi:${k}"]`).boundingBox();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 3 };
+      };
+      const [d, v] = [await pt(5), await pt(8)];
+      const doigt = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [x] : [] });
+      await doigt('touchStart', d);
+      await p.locator('.fantome').waitFor();
+      for (let k = 1; k <= 5; k++)
+        await doigt('touchMove', { x: d.x + ((v.x - d.x) * k) / 5, y: d.y + ((v.y - d.y) * k) / 5 });
+      await doigt('touchEnd');
+      await p.locator('.fantome').waitFor({ state: 'detached' });
+      assert.deepEqual([await nom(5), await nom(8)], [b, a]);
+    }));
+
+  test('lecture seule : préparation, personnel, académie, finances', () =>
+    ouvrir('#/apercu/preparation', {}, async (p) => {
+      for (const r of ['preparation', 'personnel', 'finances']) {
+        await aller(p, `#/apercu/${r}`);
+        const onglets = p.locator('[role=tab]');
+        for (let k = 0; k < (await onglets.count()); k++) {
+          await onglets.nth(k).click();
+          const boutons = await p.locator('#page button:visible, #page a.btn:visible').allInnerTexts();
+          assert.ok(!boutons.some((t) => /recruter|licencier|modifier|enregistrer|promouvoir|assigner/i.test(t)), r);
+        }
+      }
+    }));
+
+  test('chiffres : le filtre de compétition change les totaux', () =>
+    ouvrir('#/apercu/chiffres', {}, async (p) => {
+      const bloc = p.locator('.vedettes'),
+        avant = await bloc.innerText();
+      const f = p.getByLabel('Compétition');
+      await f.selectOption({ index: 1 });
+      await p.waitForFunction((x) => document.querySelector('.vedettes').innerText !== x, avant);
+    }));
+
+  test('carrière avec un club : la base du jeu alimente les écrans', () =>
+    ouvrir('#/nouvelle', {}, async (p) => {
+      await p.getByRole('button', { name: /^France/ }).click();
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByLabel('Nom du manager').fill('Alex Test');
+      await p.getByLabel('Âge').fill('40');
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
+      for (const r of [...RUBRIQUES, 'club/C000096', 'competition/L00005', 'palmares']) {
+        await aller(p, `#/carriere/${r}`);
+        await p.locator('.page h1').waitFor();
+        assert.doesNotMatch(await p.locator('#page').innerText(), /undefined|NaN|null|\[object|introuvable/, r);
+        const x = await p.evaluate(controler);
+        assert.deepEqual(x, { contraste: [], sansNom: [], largeur: 0 }, r);
+      }
+      await p.keyboard.press('/');
+      await p.locator('dialog input').fill('david raya');
+      await p.locator('#trouves a', { hasText: 'David Raya' }).waitFor();
+      await p.keyboard.press('Enter');
+      await p.getByRole('heading', { level: 1, name: 'David Raya' }).waitFor();
+      await p.getByRole('heading', { name: 'Gardien' }).waitFor();
+      await aller(p, '#/carriere/tactique');
+      await p.getByRole('button', { name: 'Composition rapide' }).click();
+      await p.getByText('Composition incomplète').waitFor({ state: 'detached' });
+      await p.reload();
+      await p.getByRole('heading', { level: 1, name: 'Tactique' }).waitFor();
+    }));
+
+  test('base illisible : le jeu le dit et permet de réessayer', async () => {
+    const contexte = await navigateur.newContext(),
+      p = await contexte.newPage();
+    try {
+      await p.route(/clubs\.json/, (r) => r.abort());
+      await p.goto(base + '#/nouvelle');
+      await p.getByText('n’ont pas pu être chargés').waitFor();
+      await p.unroute(/clubs\.json/);
+      await p.getByRole('button', { name: 'Réessayer' }).click();
+      await p.getByRole('heading', { name: 'Où voulez-vous entraîner ?' }).waitFor();
+    } finally {
+      await contexte.close();
+    }
+  });
+
+  test('match amical : choisir deux clubs de la base', () =>
+    ouvrir('#/amical', { prefs: suivreEcran }, async (p) => {
+      await p.getByRole('link', { name: 'Entrer sur le terrain' }).click();
+      const jeu = p.frameLocator('iframe');
+      await jeu.locator('#equipes').click();
+      const [dom, ext] = [jeu.locator('fieldset').nth(0), jeu.locator('fieldset').nth(1)];
+      await dom.locator('select').first().selectOption('L00005');
+      await dom.locator('select').nth(1).selectOption('C000100');
+      await ext.locator('select').first().selectOption('L00005');
+      await ext.locator('select').nth(1).selectOption('C000096');
+      await jeu.getByRole('button', { name: 'Valider' }).click();
+      await p.locator('.direct-noms', { hasText: 'Paris Saint-Germain – Marseille' }).waitFor();
+      await jeu.locator('#lancer').click();
+      await jouerJusqua(p, 'mi-temps');
+      await p.locator('dialog').getByRole('button', { name: 'Reprendre le match' }).click();
+      await jouerJusqua(p, 'fin');
+      await p.getByRole('heading', { name: 'Score final' }).waitFor();
+      await p.locator('.tableau-score', { hasText: 'Marseille' }).waitFor();
+    }));
+
+  test('match amical : le direct, la mi-temps, le score final', () =>
+    ouvrir('#/amical', { prefs: suivreEcran }, async (p) => {
+      await p.getByRole('link', { name: 'Entrer sur le terrain' }).click();
+      const jeu = p.frameLocator('iframe');
+      await jeu.locator('#lancer').click();
+      await p.getByRole('button', { name: 'Statistiques' }).click();
+      await p.locator('.direct-panneau .duels').waitFor();
+      await jouerJusqua(p, 'mi-temps');
+      const d = p.locator('dialog');
+      await d.getByRole('heading', { name: 'Mi-temps' }).waitFor();
+      await d.getByRole('button', { name: 'Statistiques' }).click();
+      await d.getByRole('button', { name: 'Reprendre le match' }).click();
+      await jouerJusqua(p, 'fin');
+      await p.getByRole('heading', { name: 'Score final' }).waitFor();
+      await p.getByRole('link', { name: 'Rapport complet' }).click();
+      for (const o of ['Joueurs', 'Statistiques', 'Événements']) await p.getByRole('tab', { name: o }).click();
+      assert.equal(await p.getByRole('button', { name: /temps forts/i }).count(), 0);
+    }));
+
+  test('jour de match de l’aperçu : composition, direct, résultat enregistré une seule fois', () =>
+    ouvrir('#/apercu/quartier', { prefs: suivreEcran }, async (p) => {
+      await p.locator('[data-a-change=scenario]').selectOption('debut');
+      const continuer = p.locator('.btn.continuer');
+      await p.waitForFunction(() => document.querySelector('.barre-date').innerText.includes('2026'));
+      for (let k = 0; k < 40 && !/\/match\//.test(chemin(p)); k++) {
+        if (await p.locator('dialog[open]').count()) await p.keyboard.press('Escape');
+        await continuer.click();
+        await p.waitForFunction(() => !document.querySelector('.continuer.charge'));
+        await p.waitForTimeout(60);
+      }
+      await p.getByRole('link', { name: 'Entrer sur le terrain' }).click();
+      await p.frameLocator('iframe').locator('#lancer').click();
+      await jouerJusqua(p, 'mi-temps');
+      await p.locator('dialog').getByRole('button', { name: 'Reprendre le match' }).click();
+      await jouerJusqua(p, 'fin');
+      await p.getByRole('heading', { level: 1, name: /Victoire|Match nul|Défaite/ }).waitFor();
+      const final = chemin(p);
+      await p.evaluate((x) => (location.hash = x), final.replace('final', 'direct'));
+      await p.waitForFunction(() => location.hash.includes('/rapport/'));
+      assert.equal(await p.locator('iframe').count(), 0, 'un match joué ne se rejoue pas');
+    }));
+
+  test('erreurs : adresse inconnue et carrière absente', () =>
+    ouvrir('#/apercu/joueur/inconnu', {}, async (p) => {
+      await p.getByRole('heading', { name: 'Page introuvable' }).waitFor();
+      await aller(p, '#/apercu/nimporte');
+      await p.getByRole('heading', { name: 'Page introuvable' }).waitFor();
+      await p.evaluate(() => (location.hash = '#/carriere/quartier'));
+      await p.getByRole('heading', { name: 'Continuer une carrière' }).waitFor();
+    }));
+
+  test('contraste, noms accessibles et débordements, en ordinateur et en mobile', async () => {
+    for (const mobile of [false, true])
+      await ouvrir('#/menu', { mobile }, async (p) => {
+        for (const r of ['menu', 'nouvelle', 'parametres', ...RUBRIQUES.map((x) => `apercu/${x}`), 'apercu/etats']) {
+          await aller(p, `#/${r}`);
+          await p.locator('h1').first().waitFor();
+          const x = await p.evaluate(controler);
+          assert.deepEqual(x, { contraste: [], sansNom: [], largeur: 0 }, `${r}${mobile ? ' (mobile)' : ''}`);
+        }
+      });
+  });
+
+  test('mouvement réduit : aucune animation ne dure', () =>
+    ouvrir('#/apercu/quartier', {}, async (p) => {
+      const longues = await p.evaluate(
+        () => document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime > 50).length,
+      );
+      assert.equal(longues, 0);
+    }));
+});
+
+/** Garde une référence à l'écran de match pour faire défiler le temps plus vite que l'horloge. */
+function suivreEcran() {
+  let v;
+  Object.defineProperty(window, 'fm509Match', {
+    configurable: true,
+    get: () => v,
+    set(x) {
+      const pret = x.pret;
+      v = { ...x, pret: (e) => ((window.ecranTest = e), pret(e)) };
+    },
+  });
+}
+const jouerJusqua = (p, moment) =>
+  p.evaluate((quoi) => {
+    const m = window.ecranTest.match;
+    for (let k = 0; k < 60000; k++) {
+      if (m.phase === 'end' || (quoi === 'mi-temps' && m.phase === 'half')) return;
+      m.step();
+    }
+  }, moment);
+
+/** Contraste AA du texte visible, boutons sans nom, largeur en trop. */
+function controler() {
+  const lum = ([r, g, b]) => {
+    const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const lire = (t) => (t.match(/[\d.]+/g) || []).map(Number);
+  const contraste = new Set();
+  const marche = document.createTreeWalker(document.querySelector('#jeu'), NodeFilter.SHOW_TEXT);
+  for (let n; (n = marche.nextNode());) {
+    const e = n.parentElement;
+    if (
+      !n.data.trim() ||
+      e.closest('svg, :disabled, [aria-disabled=true], .invisible, .evitement, option') ||
+      !e.checkVisibility()
+    )
+      continue;
+    let fond = null;
+    for (let x = e; x && !fond; x = x.parentElement) {
+      const s = getComputedStyle(x);
+      if (s.backgroundImage.includes('gradient')) {
+        /* Dans un dégradé, on retient la couleur la moins favorable. */
+        const l = [...s.backgroundImage.matchAll(/rgba?\([^)]+\)/g)]
+          .map((c) => lire(c[0]))
+          .filter((c) => (c[3] ?? 1) > 0.9);
+        const t = lum(lire(getComputedStyle(e).color));
+        fond = l.sort((a, b) => Math.abs(lum(a) - t) - Math.abs(lum(b) - t))[0] || null;
+      } else {
+        const c = lire(s.backgroundColor);
+        if ((c[3] ?? 1) > 0.85) fond = c;
+      }
+    }
+    const s = getComputedStyle(e),
+      a = lum(lire(s.color)),
+      b = lum(fond || [255, 255, 255]),
+      r = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+      taille = parseFloat(s.fontSize),
+      grand = taille >= 24 || (taille >= 18.6 && +s.fontWeight >= 700);
+    if (r < (grand ? 3 : 4.5))
+      contraste.add(`${e.className || e.tagName}: ${n.data.trim().slice(0, 20)} ${r.toFixed(2)}`);
+  }
+  const sansNom = [...document.querySelectorAll('#jeu button, #jeu a, #jeu input, #jeu select')]
+    .filter((e) => e.checkVisibility())
+    .filter(
+      (e) =>
+        !(
+          e.getAttribute('aria-label') ||
+          e.title ||
+          e.textContent.trim() ||
+          e.labels?.length ||
+          e.querySelector('[aria-label], title')
+        ),
+    )
+    .map((e) => e.outerHTML.slice(0, 80));
+  const d = document.documentElement;
+  return { contraste: [...contraste], sansNom, largeur: Math.max(0, d.scrollWidth - d.clientWidth) };
+}

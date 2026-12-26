@@ -4,29 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
-    <title>Manager Foot</title>
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/svg+xml" href="/icone.svg" />
+    <title>FM509</title>
   </head>
   <body>
-    <div id="app">
-      <header>
-        <div id="score">
-          <i id="maillot-dom" style="background: var(--fra)"></i><span id="nom-dom">FRA</span><b id="pts">0 – 0</b
-          ><span id="nom-ext">BRE</span><i id="maillot-ext" style="background: var(--bre)"></i>
-        </div>
-        <div id="chrono">00:00</div>
-      </header>
-      <main id="scene">
-        <canvas id="terrain" role="img" aria-label="Terrain vu du dessus"></canvas>
-        <div id="bandeau" role="status" aria-live="polite"><i></i><span></span></div>
-        <section id="bilan" aria-label="Bilan du match" hidden></section>
-        <section id="choix" aria-label="Choix des équipes" hidden></section>
-      </main>
-      <footer>
-        <button id="lancer" class="fort">Lancer le match</button><button id="pause" hidden>Pause</button>
-        <div class="vit" id="vitesse" role="group" aria-label="Vitesse du match" hidden></div>
-        <button id="nouveau" class="fort" hidden>Nouveau match</button><button id="equipes">Choisir les équipes</button>
-      </footer>
-    </div>
+    <div id="jeu"></div>
+    <noscript>FM509 a besoin de JavaScript pour fonctionner.</noscript>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

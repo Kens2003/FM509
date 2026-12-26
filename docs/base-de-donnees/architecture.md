@@ -70,13 +70,13 @@ Une division appartient à une saison : `saisons/2026-2027.json` liste les parti
 
 ## Fichiers partagés modifiés pour la base
 
-À lire si vous travaillez sur ces fichiers. Rien n'a été retiré ; `src/moteur/`, `src/donnees/joueur.js` et `src/donnees/equipes/` sont inchangés.
+À lire si vous travaillez sur ces fichiers. L'écran de match est passé de `index.html` et `src/main.js` à `match.html` et `src/match.js` avec l'interface. Rien n'a été retiré ; `src/moteur/`, `src/donnees/joueur.js` et `src/donnees/equipes/` sont inchangés.
 
 | Fichier                         | Changement                                                                                                                                          |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/main.js`                   | Passe les équipes d'origine et la fonction `changer` à l'écran de choix                                                                             |
+| `src/match.js`                  | Passe les équipes d'origine et la fonction `changer` à l'écran de choix                                                                             |
 | `src/affichage/ecranMatch.js`   | `lancerEcranMatch(equipes)` rend `changer(equipes)`, qui remet le terrain au coup d'envoi ; noms et couleurs du bandeau viennent des équipes en jeu |
-| `index.html`                    | Identifiants `maillot-dom` et `maillot-ext`, section `#choix`, bouton `#equipes`                                                                    |
+| `match.html`                    | Identifiants `maillot-dom` et `maillot-ext`, section `#choix`, bouton `#equipes`                                                                    |
 | `src/styles/match.css`          | Styles de l'écran de choix, ajoutés à la fin                                                                                                        |
 | `package.json`                  | Commandes `data:*` ; `npm test` lance aussi `tests/donnees/`. Aucune dépendance ajoutée                                                             |
 | `outils/simuler.js`             | Deux clubs en option ; sans eux, même résultat qu'avant                                                                                             |

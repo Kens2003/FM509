@@ -1,0 +1,128 @@
+/** Monde du football : actualités, classements européens, mouvements, palmarès. */
+import { h } from '../noyau/html.js';
+import { icone } from '../noyau/icones.js';
+import { lien } from '../noyau/routeur.js';
+import { date, euros, pluriel } from '../noyau/format.js';
+import { ecusson, maillot, trophee, trace } from '../composants/dessins.js';
+import {
+  bouton,
+  carte,
+  vide,
+  choix,
+  filtres,
+  riche,
+  lienCarte,
+  ligneMatch,
+  lienJoueur,
+  nomClub,
+  puce,
+  onglets,
+  ongletActif,
+  panneau,
+} from '../composants/elements.js';
+import { meilleursListe } from './competitions.js';
+
+const visuel = (s, a, t = 64) =>
+  h`<span class="visuel-article" aria-hidden="true">${(a.joueurs || []).slice(0, 1).map((id) => maillot(s.club(s.joueur(id)?.clubId)?.tenue, s.joueur(id)?.numero, { taille: t }))}${(a.clubs || []).slice(0, a.joueurs ? 1 : 2).map((id) => ecusson(s.club(id), t))}</span>`;
+export function monde(ctx) {
+  const { s, q } = ctx;
+  if (!s.competitions.length && !s.articles.length)
+    return {
+      titre: 'Monde du football',
+      corps: vide(
+        'faEarthEurope',
+        'Aucune actualité pour l’instant.',
+        null,
+        'Les résultats et les mouvements des clubs apparaîtront ici.',
+      ),
+    };
+  const [une, ...autres] = s.articles,
+    comps = s.competitions.filter(
+      (c) => (!q.pays || c.pays === q.pays) && (!q.niveau || c.niveau === +q.niveau) && (!q.comp || c.id === q.comp),
+    ),
+    ids = new Set(comps.map((c) => c.id)),
+    res = s.matchs
+      .filter((m) => m.score && ids.has(m.comp))
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .slice(0, 7),
+    mouv = [...s.transferts]
+      .filter((t) => !q.pays || s.club(t.vers).pays === q.pays || s.club(t.de).pays === q.pays)
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .slice(0, 6),
+    opt = { comp: q.comp || undefined, pays: q.pays || undefined, niveau: q.niveau || undefined, n: 8 };
+  return {
+    titre: 'Monde du football',
+    actionsTete: bouton('Palmarès', { href: lien('palmares'), icone: 'faTrophy' }),
+    corps: h`${une && h`<div class="actualites"><a class="une" href="${lien('article/' + une.id)}">${trace()}${visuel(s, une, 104)}<div>${puce(une.categorie, 'accent')}<h2>${une.titre}</h2><p>${une.resume}</p><small>${date(une.date)}</small></div></a><div class="breves">${autres.slice(0, 4).map((a) => h`<a href="${lien('article/' + a.id)}">${visuel(s, a, 38)}<div><small>${a.categorie} · ${date(a.date, 'courte')}</small><b>${a.titre}</b></div></a>`)}</div></div>`}
+    ${filtres(
+      choix('saison', [['', s.saison]], '', 'Saison'),
+      choix('pays', [['', 'Tous'], ...s.pays.map((p) => [p.id, p.nom])], q.pays, 'Pays'),
+      choix(
+        'comp',
+        [['', 'Toutes'], ...s.competitions.filter((c) => !q.pays || c.pays === q.pays).map((c) => [c.id, c.nom])],
+        q.comp,
+        'Compétition',
+      ),
+      choix(
+        'niveau',
+        [
+          ['', 'Toutes'],
+          ['1', 'D1'],
+          ['2', 'D2'],
+        ],
+        q.niveau,
+        'Division',
+      ),
+    )}
+    <div class="trois-cartes">${meilleursListe(s, 'Meilleurs buteurs', 'buts', opt, { ic: 'faFutbol' })}${meilleursListe(s, 'Meilleurs passeurs', 'passes', opt, { ic: 'faShareNodes' })}<div class="pile">${carte('Derniers résultats', res.length ? h`<div class="liste-matchs">${res.map((m) => ligneMatch(s, m))}</div>` : vide('faFutbol', 'Aucun résultat dans ce périmètre.'), { ic: 'faClockRotateLeft' })}</div></div>
+    <div class="grille"><div class="c7">${carte('Mouvements', mouv.length ? h`<ul class="simple">${mouv.map((t) => h`<li><time>${date(t.date, 'courte')}</time>${lienJoueur(s.joueur(t.joueurId))}<span class="de-vers">${ecusson(s.club(t.de), 24)}${icone('faArrowRight')}${ecusson(s.club(t.vers), 24)}${s.club(t.vers).court}</span><b>${t.montant ? euros(t.montant) : t.type}</b></li>`)}</ul>` : vide('faRightLeft', 'Aucun mouvement.'), { ic: 'faRightLeft', action: lienCarte('Historique', lien('transferts?onglet=historique')) })}</div><div class="c5">${carte('Accès rapide', h`<ul class="acces">${comps.map((c) => h`<li><a href="${lien('competition/' + c.id)}">${trophee(c.type, 26)}<span>${c.nom}</span>${icone('faChevronRight')}</a></li>`)}</ul>`, { ic: 'faTrophy' })}</div></div>`,
+  };
+}
+export function article(ctx) {
+  const { s } = ctx,
+    a = s.articles.find((x) => x.id === ctx.id);
+  if (!a) return null;
+  const [chapo, ...suite] = a.corps;
+  return {
+    titre: a.titre,
+    fil: [['Monde du football', 'monde']],
+    entete: h``,
+    corps: h`<article class="article"><header>${trace()}${visuel(s, a, 120)}</header><p class="doux">${puce(a.categorie, 'accent')} ${date(a.date, 'longue')}</p><h1 tabindex="-1">${a.titre}</h1><blockquote>${a.resume}</blockquote><p>${riche(s, chapo)}</p>${suite.map((p) => h`<p>${riche(s, p)}</p>`)}<footer>${(a.joueurs || []).map((id) => h`<a class="encart" data-joueur="${id}" href="${lien('joueur/' + id)}">${maillot(s.club(s.joueur(id).clubId)?.tenue, s.joueur(id).numero, { taille: 42 })}<b>${s.joueur(id).nom}</b></a>`)}${(a.clubs || []).map((id) => h`<a class="encart" href="${lien('club/' + id)}">${ecusson(s.club(id), 42)}<b>${s.club(id).nom}</b></a>`)}</footer></article>`,
+  };
+}
+export function palmares(ctx) {
+  const { s, q } = ctx,
+    O = [
+      ['titres', 'Titres'],
+      ['records', 'Records'],
+    ],
+    o = ongletActif(ctx, O),
+    l = s.palmares.filter((p) => (!q.comp || p.comp === q.comp) && (!q.club || p.clubId === q.club)),
+    saisons = [...new Set(l.map((p) => p.saison))].sort().reverse();
+  const nb = new Map();
+  for (const p of s.palmares) nb.set(p.clubId, (nb.get(p.clubId) || 0) + 1);
+  const records = [...nb].sort((a, b) => b[1] - a[1]).slice(0, 6),
+    large = s.matchs
+      .filter((m) => m.score)
+      .sort((a, b) => Math.abs(b.score[0] - b.score[1]) - Math.abs(a.score[0] - a.score[1]))
+      .slice(0, 5),
+    buteur = s.meilleurs('buts', { n: 1 })[0];
+  const vues = {
+    titres: () =>
+      h`${filtres(choix('comp', [['', 'Toutes'], ...s.competitions.map((c) => [c.id, c.nom])], q.comp, 'Compétition'), choix('club', [['', 'Tous'], ...(s.monClub ? [[s.clubId, 'Mon club']] : []), ...[...nb.keys()].filter((id) => id !== s.clubId).map((id) => [id, s.club(id).nom])], q.club, 'Club'))}${
+        saisons.length
+          ? saisons.map(
+              (x) =>
+                h`<h2 class="titre-groupe">${x}</h2><div class="vitrine">${l.filter((p) => p.saison === x).map((p) => h`<div class="carte titre-gagne ${p.clubId === s.clubId ? 'nous' : ''}">${trophee(s.competition(p.comp).type, 64)}<b>${s.competition(p.comp).nom}</b>${nomClub(s.club(p.clubId))}</div>`)}</div>`,
+            )
+          : vide('faTrophy', 'Aucun titre dans ce périmètre.')
+      }`,
+    records: () =>
+      h`<div class="trois-cartes">${carte('Clubs les plus titrés', records.length ? h`<ol class="rang-liste">${records.map(([id, n], i) => h`<li><i>${i + 1}</i>${nomClub(s.club(id))}<b>${n}</b></li>`)}</ol>` : vide('faTrophy', 'Aucun titre enregistré.'))}${carte('Plus larges scores de la saison', large.length ? h`<div class="liste-matchs">${large.map((m) => ligneMatch(s, m))}</div>` : vide('faFutbol', 'Aucun match joué.'))}${carte('Votre parcours', s.manager.carriere?.length ? h`<ul class="simple">${s.manager.carriere.map((x) => h`<li><time>${x.saison}</time><span>${s.club(x.clubId)?.nom}</span><b>${x.resultat}</b></li>`)}</ul>` : vide('faIdCard', 'Aucune saison terminée.'))}</div>${buteur && h`<p class="doux">Meilleur buteur de la saison : ${lienJoueur(buteur.j)}, ${pluriel(buteur.v, 'but')}.</p>`}`,
+  };
+  return {
+    titre: 'Palmarès',
+    fil: [['Monde du football', 'monde']],
+    corps: h`${onglets(O, o)}${panneau(vues[o](), o)}`,
+  };
+}

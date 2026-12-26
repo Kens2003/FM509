@@ -1,0 +1,61 @@
+/** Table des écrans. Une adresse = une fonction qui décrit la page. */
+import { intro, menu, credits } from './entree.js';
+import { nouvelle, continuer } from './carriere.js';
+import { personnaliser, parametres } from './parametres.js';
+import { quartier } from './quartier.js';
+import { calendrier, rencontre, journee } from './calendrier.js';
+import { messagerie } from './messagerie.js';
+import { effectif, comparer } from './effectif.js';
+import { joueur } from './joueur.js';
+import { club } from './club.js';
+import { tactique } from './tactique.js';
+import { preparation } from './preparation.js';
+import { transferts, proposer, offre, contrat } from './transferts.js';
+import { finances } from './finances.js';
+import { personnel, staff } from './personnel.js';
+import { competitions, competition } from './competitions.js';
+import { monde, article, palmares } from './monde.js';
+import { chiffres } from './chiffres.js';
+import { manager, bilan, celebration, saisonSuivante } from './saison.js';
+import { jourDeMatch, direct, final, rapport, pageAmical } from './match.js';
+import { etats } from './etats.js';
+
+export const ENTREE = { intro, menu, nouvelle, continuer, personnaliser, parametres, credits, amical: pageAmical };
+export const PAGES = {
+  quartier,
+  calendrier,
+  messagerie,
+  effectif,
+  tactique,
+  preparation,
+  transferts,
+  finances,
+  personnel,
+  competitions,
+  monde,
+  chiffres,
+  parametres,
+  rencontre,
+  journee,
+  joueur,
+  comparer,
+  club,
+  proposer,
+  offre,
+  contrat,
+  staff,
+  competition,
+  article,
+  palmares,
+  manager,
+  bilan,
+  celebration,
+  'saison-suivante': saisonSuivante,
+  match: (ctx) => jourDeMatch(ctx),
+  direct: (ctx) => direct(ctx),
+  final: (ctx) => final(ctx),
+  rapport: (ctx) => rapport(ctx),
+  amical: pageAmical,
+  nouvelle: (ctx) => (ctx.s.mode === 'apercu' ? nouvelle(ctx) : null),
+  etats,
+};

@@ -1,0 +1,78 @@
+/* Jetons de FM509 : couleurs, rayons, espaces, textes, ombres, mouvements. */
+:root {
+  color-scheme: light;
+  --blanc: #ffffff;
+  --pale: #f8f7f5;
+  --pale-2: #f1efec;
+  --bord: #e5e2dd;
+  --bord-fort: #cbc6be;
+  --noir: #111111;
+  --texte-2: #5c5852;
+  --orange: #ff4000;
+  --orange-texte: #c23000;
+  --orange-doux: #fff1eb;
+  --orange-moyen: #ffd2c2;
+  /* Données fonctionnelles seulement */
+  --vert: #1a7f45;
+  --vert-doux: #e6f4ec;
+  --rouge: #c2212b;
+  --rouge-doux: #fcebec;
+  --ambre: #945600;
+  --ambre-doux: #fdf1dd;
+  --n1: #d3222a;
+  --n2: #ee6a1f;
+  --n3: #e9a21b;
+  --n4: #7fae35;
+  --n5: #1f9150;
+  --pelouse-a: #327d4a;
+  --pelouse-b: #2d7444;
+  --r1: 8px;
+  --r2: 12px;
+  --r3: 16px;
+  --e1: 4px;
+  --e2: 8px;
+  --e3: 12px;
+  --e4: 16px;
+  --e5: 24px;
+  --e6: 32px;
+  --t-petit: 0.8125rem;
+  --t-corps: 0.9375rem;
+  --t-titre: 1.0625rem;
+  --t-page: 1.625rem;
+  --o1: 0 1px 2px rgb(17 17 17 / 5%), 0 4px 14px rgb(17 17 17 / 4%);
+  --o2: 0 2px 4px rgb(17 17 17 / 6%), 0 12px 28px rgb(17 17 17 / 9%);
+  --o3: 0 8px 20px rgb(17 17 17 / 10%), 0 28px 70px rgb(17 17 17 / 18%);
+  --vite: 150ms;
+  --moyen: 240ms;
+  --elan: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --focus: 0 0 0 2px #fff, 0 0 0 4px #111;
+  --lateral: 244px;
+  --ligne: 10px;
+  font-size: 100%;
+}
+[data-texte='grand'] {
+  font-size: 112.5%;
+}
+[data-texte='tres-grand'] {
+  font-size: 125%;
+}
+[data-densite='compacte'] {
+  --ligne: 5px;
+  --e4: 12px;
+  --e5: 16px;
+}
+[data-contraste='renforce'] {
+  --texte-2: #33302c;
+  --bord: #8d877e;
+  --bord-fort: #55504a;
+  --orange-texte: #9c2600;
+  --focus: 0 0 0 3px #fff, 0 0 0 7px #111;
+}
+[data-effets='legers'] {
+  --o1: none;
+  --o2: 0 0 0 1px var(--bord-fort);
+  --o3: 0 0 0 1px var(--bord-fort);
+}
+[data-sidebar='reduite'] {
+  --lateral: 76px;
+}

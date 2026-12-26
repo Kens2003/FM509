@@ -1,0 +1,121 @@
+/**
+ * Sauvegardes des carrières. Une carrière = une entrée. L'aperçu n'utilise jamais ce fichier.
+ * Une sauvegarde illisible ou trop récente n'est ni modifiée ni effacée : elle est signalée.
+ */
+import { stockage } from './stockage.js';
+
+export const FORMAT = 'fm509-carriere';
+export const VERSION = 1;
+export const DEBUT = { saison: '2026-2027', date: '2026-07-01' };
+/** MIGRATIONS[n] transforme une copie de la version n en version n + 1. */
+const MIGRATIONS = {};
+
+export class ErreurSauvegarde extends Error {}
+const refuser = (m) => {
+  throw new ErreurSauvegarde(m);
+};
+
+export const AGE_MIN = 18;
+export const AGE_MAX = 80;
+export function erreursManager(m) {
+  const e = {};
+  const nom = String(m?.nom ?? '').trim();
+  if (nom.length < 2) e.nom = 'Indiquez un nom d’au moins 2 caractères.';
+  else if (nom.length > 40) e.nom = 'Le nom ne peut pas dépasser 40 caractères.';
+  if (!m?.nationalite) e.nationalite = 'Choisissez une nationalité.';
+  const age = Number(m?.age);
+  if (!Number.isInteger(age)) e.age = 'Indiquez un âge en années entières.';
+  else if (age < AGE_MIN) e.age = `Le manager doit avoir au moins ${AGE_MIN} ans.`;
+  else if (age > AGE_MAX) e.age = `L’âge ne peut pas dépasser ${AGE_MAX} ans.`;
+  return e;
+}
+
+export function verifier(objet) {
+  if (!objet || typeof objet !== 'object' || objet.format !== FORMAT)
+    refuser('Ce fichier n’est pas une sauvegarde de FM509.');
+  if (!Number.isInteger(objet.version) || objet.version < 1) refuser('La version de cette sauvegarde est illisible.');
+  if (objet.version > VERSION) refuser('Cette sauvegarde vient d’une version plus récente du jeu.');
+  let s = structuredClone(objet);
+  while (s.version < VERSION) s = { ...MIGRATIONS[s.version](s), version: s.version + 1 };
+  if (Object.keys(erreursManager(s.manager)).length)
+    refuser('Le profil du manager est incomplet dans cette sauvegarde.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s.date) || !/^\d{4}-\d{4}$/.test(s.saison) || typeof s.nom !== 'string')
+    refuser('Cette sauvegarde est endommagée.');
+  if (typeof s.id !== 'string' || !/^[\w-]{4,60}$/.test(s.id)) refuser('Cette sauvegarde est endommagée.');
+  s.donnees = s.donnees && typeof s.donnees === 'object' ? s.donnees : {};
+  s.tempsJeu = Number.isFinite(s.tempsJeu) && s.tempsJeu > 0 ? s.tempsJeu : 0;
+  return s;
+}
+export function analyser(texte) {
+  let o;
+  try {
+    o = JSON.parse(texte);
+  } catch {
+    refuser('Ce fichier est illisible ou incomplet.');
+  }
+  return verifier(o);
+}
+
+const cleDe = (id) => `carriere.${id}`;
+const nouvelId = () => Date.now().toString(36) + '-' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
+
+export function creer({ manager, clubId = null, clubNom = null }) {
+  const e = erreursManager(manager);
+  if (Object.keys(e).length) refuser(Object.values(e)[0]);
+  const s = {
+    format: FORMAT,
+    version: VERSION,
+    id: nouvelId(),
+    nom: `Carrière de ${manager.nom.trim()}`,
+    manager: { ...manager, nom: manager.nom.trim(), age: Number(manager.age) },
+    clubId,
+    clubNom,
+    ...DEBUT,
+    creeLe: Date.now(),
+    sauveLe: 0,
+    tempsJeu: 0,
+    donnees: {},
+  };
+  return ecrire(s);
+}
+export function ecrire(s) {
+  const copie = { ...s, sauveLe: Date.now() };
+  try {
+    stockage.ecrire(cleDe(copie.id), JSON.stringify(copie));
+  } catch {
+    refuser('Sauvegarde impossible : l’espace de stockage du navigateur est plein.');
+  }
+  return copie;
+}
+export function charger(id) {
+  const t = stockage.lire(cleDe(id));
+  if (t === null) refuser('Cette sauvegarde n’existe plus.');
+  return analyser(t);
+}
+export function lister() {
+  return stockage
+    .cles()
+    .filter((c) => c.startsWith('carriere.'))
+    .map((c) => {
+      const id = c.slice(9);
+      try {
+        return { id, sauvegarde: charger(id) };
+      } catch (e) {
+        return { id, erreur: e.message };
+      }
+    })
+    .sort((a, b) => (b.sauvegarde?.sauveLe ?? 0) - (a.sauvegarde?.sauveLe ?? 0));
+}
+export function renommer(id, nom) {
+  const n = String(nom).trim();
+  if (!n || n.length > 60) refuser('Indiquez un nom de 1 à 60 caractères.');
+  return ecrire({ ...charger(id), nom: n });
+}
+export const dupliquer = (id) => {
+  const s = charger(id);
+  return ecrire({ ...s, id: nouvelId(), nom: `${s.nom} (copie)`.slice(0, 60) });
+};
+export const supprimer = (id) => stockage.effacer(cleDe(id));
+export const contenuBrut = (id) => stockage.lire(cleDe(id));
+/** Un import s'ajoute toujours : il ne remplace jamais une carrière existante. */
+export const importer = (texte) => ecrire({ ...analyser(texte), id: nouvelId() });
