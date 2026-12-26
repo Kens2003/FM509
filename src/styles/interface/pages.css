@@ -69,6 +69,41 @@
 .tj-id p:last-child {
   gap: 6px;
 }
+.tj-moy dd {
+  color: var(--orange-texte);
+  font-weight: 800;
+}
+.tj-moyennes {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tj-moyennes li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--bord);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 0.8rem;
+}
+.tj-moyennes abbr {
+  text-decoration: none;
+  letter-spacing: 0.04em;
+}
+.tj-moyennes b {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.moy {
+  font-variant-numeric: tabular-nums;
+}
 .tj-cles .condition {
   font-size: 1.0625rem;
   font-weight: 650;

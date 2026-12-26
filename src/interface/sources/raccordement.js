@@ -3,8 +3,9 @@
  * Lecture seule : rien n'est modifié dans la base, et un fait inconnu reste `null`.
  * Montants : centimes dans la base, euros dans les écrans. Salaires : par semaine dans la base, par an à l'écran.
  */
-import { ATTRIBUTS } from '../../donnees/configuration/attributs.js';
+import { ATTRIBUTS, replier } from '../../donnees/configuration/attributs.js';
 import { calculerAge } from '../../donnees/services/calculAge.js';
+import { moyennes } from '../../donnees/services/calculMoyenne.js';
 
 const POSTES = {
   GK: ['G'],
@@ -149,8 +150,10 @@ export function joueur(j, contrat, date) {
           ),
         ]),
     ),
-    /* sert à classer les joueurs pour la composition rapide ; jamais affiché */
-    niveau: p.niveauGeneral ?? null,
+    /* MOY : la même note entière sur tous les écrans ; `null` si elle ne peut pas être calculée */
+    moy: p.moyenne ?? null,
+    moyennes: j.caracteristiques ? moyennes(replier(j.caracteristiques), p.postePrincipal) : null,
+    niveau: p.moyenne ?? null,
     condition: null,
     blessure: null,
     suspendu: null,

@@ -26,6 +26,7 @@ import {
 import { courbe } from '../composants/graphiques.js';
 import { POSTES, LIEUX } from '../tactique/formations.js';
 import { aptitude } from '../tactique/composition.js';
+import { NOMS_MOY } from '../../donnees/services/calculMoyenne.js';
 
 const ONGLETS = [
   ['presentation', 'Présentation'],
@@ -51,7 +52,12 @@ export function joueur(ctx) {
       : c
         ? [[c.nom, 'club/' + c.id]]
         : [['Transferts', 'transferts']],
-    entete: h`<header class="tete-joueur" data-joueur="${j.id}" style="--club:${c?.tenue?.principale ?? '#ddd'}">${trace()}${maillot(c?.tenue, j.numero, { taille: 124, titre: `Maillot numéro ${j.numero}` })}<div class="tj-id"><h1 tabindex="-1">${j.nom}</h1><p>${nomClub(c)}<span>${drapeau(j.nationalite)} ${nomPays(j.nationalite)}</span><span>${ans(j)}</span></p><p>${puce(POSTES[j.poste], 'accent')}${(j.autresPostes || []).map((p) => puce(POSTES[p]))}${(j.condition !== null || j.enPret) && etatJoueur(s, j)}${j.surListe && puce('Sur la liste des transferts', 'moyen', 'faTag')}</p></div><dl class="tj-cles"><div><dt>Valeur</dt><dd>${euros(j.valeur)}</dd></div><div><dt>Contrat</dt><dd>${j.contrat?.fin ? `Juin ${j.contrat.fin.slice(0, 4)}` : ABSENT}</dd></div><div><dt>Condition</dt><dd>${condition(j)}</dd></div></dl><div class="tj-actions">${actions}</div></header>`,
+    entete: h`<header class="tete-joueur" data-joueur="${j.id}" style="--club:${c?.tenue?.principale ?? '#ddd'}">${trace()}${maillot(c?.tenue, j.numero, { taille: 124, titre: `Maillot numéro ${j.numero}` })}<div class="tj-id"><h1 tabindex="-1">${j.nom}</h1><p>${nomClub(c)}<span>${drapeau(j.nationalite)} ${nomPays(j.nationalite)}</span><span>${ans(j)}</span></p><p>${puce(POSTES[j.poste], 'accent')}${(j.autresPostes || []).map((p) => puce(POSTES[p]))}${(j.condition !== null || j.enPret) && etatJoueur(s, j)}${j.surListe && puce('Sur la liste des transferts', 'moyen', 'faTag')}</p></div><dl class="tj-cles"><div class="tj-moy"><dt><abbr title="Note générale sur 100, au poste naturel">MOY</abbr></dt><dd>${j.moy ?? ABSENT}</dd></div><div><dt>Valeur</dt><dd>${euros(j.valeur)}</dd></div><div><dt>Contrat</dt><dd>${j.contrat?.fin ? `Juin ${j.contrat.fin.slice(0, 4)}` : ABSENT}</dd></div><div><dt>Condition</dt><dd>${condition(j)}</dd></div></dl><div class="tj-actions">${actions}</div>${
+      j.moyennes &&
+      h`<ul class="tj-moyennes" aria-label="Moyennes sur 100">${Object.entries(NOMS_MOY)
+        .filter(([k]) => k in j.moyennes)
+        .map(([k, n]) => h`<li><abbr title="${n}">${k}</abbr><b>${j.moyennes[k] ?? '–'}</b></li>`)}</ul>`
+    }</header>`,
     corps: h`${onglets(ONGLETS, o)}${panneau(VUES[o](ctx, s, j, c, mien), o)}`,
   };
 }

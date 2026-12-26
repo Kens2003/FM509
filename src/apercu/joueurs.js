@@ -1,5 +1,6 @@
 /** Jeunes de l'académie, inventés : la base ne décrit que les effectifs professionnels. */
-import { ATTRIBUTS } from '../donnees/configuration/attributs.js';
+import { ATTRIBUTS, FAMILLES } from '../donnees/configuration/attributs.js';
+import { moyennes } from '../donnees/services/calculMoyenne.js';
 import { hasard, grain } from './hasard.js';
 import { NOMS } from './noms.js';
 
@@ -20,6 +21,27 @@ const GROUPES = { technique: 'techniques', physique: 'physiques', mental: 'menta
 const POSTES = 'G DC DC DD DG MDC MC MC MOC AD AG BU'.split(' ');
 const arrondi = (v, p) => Math.round(v / p) * p;
 
+const VERS_BASE = {
+  G: 'GK',
+  DC: 'CB',
+  DD: 'RB',
+  DG: 'LB',
+  MDC: 'DM',
+  MC: 'CM',
+  MOC: 'AM',
+  AD: 'RW',
+  AG: 'LW',
+  BU: 'ST',
+};
+/** MOY d'un jeune à partir de ses attributs affichés, avec la même règle que pour les professionnels. */
+function noter(j) {
+  const groupe = Object.fromEntries(Object.entries(GROUPES).map(([g, f]) => [f, g])),
+    m = moyennes(
+      FAMILLES.flatMap((f) => Object.values(ATTRIBUTS[f]).map((n) => j.attributs[groupe[f]]?.[n])),
+      VERS_BASE[j.poste],
+    );
+  return Object.assign(j, { moy: m.MOY, moyennes: m, niveau: m.MOY });
+}
 export function creerJeunes(club, nomsPris) {
   const H = hasard(grain(club.id + 'jeunes'));
   return POSTES.map((poste, k) => {
@@ -31,7 +53,7 @@ export function creerJeunes(club, nomsPris) {
     nomsPris.add(`${prenom} ${nom}`);
     const age = H.entre(16, 19),
       niveau = club.niveau - H.entre(18, 26);
-    return {
+    return noter({
       id: `jeune-${k + 1}`,
       nom: `${prenom} ${nom}`,
       court: nom,
@@ -69,6 +91,6 @@ export function creerJeunes(club, nomsPris) {
         fin: `${H.entre(2028, 2030)}-06-30`,
         salaire: arrondi(H.entre(30000, 90000), 1000),
       },
-    };
+    });
   });
 }

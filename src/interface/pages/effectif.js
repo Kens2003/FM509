@@ -27,6 +27,14 @@ const poste = (j) => h`<abbr class="poste" title="${POSTES[j.poste]}">${j.poste}
 export const COLONNES = (s) => ({
   joueur: { id: 'joueur', nom: 'Joueur', cls: 'fige', val: (j) => j.court || j.nom, rendu: (j) => ligneJoueur(s, j) },
   poste: { id: 'poste', nom: 'Poste', val: (j) => ORDRE.indexOf(j.poste), rendu: poste },
+  moy: {
+    id: 'moy',
+    nom: 'MOY',
+    titre: 'Note générale sur 100, au poste naturel',
+    num: true,
+    val: (j) => j.moy ?? null,
+    rendu: (j) => h`<b class="moy">${j.moy ?? '–'}</b>`,
+  },
   age: { id: 'age', nom: 'Âge', num: true, val: (j) => j.age, rendu: (j) => j.age ?? '–' },
   nat: { id: 'nat', nom: 'Nat.', titre: 'Nationalité', val: (j) => j.nationalite, rendu: (j) => pays(j.nationalite) },
   club: {
@@ -135,7 +143,7 @@ export function effectif(ctx) {
       ),
       h`<label class="case"><input type="checkbox" data-filtre="col"${plus ? brut(' checked') : ''} /><span>Salaire, matchs et buts</span></label>`,
     )}
-    ${tableau(ctx, [C.joueur, C.poste, C.age, C.nat, C.valeur, C.condition, C.note, ...(plus ? [C.matchs, C.buts, C.salaire] : []), C.contrat, C.etat, C.menu], l, { defaut: 'poste:asc', attrsLigne: attrsJoueur, legende: 'Effectif', videTexte: 'Aucun joueur avec ces filtres.' })}`,
+    ${tableau(ctx, [C.joueur, C.poste, C.moy, C.age, C.nat, C.valeur, C.condition, C.note, ...(plus ? [C.matchs, C.buts, C.salaire] : []), C.contrat, C.etat, C.menu], l, { defaut: 'poste:asc', attrsLigne: attrsJoueur, legende: 'Effectif', videTexte: 'Aucun joueur avec ces filtres.' })}`,
   };
 }
 
@@ -163,7 +171,7 @@ export function comparer(ctx) {
     fil: [['Effectif', 'effectif']],
     corps: h`<div class="cmp-tete">${tete(a, 'a')}<span class="vs">${icone('faCodeCompare')}</span>${tete(b, 'b')}</div>${
       a && b
-        ? h`${filtres(choix('comp', [['', 'Toutes'], ...comps.map((c) => [c.id, c.nom])], q.comp, `Compétition, saison ${s.saison}`))}<div class="grille"><div class="c6">${carte('Repères', h`${ligne('Âge', a.age, b.age, { sens: 0 })}${ligne('Valeur', a.valeur, b.valeur, { fmt: euros })}${ligne('Condition (%)', a.condition, b.condition, { max: 100 })}`)}${carte(
+        ? h`${filtres(choix('comp', [['', 'Toutes'], ...comps.map((c) => [c.id, c.nom])], q.comp, `Compétition, saison ${s.saison}`))}<div class="grille"><div class="c6">${carte('Repères', h`${ligne('MOY', a.moy, b.moy, { max: 100 })}${ligne('Âge', a.age, b.age, { sens: 0 })}${ligne('Valeur', a.valeur, b.valeur, { fmt: euros })}${ligne('Condition (%)', a.condition, b.condition, { max: 100 })}`)}${carte(
             'Saison',
             sa || sb
               ? h`${[

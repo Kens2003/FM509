@@ -136,7 +136,7 @@ export function transferts(ctx) {
           q.statut,
           'Situation',
         ),
-      )}</details><div class="compte"><b aria-live="polite">${pluriel(l.length, 'joueur')}</b>${Object.keys(q).some((k) => !['onglet', 'tri', 'max'].includes(k) && q[k]) ? bouton('Effacer les filtres', { action: 'effacerFiltres', genre: 'discret', icone: 'faXmark' }) : ''}</div>${tableau(ctx, [C.joueur, C.club, C.poste, C.age, C.nat, C.valeur, C.note, C.contrat, C.menu], l, { defaut: 'valeur:desc', attrsLigne: attrsJoueur, legende: 'Marché des transferts', limite: 25 })}`;
+      )}</details><div class="compte"><b aria-live="polite">${pluriel(l.length, 'joueur')}</b>${Object.keys(q).some((k) => !['onglet', 'tri', 'max'].includes(k) && q[k]) ? bouton('Effacer les filtres', { action: 'effacerFiltres', genre: 'discret', icone: 'faXmark' }) : ''}</div>${tableau(ctx, [C.joueur, C.club, C.poste, C.moy, C.age, C.nat, C.valeur, C.note, C.contrat, C.menu], l, { defaut: 'valeur:desc', attrsLigne: attrsJoueur, legende: 'Marché des transferts', limite: 25 })}`;
     },
     offres() {
       const V = [

@@ -54,6 +54,7 @@ const PROFIL = {
   }),
   capitaine: champ('booleen', 'Capitaine du club'),
   niveauGeneral: note('Niveau actuel au poste principal'),
+  moyenne: champ('note', 'MOY : note entière sur 100, calculée à partir des moyennes de champ', 'estimated'),
   niveauxParPoste: champ('objet', 'Niveau à chaque poste sur 100', 'estimated'),
   confianceNiveau: champ('nombre', 'Confiance dans la note, de 0 à 1', 'calculated', { min: 0, max: 1 }),
   potentiel: note('Potentiel estimé'),

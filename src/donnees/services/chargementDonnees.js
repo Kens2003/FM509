@@ -7,7 +7,11 @@ import { CLES_ENTRAINEUR, CLES_PERSONNALITE, deplier, deplierListe } from '../co
 import { maitrises } from '../configuration/postes.js';
 import { SCHEMAS } from '../schemas/index.js';
 import { completer } from '../schemas/commun.js';
-import { niveauxParPoste } from './calculNiveau.js';
+import { calibrer, moyenne } from './calculMoyenne.js';
+import { niveauAuPoste, niveauxParPoste } from './calculNiveau.js';
+import { calculerAge } from './calculAge.js';
+import { dureeRestante, estimerValeur } from './calculValeur.js';
+import { MOY_VOULUE, NOMS_USAGE, PLAFOND_FINITION } from '../configuration/calibrage.js';
 import { normaliser, numeroId } from './gestionIdentifiants.js';
 import { IndexJoueurs } from './rechercheJoueurs.js';
 
@@ -39,10 +43,38 @@ export function deplierProvenance(fiche) {
 /** Fiche lue sur le disque → fiche complète et figée. */
 const ouvrirFiche = (schema, f) => figer(completer(schema, deplierProvenance(structuredClone(f))));
 
+/** Applique les repères de MOY demandés pour le jeu : les fichiers de la base ne changent pas, l'estimation oui. */
+export function calibrerEstimation(fiche, est, date) {
+  const cible = MOY_VOULUE[fiche.id],
+    poste = fiche.profilSportif?.postePrincipal;
+  if (!cible || !est?.notes || !poste) return est;
+  const notes = calibrer(est.notes, poste, cible, { finition: PLAFOND_FINITION }),
+    niveauGeneral = niveauAuPoste(notes, poste),
+    potentiel = Math.max(est.profil.potentiel ?? 0, niveauGeneral);
+  return {
+    ...est,
+    notes,
+    profil: {
+      ...est.profil,
+      niveauGeneral,
+      potentiel,
+      potentielMin: Math.max(est.profil.potentielMin ?? 0, niveauGeneral),
+      potentielMax: Math.max(est.profil.potentielMax ?? 0, potentiel),
+    },
+    valeur: estimerValeur({
+      niveau: niveauGeneral,
+      potentiel,
+      age: calculerAge(fiche.identite.dateNaissance, date),
+      poste,
+      anneesContrat: dureeRestante(null, date),
+    }),
+  };
+}
 /** Assemble la fiche complète d'un joueur : faits (fiche) et estimations (est), séparés sur le disque. */
 export function assemblerJoueur(fiche, est, club = null) {
   const j = deplierProvenance(structuredClone(fiche)),
     p = (j.profilSportif ??= {});
+  if (NOMS_USAGE[j.id]) j.identite.nom = NOMS_USAGE[j.id];
   if (est) {
     Object.assign(p, est.profil);
     j.caracteristiques = deplier(est.notes);
@@ -52,6 +84,7 @@ export function assemblerJoueur(fiche, est, club = null) {
   }
   if (p.postePrincipal) {
     p.maitrisePostes = maitrises(p.postePrincipal, p.postesSecondaires ?? []);
+    if (est?.notes) p.moyenne = moyenne(est.notes, p.postePrincipal);
     if (est?.notes) p.niveauxParPoste = niveauxParPoste(est.notes, p.postePrincipal, p.postesSecondaires ?? []);
   }
   if (club) {
@@ -127,7 +160,10 @@ export class BaseDonnees {
       this.lire(`joueurs/${id}.json`),
       this.lire(`estimations/joueurs/${id}.json`),
     ]);
-    for (const f of fiches) this.index.ajouter(figer(assemblerJoueur(f, est[f.id], this.club(f.clubActuelId))));
+    for (const f of fiches) {
+      const e = calibrerEstimation(f, est[f.id], this.manifeste.dateReference);
+      this.index.ajouter(figer(assemblerJoueur(f, e, this.club(f.clubActuelId))));
+    }
     this.championnatsCharges.add(id);
     return this.index.duChampionnat(id);
   }
