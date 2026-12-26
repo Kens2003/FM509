@@ -4,9 +4,15 @@ Jeu de gestion de football dans le navigateur, développé par deux personnes ay
 
 ## Avant de coder
 
-- Récupérer la dernière version de `main`.
-- Une tâche = une branche courte (`moteur/...`, `transferts/...`, `ecran/...`), fusionnée vite. Jamais de force push.
+- Récupérer la dernière version de `main` (`git pull --rebase`), puis lire ce fichier et le README.
+- Faire des modifications ciblées : ne rien supprimer ni reconstruire sans raison, préserver les fonctions, les données et l'historique existants.
 - Rester dans sa zone ; signaler tout changement d'un fichier partagé (`src/main.js`, `src/donnees/`, `package.json`).
+
+## Publication
+
+- Pousser directement sur `main`, sans branche ni pull request, sauf demande contraire.
+- Jamais de force push, jamais de réécriture de l'historique déjà envoyé.
+- Un commit = un sujet, avec un message clair.
 
 ## Architecture
 
@@ -25,6 +31,21 @@ Jeu de gestion de football dans le navigateur, développé par deux personnes ay
 ## Avant d'envoyer
 
 `npm run format && npm test && npm run build`. Après une modification du moteur, lancer aussi `npm run simuler -- 10` et comparer aux repères : 2 à 3 buts, 14 à 22 tirs, 330 à 500 passes, 76 à 90 % de réussite, 9 à 17 fautes.
+
+- Si une vérification échoue, corriger avant de pousser, sans la contourner ni l'affaiblir.
+- Pour chaque fonctionnalité ou bug corrigé, ajouter ou mettre à jour un test qui échouerait sans la modification.
+- Répercuter tout changement de comportement partout où il apparaît : affichage, messages, données, documentation.
+- Si un format de données ou de sauvegarde change, garder la compatibilité avec l'ancien.
+
+## Au moment de pousser
+
+Récupérer `main` une dernière fois. Si l'autre a poussé entre-temps : rebase, résoudre les conflits en gardant les deux travaux, relancer les vérifications, puis pousser.
+
+## Après l'envoi
+
+- Regarder le résultat de la vérification automatique sur GitHub.
+- Si elle échoue à cause de la modification, corriger par un nouveau commit, une seule fois. Si elle échoue encore, s'arrêter et expliquer le blocage.
+- Dans le compte rendu, distinguer ce qui est réussi, échoué ou non exécuté. Ne jamais annoncer un succès sans preuve.
 
 ## Limites
 

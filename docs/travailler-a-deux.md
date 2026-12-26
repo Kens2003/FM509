@@ -6,9 +6,11 @@ Sur GitHub : **Settings → Collaborators → Add people**. Il accepte l'invitat
 
 ## Chaque tâche
 
-1. Demander à Claude de partir de la dernière version de `main` et de créer une branche.
-2. Tester le lien d'essai de la branche.
-3. Fusionner dans `main`, puis supprimer la branche.
+1. Demander à Claude de partir de la dernière version de `main`.
+2. Tester le jeu en local avec `npm run dev`.
+3. Claude lance les vérifications, pousse directement sur `main`, puis contrôle le résultat sur GitHub.
+
+Pas de branche ni de pull request, sauf demande contraire. Les règles complètes sont dans [CLAUDE.md](../CLAUDE.md).
 
 Répartition proposée : une personne sur le moteur de match, l'autre sur la gestion et les écrans.
 
@@ -22,4 +24,4 @@ Avec un hébergeur relié au dépôt (Cloudflare Pages, Netlify ou Vercel) :
 | Commande           | `npm run build` |
 | Dossier publié     | `dist`          |
 
-Chaque changement de `main` met à jour le lien principal ; chaque branche peut avoir son propre lien d'essai.
+Chaque changement de `main` met à jour le lien principal. Si une branche est créée sur demande, elle peut avoir son propre lien d'essai.
