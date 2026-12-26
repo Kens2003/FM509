@@ -117,7 +117,7 @@
     transform var(--vite) var(--elan),
     box-shadow var(--vite);
 }
-.entree-menu:not(.inactive):hover {
+.entree-menu:hover {
   transform: translateY(-4px);
   box-shadow: var(--o2);
 }
@@ -173,14 +173,6 @@
 }
 .principale .em-ic {
   background: #fff;
-}
-.inactive {
-  color: var(--texte-2);
-  background: var(--pale);
-  box-shadow: none;
-}
-.inactive .em-ic {
-  background: var(--pale-2);
 }
 .menu-amical {
   display: inline-flex;

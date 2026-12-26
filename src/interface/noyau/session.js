@@ -4,9 +4,6 @@ import { ouvrir } from '../sources/base.js';
 import { ajouterPays } from '../composants/dessins.js';
 import * as sauvegardes from './sauvegardes.js';
 
-/** L'aperçu n'est inclus qu'en développement, ou si la construction l'autorise (VITE_APERCU=1). */
-export const APERCU = import.meta.env.DEV || import.meta.env.VITE_APERCU === '1';
-
 let carriere = null,
   apercu = null;
 const noter = (id) => {
@@ -53,11 +50,10 @@ export async function sourceDe(espace) {
     }
     return carriere;
   }
-  if (!APERCU) return null;
   return apercu || changerApercu('saison');
 }
+/** L'aperçu est ouvert à tous ; son monde fictif n'est téléchargé que si on l'ouvre. */
 export async function changerApercu(scenario) {
-  if (!APERCU) return null;
   const { SourceApercu } = await import('../../apercu/monde.js');
   apercu = new SourceApercu(scenario);
   return apercu;

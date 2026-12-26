@@ -1,4 +1,4 @@
-/** Aperçu développeur : tous les états difficiles, réunis pour la revue. */
+/** Aperçu : tous les états difficiles, réunis pour la revue. */
 import { h } from '../noyau/html.js';
 import { lien } from '../noyau/routeur.js';
 import { bouton, carte, vide, puce, statutMatch, STATUTS } from '../composants/elements.js';

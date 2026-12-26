@@ -16,7 +16,7 @@ Jeu de gestion de football, dans le navigateur. Projet à deux, chacun avec son 
 | Bouton « Continuer » : calendrier, matchs du club, résultats des dix championnats, classements, buteurs, chiffres, bilan                            | Fonctionne pour la saison 2026-2027, du 1er juillet au dernier match |
 | Saison suivante, coupes, barrages, offres et contrats, messagerie, entraînement, fatigue, blessures, suspensions, staff, académie, comptes mensuels | Métier à écrire ; la plupart des écrans sont visibles dans l'aperçu  |
 
-L'aperçu (« Voir l'interface ») montre tous les écrans avec des données fictives. Il existe avec `npm run dev`, et reste absent du site construit, sauf avec `VITE_APERCU=1 npm run build`.
+L'aperçu (« Voir l'interface ») montre tous les écrans avec des données fictives. Il est ouvert à tout le monde, y compris sur le site construit, et ne touche jamais aux carrières.
 
 ## Lancer le jeu
 
@@ -46,7 +46,7 @@ src/
   donnees/     base de données, notes sur 100, carrières, lien avec le moteur
   saison/      calendrier, résultats rapides, classement, sans aucun accès à la page
   interface/   menus, carrière et écrans de gestion
-  apercu/      monde fictif de l'aperçu, pour le développement
+  apercu/      monde fictif de l'aperçu
   affichage/   terrain, bandeau, vitesse, bilan, choix des équipes
   styles/
 tests/         tests automatiques

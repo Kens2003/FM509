@@ -2,7 +2,10 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build, createServer, preview } from 'vite';
 
 let serveur, navigateur, base;
 before(async () => {
@@ -85,7 +88,7 @@ describe('parcours', { concurrency: 4 }, () => {
         await p.locator('.menu-principal').waitFor();
       }
       await p.locator('.menu-grille a', { hasText: 'Voir l’interface' }).click();
-      await p.getByText('Aperçu développeur').waitFor();
+      await p.locator('.ruban', { hasText: 'Aperçu' }).waitFor();
       assert.match(chemin(p), /^#\/apercu/);
     }));
 
@@ -154,6 +157,25 @@ describe('parcours', { concurrency: 4 }, () => {
       const cles = await p.evaluate(() => Object.keys(localStorage));
       assert.ok(!cles.some((k) => k.includes('carriere.')), cles.join());
     }));
+
+  test('site construit : l’aperçu est ouvert à tout le monde depuis le menu', async () => {
+    const outDir = await mkdtemp(join(tmpdir(), 'fm509-'));
+    let site;
+    try {
+      await build({ logLevel: 'error', build: { outDir, emptyOutDir: true } });
+      site = await preview({ logLevel: 'error', build: { outDir }, preview: { port: 0 } });
+      const p = await (await navigateur.newContext({ reducedMotion: 'reduce' })).newPage();
+      await p.goto(site.resolvedUrls.local[0] + '#/menu');
+      assert.doesNotMatch(await p.locator('.menu-principal').innerText(), /développeur/i);
+      await p.getByRole('link', { name: /Voir l’interface/ }).click();
+      await p.locator('.ruban', { hasText: 'Aperçu' }).waitFor();
+      await p.getByRole('heading', { level: 1, name: 'Olympique Valmont' }).waitFor();
+      await p.context().close();
+    } finally {
+      await site?.close();
+      await rm(outDir, { recursive: true, force: true });
+    }
+  });
 
   test('barre latérale : réduite, elle garde ses info-bulles et son état', () =>
     ouvrir('#/apercu/quartier', {}, async (p) => {

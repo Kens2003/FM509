@@ -4,7 +4,6 @@ import { icone } from '../noyau/icones.js';
 import { preferences, regler, mouvementReduit } from '../noyau/preferences.js';
 import { lister } from '../noyau/sauvegardes.js';
 import { date } from '../noyau/format.js';
-import { APERCU } from '../noyau/session.js';
 import { logo, drapeau, maillot } from '../composants/dessins.js';
 import { bouton } from '../composants/elements.js';
 
@@ -149,11 +148,7 @@ export function menu() {
         ${entree('faPlay', 'Nouvelle carrière', 'Créez votre manager et lancez la saison 2026-2027.', '#/nouvelle', 'principale')}
         ${entree('faClockRotateLeft', 'Continuer une carrière', d ? h`${d.nom}<br />${d.clubNom || 'Sans club'} · ${date(d.date)}` : 'Aucune carrière enregistrée.', '#/continuer', 'seconde')}
         ${entree('faPalette', 'Personnaliser le jeu', 'Maillots, avatars, densité.', '#/personnaliser')}
-        ${
-          APERCU
-            ? entree('faEye', 'Voir l’interface', 'Aperçu développeur, données fictives.', '#/apercu')
-            : h`<span class="entree-menu inactive" role="link" aria-disabled="true" tabindex="0"><span class="em-ic">${icone('faLock')}</span><span class="em-texte"><b>Voir l’interface</b><small>Réservé aux développeurs.</small></span></span>`
-        }
+        ${entree('faEye', 'Voir l’interface', 'Aperçu de tous les écrans, données fictives.', '#/apercu')}
         ${entree('faGear', 'Paramètres', 'Affichage, accessibilité, sauvegardes.', '#/parametres')}
         ${entree('faCopyright', 'Crédits', 'L’équipe de FM509.', '#/credits')}
       </nav>

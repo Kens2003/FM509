@@ -2,10 +2,10 @@
 
 L'interface ne lit jamais la base ni le moteur directement depuis un écran. Tout passe par une **source** (`src/interface/sources/source.js`). Une liste vide ou `null` veut dire « donnée absente » : l'écran le dit et n'invente rien.
 
-| Source           | Fichier                             | Contenu                                                                 |
-| ---------------- | ----------------------------------- | ----------------------------------------------------------------------- |
-| `SourceCarriere` | `src/interface/sources/carriere.js` | La sauvegarde du joueur et la base `src/donnees/`, en lecture seule     |
-| `SourceApercu`   | `src/apercu/monde.js`               | Un monde fictif en mémoire, jamais enregistré, absent du site construit |
+| Source           | Fichier                             | Contenu                                                             |
+| ---------------- | ----------------------------------- | ------------------------------------------------------------------- |
+| `SourceCarriere` | `src/interface/sources/carriere.js` | La sauvegarde du joueur et la base `src/donnees/`, en lecture seule |
+| `SourceApercu`   | `src/apercu/monde.js`               | Un monde fictif en mémoire, jamais enregistré, ouvert à tous        |
 
 `src/interface/sources/raccordement.js` traduit les fiches de la base : postes, codes de pays, centimes en euros, salaire hebdomadaire en salaire annuel. C'est le seul fichier à changer si le format de la base évolue.
 
