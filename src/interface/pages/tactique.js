@@ -17,6 +17,7 @@ import {
 } from '../composants/elements.js';
 import { FORMATIONS, POSTES } from '../tactique/formations.js';
 import * as C from '../tactique/composition.js';
+import { styleAttaque, styleDefense } from '../../tactique/styles.js';
 
 const VOLETS = [
   ['banc', 'Banc'],
@@ -47,7 +48,12 @@ export const compositionRapide = (s, compo) => {
     base = vides ? compo : { ...compo, xi: Array(11).fill(null), banc: [...compo.xi, ...compo.banc] };
   return C.completer(base, de, (j) => j && !indisponible(j), valeurDe);
 };
-export const compoCourante = (s) => C.normaliser(s.compo || C.vierge(), s.effectif());
+/** Sans choix enregistré, un onze est proposé d'office : l'écran ne s'ouvre jamais sur des places vides. */
+export const compoCourante = (s) =>
+  s.compo ? C.normaliser(s.compo, s.effectif()) : compositionRapide(s, C.normaliser(C.vierge(), s.effectif()));
+/** Composition de cette rencontre : son plan à elle s'il existe, sinon celui de la saison. */
+export const compoDuMatch = (s, m) =>
+  m && s.planMatch?.matchId === m.id ? C.normaliser(s.planMatch.compo, s.effectif()) : compoCourante(s);
 
 export function tactique(ctx) {
   const { s } = ctx,
@@ -56,7 +62,10 @@ export function tactique(ctx) {
     retourMatch = ctx.q.match;
   if (annulations.source !== s) annulations = { source: s, pile: [] };
   const pile = annulations.pile;
-  let compo = compoCourante(s),
+  /* rencontre visée par « Pour ce match uniquement » : celle que l'on prépare, sinon la prochaine */
+  const vise = 'planMatch' in s && s.clubId ? (s.match(retourMatch) ?? s.prochains(s.clubId, 1)[0] ?? null) : null,
+    special = () => Boolean(vise && s.planMatch?.matchId === vise.id);
+  let compo = vise ? compoDuMatch(s, vise) : compoCourante(s),
     sel = null,
     el,
     drag = null,
@@ -72,11 +81,22 @@ export function tactique(ctx) {
     }
     compo = n;
     sel = null;
-    ctx.agir('compo', compo).catch((e) => ctx.avis(e.message, 'mauvais'));
+    ctx
+      .agir(...(special() ? ['planMatch', { matchId: vise.id, compo }] : ['compo', compo]))
+      .catch((e) => ctx.avis(e.message, 'mauvais'));
     dessiner();
     return true;
   }
   const bouger = (a, b) => changer(C.deplacer(compo, a, b));
+
+  /** Le terrain prend exactement la hauteur qui reste à l'écran : les onze joueurs se voient sans défiler. */
+  function ajuster() {
+    const t = el.querySelector('.terrain-tactique'),
+      reste = innerHeight - (t.getBoundingClientRect().top + scrollY) - 14,
+      haut = Math.max(330, Math.min(reste, t.clientWidth / 0.68));
+    t.style.height = `${haut}px`;
+    t.style.setProperty('--maillot', `${Math.round(Math.max(26, Math.min(52, haut * 0.085)))}px`);
+  }
 
   /* ----- Dessin ----- */
   const etiquette = (j, poste) =>
@@ -122,13 +142,14 @@ export function tactique(ctx) {
       e.setAttribute('aria-pressed', String(choisi));
       e.setAttribute('aria-label', etiquette(j, p.poste));
       const inh = C.inhabituel(j, p.poste);
-      e.innerHTML = h`${maillot(s.monClub?.tenue, j.numero, { taille: 46 })}${indisponible(j) ? h`<i class="signal grave" title="Indisponible">${icone('faKitMedical')}</i>` : inh ? h`<i class="signal" title="Poste inhabituel">${icone('faTriangleExclamation')}</i>` : ''}<b>${j.court || j.nom}</b><small>${p.poste}</small>`;
+      e.innerHTML = h`${maillot(s.monClub?.tenue, j.numero, { taille: 46 })}${indisponible(j) ? h`<i class="signal grave" title="Indisponible">${icone('faKitMedical')}</i>` : inh ? h`<i class="signal" title="Poste inhabituel">${icone('faTriangleExclamation')}</i>` : ''}<b>${j.court || j.nom}</b><small>${p.poste}${j.moy ? h` · ${j.moy}` : ''}</small>`;
     });
     for (const [id, e] of pions)
       if (!vus.has(id)) {
         e.remove();
         pions.delete(id);
       }
+    if (!ballon.pose) rangerBallon();
   }
   function dessinerInfos() {
     const { erreurs, avis } = C.controler(compo, de, indisponible),
@@ -154,8 +175,18 @@ export function tactique(ctx) {
           return h`<li><button type="button" data-place="banc:${i}" class="${choisi ? 'choisi' : ''} ${sel?.zone === 'xi' ? 'cible' : ''}" aria-pressed="${choisi}">${maillot(s.monClub?.tenue, j.numero, { taille: 32 })}<span><b>${j.court || j.nom}</b><small>${j.poste}${j.autresPostes?.length ? ' · ' + j.autresPostes.join(' · ') : ''}</small></span>${indisponible(j) ? etatJoueur(s, j) : condition(j)}</button></li>`;
         })}</ul>`
       : vide('faChair', 'Personne sur le banc.');
+  const memes = (a, b) => Object.keys(b).every((k) => a[k] === b[k]);
+  const signatures = () => {
+    const [a, d] = [styleAttaque(compo.consignes), styleDefense(compo.consignes)];
+    return h`<div class="signatures" aria-live="polite"><div><small>Avec le ballon</small><b>${a.nom}</b><span>${a.raisons.join(', ')}</span></div><div><small>Sans le ballon</small><b>${d.nom}</b><span>${d.raisons.join(', ')}</span></div></div>`;
+  };
+  const curseurs = (l) =>
+    l.map(
+      ([k, n, a, b, effet]) =>
+        h`<label class="curseur ${k === 'pression' ? 'gradue' : ''}"><span>${n}<output>${compo.consignes[k]}</output></span><input type="range" min="0" max="100" step="5" name="${k}" data-a-change="consigne" value="${compo.consignes[k]}" aria-valuetext="${compo.consignes[k]} sur 100" style="--v:${compo.consignes[k]}%" /><small><span>${a}</span><span>${b}</span></small><em>${effet}</em></label>`,
+    );
   const voletConsignes = () =>
-    h`<fieldset class="styles"><legend>Style de jeu</legend>${Object.entries(C.STYLES).map(([k, x]) => h`<label><input type="radio" name="style" value="${k}" data-a-change="style"${compo.consignes.style === k ? brut(' checked') : ''} /><span><b>${x.nom}</b><small>${x.effet}</small></span></label>`)}</fieldset>${C.REGLAGES.map(([k, n, a, b]) => h`<label class="curseur"><span>${n}</span><input type="range" min="0" max="100" step="5" name="${k}" data-a-change="consigne" value="${compo.consignes[k]}" aria-valuetext="${compo.consignes[k]} sur 100" style="--v:${compo.consignes[k]}%" /><small><span>${a}</span><span>${b}</span></small></label>`)}${bouton('Réinitialiser', { action: 'consignesNeuves', icone: 'faRotateLeft', genre: 'discret' })}`;
+    h`${signatures()}<fieldset class="styles"><legend>Partir d’un style</legend>${Object.entries(C.STYLES).map(([k, x]) => h`<label title="${x.effet}"><input type="radio" name="style" value="${k}" data-a-change="style"${memes(compo.consignes, C.appliquerStyle(k)) ? brut(' checked') : ''} /><span><b>${x.nom}</b><small>${x.effet}</small></span></label>`)}</fieldset><h3>Avec le ballon</h3>${curseurs(C.REGLAGES.attaque)}<h3>Sans le ballon</h3>${curseurs(C.REGLAGES.defense)}${bouton('Réinitialiser', { action: 'consignesNeuves', icone: 'faRotateLeft', genre: 'discret' })}`;
   const voletTireurs = () =>
     s.effectif().length
       ? h`${TIRS.map(([k, n]) => {
@@ -166,7 +197,7 @@ export function tactique(ctx) {
   const voletTactiques = () =>
     h`${bouton('Enregistrer cette tactique', { action: 'enregistrer', genre: 'fort', icone: 'faFloppyDisk' })}${
       s.tactiques.length
-        ? h`<ul class="mes-tactiques">${s.tactiques.map((t) => h`<li>${miniTerrain(pointsFormation(t.compo.formation), { titre: t.compo.formation })}<div><b>${t.nom}</b><small>${t.compo.formation} · ${C.STYLES[t.compo.consignes.style]?.nom ?? 'Personnalisé'}</small><small>Modifiée le ${date(t.modifieLe)}</small><div class="rang">${bouton('Charger', { action: 'charger', id: t.id, genre: 'petit' })}${boutonIcone('faFloppyDisk', 'Remplacer par la tactique actuelle', { action: 'remplacer', id: t.id })}${boutonIcone('faCopy', 'Dupliquer', { action: 'dupliquer', id: t.id })}${boutonIcone('faPen', 'Renommer', { action: 'renommer', id: t.id })}${boutonIcone('faTrash', 'Supprimer', { action: 'supprimer', id: t.id })}</div></div></li>`)}</ul>`
+        ? h`<ul class="mes-tactiques">${s.tactiques.map((t) => h`<li>${miniTerrain(pointsFormation(t.compo.formation), { titre: t.compo.formation })}<div><b>${t.nom}</b><small>${t.compo.formation} · ${styleAttaque(C.lireConsignes(t.compo.consignes)).nom}</small><small>Modifiée le ${date(t.modifieLe)}</small><div class="rang">${bouton('Charger', { action: 'charger', id: t.id, genre: 'petit' })}${boutonIcone('faFloppyDisk', 'Remplacer par la tactique actuelle', { action: 'remplacer', id: t.id })}${boutonIcone('faCopy', 'Dupliquer', { action: 'dupliquer', id: t.id })}${boutonIcone('faPen', 'Renommer', { action: 'renommer', id: t.id })}${boutonIcone('faTrash', 'Supprimer', { action: 'supprimer', id: t.id })}</div></div></li>`)}</ul>`
         : vide('faChessBoard', 'Aucune tactique enregistrée.')
     }`;
   function dessinerVolet() {
@@ -251,9 +282,10 @@ export function tactique(ctx) {
     const { x, y } = drag;
     drag.fantome.style.transform = `translate(${x}px, ${y}px)`;
     const v = cibleSous(x, y),
-      memes = v && v.zone === drag.de.zone && v.i === drag.de.i;
+      pareil = v && v.zone === drag.de.zone && v.i === drag.de.i;
+    montrerAppuis(v?.zone === 'xi' ? v.i : null);
     el.querySelectorAll('.visee').forEach((n) => n.classList.remove('visee'));
-    drag.vers = memes || (v?.zone === 'banc' && drag.de.zone === 'banc') ? null : v;
+    drag.vers = pareil || (v?.zone === 'banc' && drag.de.zone === 'banc') ? null : v;
     elementDe(drag.vers)?.classList.add('visee');
     const autre = drag.vers && de(lire(drag.vers));
     drag.fantome.querySelector('b').textContent = !drag.vers
@@ -264,12 +296,72 @@ export function tactique(ctx) {
           ? `Placer : ${C.postesDe(compo)[drag.vers.i].poste}`
           : 'Sortir du onze';
   }
+  /** Pendant un glisser : les trois appuis les plus proches de la place visée et la zone qu'elle couvre. */
+  function montrerAppuis(i) {
+    const p = C.postesDe(compo)[i];
+    if (p) tracerAppuis(p, p.poste === 'G' ? 8 : 11);
+    else if (ballon.pose) lireBallon();
+    else el.querySelector('.appuis').innerHTML = '';
+  }
+  const enMetres = (q) => ({ x: q.x * 0.68, y: q.y * 1.05 }),
+    distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  function tracerAppuis(point, rayon, zones = []) {
+    const p = enMetres(point),
+      l = C.postesDe(compo).map(enMetres);
+    el.querySelector('.appuis').innerHTML =
+      h`${zones.map((z) => h`<circle class="libre" cx="${z.x}" cy="${z.y}" r="7"/>`)}<circle cx="${p.x}" cy="${p.y}" r="${rayon}"/>${l
+        .filter((q) => distance(p, q) > 0)
+        .sort((a, b) => distance(a, p) - distance(b, p))
+        .slice(0, 3)
+        .map((q) => h`<path d="M${p.x} ${p.y}L${q.x} ${q.y}"/>`)}`;
+  }
+
+  /* ----- Ballon : le déplacer montre les appuis, la zone couverte et les espaces laissés libres ----- */
+  const ballon = { x: 50, y: 50, pose: false, saisi: false };
+  function lireBallon() {
+    const b = enMetres(ballon),
+      l = C.postesDe(compo).map(enMetres),
+      vide = (z) => Math.min(...l.map((q) => distance(q, z))),
+      zones = [];
+    for (let x = 8; x <= 60; x += 13)
+      for (let y = 10; y <= 95; y += 8.5) {
+        const z = { x, y };
+        if (distance(z, b) < 34 && distance(z, b) > 8 && vide(z) > 13) zones.push(z);
+      }
+    const garde = [];
+    for (const z of zones.sort((a, c) => vide(c) - vide(a)))
+      if (garde.length < 3 && garde.every((g) => distance(g, z) > 13)) garde.push(z);
+    tracerAppuis(ballon, 9, garde);
+    const pres = l.filter((q) => distance(q, b) < 18).length;
+    el.querySelector('.ballon-tactique').setAttribute(
+      'aria-label',
+      `Ballon : ${pluriel(pres, 'appui proche', 'appuis proches')}, ${pluriel(garde.length, 'espace libre', 'espaces libres')}. Flèches pour le déplacer.`,
+    );
+  }
+  function placerBallon(x, y) {
+    Object.assign(ballon, { x: Math.max(4, Math.min(96, x)), y: Math.max(3, Math.min(97, y)), pose: true });
+    Object.assign(el.querySelector('.ballon-tactique').style, { left: `${ballon.x}%`, top: `${ballon.y}%` });
+    lireBallon();
+  }
+  function rangerBallon() {
+    ballon.pose = false;
+    /* au repos, le ballon attend près du centre, à l'écart des noms */
+    const places = C.postesDe(compo).map(enMetres),
+      ecart = ([x, y]) => Math.min(...places.map((q) => distance(q, enMetres({ x, y })))),
+      [x, y] = [50, 38, 62]
+        .flatMap((a) => [50, 44, 56, 38, 62].map((b) => [a, b]))
+        .reduce((a, b) => (ecart(b) > ecart(a) + 1 ? b : a));
+    Object.assign(ballon, { x, y });
+    Object.assign(el.querySelector('.ballon-tactique').style, { left: `${x}%`, top: `${y}%` });
+    el.querySelector('.appuis').innerHTML = '';
+  }
   function lacher(valider) {
     if (!drag) return;
     const d = drag;
     clearTimeout(d.attente);
     drag = null;
     if (!d.actif) return;
+    montrerAppuis(null);
     document.documentElement.classList.remove('glisse-en-cours');
     /* le clic que produit ce relâchement ne compte pas ; le prochain appui redevient un vrai clic */
     ignorerClic = true;
@@ -293,6 +385,11 @@ export function tactique(ctx) {
   const sur = {
     pointerdown(e) {
       if (!drag) ignorerClic = false;
+      if (e.target.closest('.ballon-tactique') && !e.button) {
+        ballon.saisi = true;
+        placerBallon(ballon.x, ballon.y);
+        return;
+      }
       const b = e.target.closest('[data-place]');
       if (!b || e.button || drag) return;
       const p = place(b);
@@ -309,6 +406,10 @@ export function tactique(ctx) {
       if (drag.doigt) drag.attente = setTimeout(() => drag && saisir(), 230);
     },
     pointermove(e) {
+      if (ballon.saisi) {
+        const t = el.querySelector('.terrain-tactique').getBoundingClientRect();
+        return placerBallon((100 * (e.clientX - t.left)) / t.width, (100 * (e.clientY - t.top)) / t.height);
+      }
       if (!drag || e.pointerId !== drag.id) return;
       drag.x = e.clientX;
       drag.y = e.clientY;
@@ -319,7 +420,10 @@ export function tactique(ctx) {
         drag = null;
       } else if (!drag.doigt && d > 5) saisir();
     },
-    pointerup: (e) => drag && e.pointerId === drag.id && lacher(true),
+    pointerup: (e) => {
+      ballon.saisi = false;
+      if (drag && e.pointerId === drag.id) lacher(true);
+    },
     pointercancel: (e) => drag && e.pointerId === drag.id && lacher(false),
     blur: () => lacher(false),
   };
@@ -328,6 +432,23 @@ export function tactique(ctx) {
   const enregistrer = (l) => ctx.agir('tactique', l).then(() => dessinerVolet());
   const nouvelId = () => `t${Date.now().toString(36)}`;
   const actions = {
+    ceMatch: async (c) => {
+      const oui = c.checked;
+      if (!oui && !memes(compo, s.compo ?? {}) && pile.length) {
+        const ok = await ctx.confirmer({
+          titre: 'Revenir au plan de la saison',
+          texte: 'Les réglages prévus pour ce match seront effacés.',
+          oui: 'Revenir',
+        });
+        if (!ok) return void (c.checked = true);
+      }
+      await ctx.agir('planMatch', oui ? { matchId: vise.id, compo: structuredClone(compo) } : null);
+      pile.length = 0;
+      compo = compoDuMatch(s, vise);
+      sel = null;
+      dessiner();
+      ctx.avis(oui ? 'Ces réglages ne serviront que pour ce match' : 'Plan de la saison rétabli');
+    },
     annuler: () => {
       const p = pile.pop();
       if (p) changer(C.normaliser(p, s.effectif()), { memoriser: false });
@@ -343,7 +464,7 @@ export function tactique(ctx) {
       if (f && f !== compo.formation) changer(C.changerFormation(compo, f, de));
     },
     style: (c) => changer({ ...compo, consignes: C.appliquerStyle(c.value) }),
-    consigne: (c) => changer({ ...compo, consignes: { ...compo.consignes, [c.name]: +c.value, style: 'personnel' } }),
+    consigne: (c) => changer({ ...compo, consignes: { ...compo.consignes, [c.name]: +c.value } }),
     consignesNeuves: () => changer({ ...compo, consignes: { ...C.CONSIGNES } }),
     ajoutTireur: (c) =>
       c.value && changer({ ...compo, tireurs: { ...compo.tireurs, [c.name]: [...compo.tireurs[c.name], c.value] } }),
@@ -358,7 +479,7 @@ export function tactique(ctx) {
       const nom = await ctx.demanderTexte({
         titre: 'Enregistrer la tactique',
         etiquette: 'Nom',
-        valeur: `${compo.formation} ${C.STYLES[compo.consignes.style]?.nom ?? 'personnalisé'}`,
+        valeur: `${compo.formation} ${styleAttaque(compo.consignes).nom}`,
         max: 40,
       });
       if (!nom) return;
@@ -424,9 +545,17 @@ export function tactique(ctx) {
     titre: 'Tactique',
     cls: 'page-tactique',
     actionsTete: h`<div class="rang"><button type="button" class="btn formation-btn" data-a="formation" aria-haspopup="dialog">${icone('faChessBoard')}<span>Formation <b id="nom-formation"></b></span>${icone('faCaretDown')}</button>${bouton('Composition rapide', { action: 'rapide', icone: 'faWandMagicSparkles' })}${bouton('Annuler', { action: 'annuler', icone: 'faRotateLeft', genre: 'discret' })}${retourMatch ? bouton('Retour au match', { href: lien('match/' + retourMatch), genre: 'fort', icone: 'faFutbol' }) : ''}</div>`,
-    corps: h`<div class="tactique-grille"><div class="terrain-cadre"><div class="terrain-tactique" role="group" aria-label="Terrain, attaque en haut"><svg viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => h`<rect x="0" y="${i * 15}" width="68" height="15" class="${i % 2 ? 'bande-b' : 'bande-a'}"/>`)}${LIGNES}</svg></div><div class="selection" aria-live="polite"></div></div><aside class="volet">${onglets(VOLETS, volet, 'volet', 'Réglages de la tactique')}<div class="volet-corps panneau" role="tabpanel" aria-labelledby="onglet-volet-${volet}"></div></aside></div>`,
+    corps: h`${vise && h`<label class="case ce-match"><input type="checkbox" data-a-change="ceMatch"${special() ? brut(' checked') : ''} /><span>Pour ce match uniquement <small>${s.club(vise.dom === s.clubId ? vise.ext : vise.dom).court}, ${date(vise.date, 'courte')}</small></span></label>`}<div class="tactique-grille"><div class="terrain-cadre"><div class="terrain-tactique" role="group" aria-label="Terrain, attaque en haut"><svg viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => h`<rect x="0" y="${i * 15}" width="68" height="15" class="${i % 2 ? 'bande-b' : 'bande-a'}"/>`)}${LIGNES}<g class="appuis"></g></svg><button type="button" class="ballon-tactique" title="Déplacer le ballon" aria-label="Ballon : flèches pour le déplacer"></button></div><div class="selection" aria-live="polite"></div></div><aside class="volet">${onglets(VOLETS, volet, 'volet', 'Réglages de la tactique')}<div class="volet-corps panneau" role="tabpanel" aria-labelledby="onglet-volet-${volet}"></div></aside></div>`,
     actions,
     clavier(e) {
+      if (e.target.closest('.ballon-tactique')) {
+        const pas = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key];
+        if (pas) {
+          e.preventDefault();
+          return (placerBallon(ballon.x + pas[0], ballon.y + pas[1]), true);
+        }
+        if (e.key === 'Escape') return (rangerBallon(), true);
+      }
       if (e.key === 'Escape' && drag) return (lacher(false), true);
       if (e.key === 'Escape' && sel) {
         sel = null;
@@ -443,6 +572,8 @@ export function tactique(ctx) {
     monter(racine) {
       el = racine.querySelector('.page-tactique');
       dessiner();
+      ajuster();
+      addEventListener('resize', ajuster);
       el.addEventListener('pointerdown', sur.pointerdown);
       el.addEventListener('click', (e) => {
         const b = e.target.closest('[data-place]');
@@ -455,6 +586,7 @@ export function tactique(ctx) {
     },
     quitter() {
       lacher(false);
+      removeEventListener('resize', ajuster);
       for (const n of ['pointermove', 'pointerup', 'pointercancel', 'blur']) removeEventListener(n, sur[n]);
       document.removeEventListener('touchmove', bloquerDefilement);
     },

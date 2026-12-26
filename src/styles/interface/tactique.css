@@ -13,8 +13,7 @@
 .terrain-tactique {
   position: relative;
   background: var(--pelouse-a);
-  width: min(100%, calc((100dvh - 230px) * 0.82), 660px);
-  min-width: min(100%, 460px);
+  width: min(100%, 560px);
   aspect-ratio: 0.82;
   margin: 0 auto;
   border-radius: 18px;
@@ -59,7 +58,7 @@
   touch-action: pan-y;
 }
 .pion .maillot {
-  width: clamp(34px, 10.5cqw, 52px);
+  width: var(--maillot, 44px);
   height: auto;
   filter: drop-shadow(0 3px 4px rgb(0 0 0 / 28%));
 }
@@ -433,7 +432,6 @@ input[type='range']::-moz-range-thumb {
   }
   .terrain-tactique {
     width: min(100%, 600px);
-    min-width: 0;
   }
   .volet-corps {
     max-height: none;
@@ -441,7 +439,6 @@ input[type='range']::-moz-range-thumb {
 }
 @media (max-width: 520px) {
   .terrain-tactique {
-    aspect-ratio: 0.72;
     margin-inline: -8px;
     width: calc(100% + 16px);
   }
@@ -452,4 +449,141 @@ input[type='range']::-moz-range-thumb {
     font-size: 0.72rem;
     padding: 0 5px;
   }
+}
+.ce-match {
+  min-height: 36px;
+  margin-bottom: 6px;
+}
+.ce-match small {
+  margin-left: 6px;
+  color: var(--texte-2);
+}
+.signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px;
+  border-radius: var(--r2);
+  background: var(--orange-doux);
+}
+.signatures :is(b, small, span) {
+  display: block;
+}
+.signatures :is(small, span) {
+  font-size: var(--t-petit);
+  color: var(--texte-2);
+}
+.curseur > span {
+  display: flex;
+  justify-content: space-between;
+}
+.curseur em {
+  font-style: normal;
+  font-weight: 450;
+  font-size: var(--t-petit);
+}
+.gradue input {
+  background: repeating-linear-gradient(90deg, var(--texte-2) 0 1px, transparent 1px 10%) bottom / 100% 5px no-repeat;
+}
+.appuis circle {
+  fill: rgb(255 64 0 / 24%);
+  stroke: var(--orange);
+  stroke-width: 0.4;
+}
+.appuis path {
+  stroke: #fff;
+  stroke-width: 0.7;
+  stroke-dasharray: 2 1.4;
+}
+.droits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 8px 0;
+}
+.energie {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--t-petit);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.energie.moyenne {
+  color: #8a5a00;
+}
+.energie.basse {
+  color: var(--rouge);
+}
+.changements li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto minmax(0, 118px);
+  padding: 5px 0;
+  border-bottom: 1px solid var(--bord);
+}
+.changements :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.changements select {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 6px;
+  border: 1px solid var(--bord-fort);
+  border-radius: 8px;
+  background: var(--blanc);
+}
+/* Petits écrans : la place va au terrain */
+.page-tactique {
+  padding-top: 14px;
+}
+.page-tactique .page-tete {
+  margin-bottom: 10px;
+}
+@media (max-width: 640px) {
+  .page-tactique .page-tete h1 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .page-tactique .page-tete .rang {
+    flex-wrap: nowrap;
+    width: 100%;
+    gap: 6px;
+  }
+  .page-tactique .page-tete .btn {
+    min-width: 0;
+    padding-inline: 12px;
+  }
+  .page-tactique .page-tete .btn:not(.formation-btn, .fort) span:not(.ic) {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+.ballon-tactique {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  width: 20px;
+  height: 20px;
+  translate: -50% -50%;
+  border: 3px solid var(--noir);
+  border-radius: 50%;
+  background: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+.ballon-tactique::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+}
+.appuis .libre {
+  fill: rgb(255 255 255 / 22%);
+  stroke: #fff;
+  stroke-dasharray: 1.4 1.2;
 }
