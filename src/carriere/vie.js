@@ -161,24 +161,38 @@ export function apresMatch(m, x) {
     ],
   });
   if (derby || Math.abs(a - b) >= 3 || x.neutre)
-    conference(m, x, derby ? 'derby' : a > b ? 'large' : 'lourde', adverse);
+    conference(m, x, x.neutre ? 'finale' : derby ? 'derby' : a > b ? 'large' : 'lourde', adverse);
 }
+/** Trois tons : sobre, ambitieux, protecteur. */
 const QUESTIONS = {
+  finale: [
+    'Que retenez-vous de cette finale ?',
+    'Une finale se prépare toute une saison.',
+    'Nous reviendrons pour en jouer d’autres.',
+    'Je veux que l’on parle d’abord de mes joueurs.',
+  ],
   derby: [
     'Que représentait ce match face à un rival ?',
     'Nous l’avons préparé comme les autres.',
     'Il compte double pour nos supporters.',
+    'Mes joueurs ont tenu leur rang, laissez-les souffler.',
   ],
   large: [
     'Cette victoire change-t-elle vos ambitions ?',
     'Rien ne change, on avance match après match.',
     'Nous pouvons viser plus haut.',
+    'Ne mettons pas de pression inutile sur le groupe.',
   ],
-  lourde: ['Comment expliquez-vous cet écart ?', 'La responsabilité est la mienne.', 'Nous avons manqué de réussite.'],
+  lourde: [
+    'Comment expliquez-vous cet écart ?',
+    'La responsabilité est la mienne.',
+    'Nous répondrons dès le prochain match.',
+    'Je ne critiquerai aucun joueur en public.',
+  ],
 };
 /** Conférence facultative : elle ne bloque jamais le calendrier et ne change aucun résultat. */
 function conference(m, x, genre, adverse) {
-  const [q, r1, r2] = QUESTIONS[genre];
+  const [q, ...reponses] = QUESTIONS[genre];
   poster(m, {
     ...{ type: 'match', de: 'Service de presse', objet: 'La presse vous attend' },
     corps: [
@@ -188,8 +202,7 @@ function conference(m, x, genre, adverse) {
     decision: {
       ...{ presse: x.id, bloquante: false, reponse: null },
       options: [
-        { id: 'r1', nom: r1, confirmer: 'Votre réponse sera publiée.' },
-        { id: 'r2', nom: r2, confirmer: 'Votre réponse sera publiée.' },
+        ...reponses.map((nom, i) => ({ id: `r${i + 1}`, nom, confirmer: 'Votre réponse sera publiée.' })),
         { id: 'passer', nom: 'Ne pas répondre', confirmer: 'La conférence est annulée.' },
       ],
     },

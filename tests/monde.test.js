@@ -8,6 +8,10 @@ import { CLUB, jouerSaison, passerUnJour, preparer, raconter } from '../outils/s
 import { Monde } from '../src/carriere/monde.js';
 import { saisonFinie } from '../src/carriere/saisons.js';
 import * as N from '../src/carriere/negociations.js';
+import { fourchette, interetConnu, refusSuivi, renseignement, suivre } from '../src/carriere/recruteur.js';
+import { musee } from '../src/carriere/competitions.js';
+import { signature } from '../src/tactique/signature.js';
+import { CLES_ATTRIBUTS } from '../src/donnees/configuration/attributs.js';
 import { payer, creerFinances, cloturerMois, reserver, disponible } from '../src/carriere/finances.js';
 import { espacer, exceptions } from '../src/competitions/espacement.js';
 
@@ -115,6 +119,57 @@ test('vendre un titulaire libère sa place et ne transmet pas ses buts', () => {
   assert.ok(!m.effectif(CLUB).includes(j) && m.effectif(acheteur.id).includes(j));
   assert.deepEqual(m.archives[0].joueurs[j.id], de, 'ses statistiques restent attachées à l’ancien club');
   assert.throws(() => N.contracter(m, { joueurId: j.id, salaire: 1, duree: 1 }), /pas dans votre club/);
+});
+
+test('musée : une finale garde ses noms et son score quand les joueurs partent', () => {
+  const m = r.m,
+    avant = structuredClone(musee(m)[0]),
+    ldc = avant.finales.find((f) => f.id === 'UCL');
+  assert.ok(ldc.noms.every((n) => n && n !== 'Club inconnu'));
+  if (!ldc.tab) assert.equal(ldc.buts.length, ldc.score[0] + ldc.score[1]);
+  for (const [, nom] of ldc.buts) assert.ok(nom && nom !== 'Joueur inconnu');
+  const change = [];
+  for (const j of m.joueurs.values())
+    if (ldc.buts.some(([, nom]) => nom === j.nom)) {
+      change.push([j, j.clubId, j.nom]);
+      Object.assign(j, { clubId: null, nom: 'Autre nom' });
+    }
+  assert.deepEqual(musee(m)[0].finales, avant.finales);
+  for (const [j, clubId, nom] of change) Object.assign(j, { clubId, nom });
+});
+test('recruteurs : inconnu n’est pas un refus, et suivre un joueur resserre son prix', () => {
+  const m = new Monde({ ...donnees, etat: JSON.parse(r.bilan) }),
+    j = [...m.joueurs.values()].find(
+      (x) =>
+        x.clubId && x.clubId !== CLUB && !x.fictif && !x.liste && !x.retraite && !renseignement(m, x).vus && x.moy > 70,
+    );
+  assert.equal(interetConnu(m, j).etat, 'inconnu');
+  const large = fourchette(m, j);
+  suivre(m, j.id);
+  m.suivis[j.id] = m.saison.matchs.map((x) => x.date).sort()[0];
+  assert.equal(renseignement(m, j).niveau, 3);
+  assert.notEqual(interetConnu(m, j).etat, 'inconnu');
+  const fine = fourchette(m, j);
+  assert.ok(large[0] <= fine[0] && fine[1] <= large[1], 'le nouvel intervalle tient dans l’ancien');
+  assert.ok(fine[1] - fine[0] < (large[1] - large[0]) / 3);
+  const relu = new Monde({ ...donnees, etat: JSON.parse(JSON.stringify(m.enregistrer())) });
+  assert.deepEqual(relu.suivis, m.suivis);
+  const ancienne = JSON.parse(r.bilan);
+  delete ancienne.suivis;
+  assert.deepEqual(new Monde({ ...donnees, etat: ancienne }).suivis, {}, 'une ancienne sauvegarde s’ouvre sans suivi');
+  suivre(m, j.id);
+  assert.deepEqual(m.suivis, {});
+  assert.match(refusSuivi(m, m.effectif(CLUB)[0].id), /déjà dans votre club/);
+});
+test('le rôle vient des qualités du joueur, sans jamais nommer une note', () => {
+  const notes = (points) => CLES_ATTRIBUTS.map((k) => points[k] ?? 60),
+    rapide = signature(notes({ vitesse: 92, finition: 93, acceleration: 90 }), 'ST'),
+    pivot = signature(notes({ force: 92, tete: 90, controle: 84 }), 'ST');
+  assert.notEqual(rapide.role, pivot.role);
+  assert.ok(rapide.habitudes.includes('attaque la profondeur'));
+  assert.ok(rapide.habitudes.includes('cherche la zone de finition'));
+  assert.doesNotMatch(JSON.stringify(rapide), /\d/);
+  assert.equal(signature(null, 'ST'), null);
 });
 
 test('le bilan s’ouvre en fin de saison et la suivante commence une seule fois', async () => {

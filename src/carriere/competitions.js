@@ -85,3 +85,28 @@ export function titres(m) {
   }
   return r;
 }
+/** Une vitrine par saison terminée : titres, finales d'époque et joueurs marquants. */
+export function musee(m) {
+  return [...m.archives].reverse().map((a) => {
+    const rang = a.moi
+        ? Object.entries(a.classements)
+            .map(([ligue, l]) => ({ ligue, place: l.findIndex((x) => x[0] === a.moi) + 1 }))
+            .find((x) => x.place)
+        : null,
+      nos = Object.entries(a.joueurs)
+        .map(([id, l]) => {
+          const x = l.filter((y) => y[0] === a.moi),
+            somme = (i) => x.reduce((s, y) => s + y[i], 0);
+          return { id, matchs: somme(2), minutes: somme(3), buts: somme(4), passes: somme(5), note: somme(6) / 10 };
+        })
+        .filter((x) => x.matchs);
+    return {
+      ...{ saison: a.saison, clubId: a.moi, rang },
+      titres: a.epreuves.filter((e) => e.vainqueur === a.moi && a.moi).map((e) => e.nom),
+      finales: a.epreuves.filter((e) => e.finale).map((e) => ({ id: e.id, nom: e.nom, ...e.finale })),
+      onze: [...nos].sort((x, y) => y.minutes - x.minutes).slice(0, 11),
+      buteur: [...nos].sort((x, y) => y.buts - x.buts)[0] ?? null,
+      note: nos.filter((x) => x.matchs >= 15).sort((x, y) => y.note / y.matchs - x.note / x.matchs)[0] ?? null,
+    };
+  });
+}

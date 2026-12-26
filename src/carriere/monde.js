@@ -69,6 +69,8 @@ export class Monde {
     this.epreuves = structuredClone(etat?.epreuves ?? {});
     this.troisieme = structuredClone(etat?.troisieme ?? {});
     this.defi = structuredClone(etat?.defi ?? null);
+    /* joueurs observés par nos recruteurs : { id: date du début } ; absent des anciennes sauvegardes */
+    this.suivis = structuredClone(etat?.suivis ?? {});
     this.jeunes = structuredClone(etat?.jeunes ?? []);
     this.objectifs = structuredClone(etat?.objectifs ?? null);
     this.ancienne = ancienne;
@@ -194,6 +196,14 @@ export class Monde {
   }
 
   /* ---------- Lecture ---------- */
+  /** Clubs déjà rencontrés cette saison par le club dirigé. */
+  adversaires() {
+    return new Set(
+      this.saison.matchs
+        .filter((x) => x.score && (x.dom === this.moi || x.ext === this.moi))
+        .map((x) => (x.dom === this.moi ? x.ext : x.dom)),
+    );
+  }
   reindexer() {
     this.joueurs = new Map([...this.joueurs].sort(parCle));
     this.listePrets = null;
@@ -693,6 +703,7 @@ export class Monde {
       ...{
         troisieme: this.troisieme,
         defi: this.defi,
+        suivis: this.suivis,
         objectifs: this.objectifs,
         jeunes: this.jeunes,
         divisions: this.divisions,

@@ -257,6 +257,17 @@ const GROUPES = Object.values(deplier(Array.from({ length: 58 }, (_, i) => i)))
 export const moyennesParGroupe = (notes) =>
   GROUPES.map((g) => Math.round((10 * g.reduce((s, i) => s + notes[i], 0)) / g.length) / 10);
 
+/** Finale telle qu'elle a été jouée, avec les noms du jour : une vente ou une retraite n'y change rien. */
+function finaleDe(m, e) {
+  const x = m.saison.autres.find((y) => y.comp === e.id && y.tour === 'Finale' && y.score);
+  if (!x) return null;
+  const nom = (id) => m.clubs.get(id)?.nom ?? 'Club inconnu',
+    cr = m.saison.compteRendu(x, (id) => ({ nom: m.joueurs.get(id)?.nom ?? 'Joueur inconnu' }), nom);
+  return {
+    ...{ date: x.date, dom: x.dom, ext: x.ext, noms: [nom(x.dom), nom(x.ext)], score: x.score, tab: x.tab ?? null },
+    buts: (cr?.buts ?? []).map((b) => [b.camp, b.nom, b.min]),
+  };
+}
 /** Fait du bilan sportif une archive compacte, sans garder les 4 000 matchs. */
 function archiver(m) {
   const stats = new Map(),
@@ -308,6 +319,7 @@ function archiver(m) {
       nom: e.nom,
       vainqueur: e.vainqueur,
       finaliste: e.finaliste,
+      finale: finaleDe(m, e),
     })),
     joueurs,
     demies: Object.fromEntries(
