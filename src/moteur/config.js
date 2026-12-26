@@ -1,0 +1,20 @@
+/** Tous les réglages du moteur de match sont ici, et seulement ici. */
+export const CONFIG = {
+  time: { phys: 0.05, ai: 0.25, sim: 1.5, chrono: 4.5 }, // s, s, jeu/réel, chrono/réel
+  value: { keep: 0.02, suite: 0.5, lossKeep: 0.02 },
+  dice: { period: 24, noise: 0.2, calm: 0.03 },
+  hold: { min: 0.3, max: 2.5, patience: 4 },
+  engage: { min: 1.0, gain: 1.15 },
+  shot: { base: 0.034, bonus1: 0.02, bonus2: 0.03, maxDist: 31, sigma: 0.066, sigmaSkill: 0.095 },
+  pass: { sigma: 0.033, sigmaSkill: 0.08, arrive: 6.8, max: 25 },
+  tackle: { base: 0.25, min: 0.26, cd: 1.5, foul: 0.27, boxFoul: 0.18 },
+  keeper: { reach: 1.44, dive: 7.3, react: 0.16, base: 0.72, reflex: 0.022 },
+  ball: { k0: 0.8, k1: 0.25, bounce: 0.56, drag: 0.0075, post: 0.17, postE: 0.62 },
+  sight: { base: 1.22, vis: 0.052, near: 2.6, memBase: 0.9, memVis: 0.1, foes: 1.5 }, // champ de vision (rad) et mémoire (s)
+  body: { dist: 1.05 },
+  flair: 0.011,
+  run: { depthGap: 3.6, lineWait: 0.4, cooldown: 8 },
+  radius: { GK: 2, CB: 4, DM: 6, FB: 8, CM: 10, W: 12, AM: 12, ST: 12 },
+  subs: { max: 3, from: 55 },
+  injury: 0.007,
+};

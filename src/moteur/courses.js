@@ -1,0 +1,139 @@
+/** Jetons de course : appels, décrochages, dédoublements. */
+import { CONFIG as C } from './config.js';
+import { L, W, CY, clamp, lerp, hyp } from './outils.js';
+
+export const Courses = (Base) =>
+  class extends Base {
+    /* jetons de course */
+    tokens(T, c) {
+      const t = T.t,
+        R = this.R,
+        O = this.T[1 - t];
+      T.tok = T.tok.filter((k) => {
+        if (this.t < k.until && T.ps.includes(k.p)) return true;
+        k.p.tokCd = this.t + C.run.cooldown + (k.type === 'drop' ? 12 + this.R() * 16 : 0);
+        k.p.wake = true;
+        return false;
+      });
+      if (!c || c.gk) return;
+      const cx = this.fx(t, c.x),
+        cy = this.fy(t, c.y),
+        fwd = Math.cos(c.face) * this.dir[t];
+      const can = c.press < 0.75 && fwd > -0.35,
+        ct = this.t < T.counter,
+        free = (p) =>
+          p !== c &&
+          !p.gk &&
+          p.res > 0.3 &&
+          this.t > p.tokCd &&
+          !T.tok.some((k) => k.p === p) &&
+          hyp(p.x - c.x, p.y - c.y) < 40;
+      const add = (p, type, dur, o) => {
+        T.tok.push(Object.assign({ p, type, t0: this.t, until: this.t + dur }, o));
+        p.wake = true;
+      };
+      const cnt = (y) => T.tok.filter((k) => k.type === y).length;
+      /* profondeur */
+      if (can && cnt('depth') < (ct ? 3 : 1) && this.t > T.nextDepth && L - T.offl > 13 && cx > 22) {
+        let best = null,
+          bw = 0.62;
+        const line = O.ps.filter((o) => !o.gk && this.fx(t, o.x) > T.offl - 7).map((o) => this.fy(t, o.y));
+        for (const p of T.ps) {
+          if (!free(p) || (!['W', 'ST', 'AM'].includes(p.kind) && !(ct && p.kind === 'CM'))) continue;
+          const x = this.fx(t, p.x),
+            y = this.fy(t, p.y);
+          if (T.offl - x > (ct ? 26 : 13) || x < cx - 6) continue;
+          let gy = y,
+            gap = -1;
+          for (let k = -2; k <= 2; k++) {
+            const Y = clamp(y + k * 4 + (p.tr.left ? -2 : 0), 6, 62),
+              g = Math.min(8, ...line.map((l) => Math.abs(l - Y))) - Math.abs(k) * 0.3 - Math.abs(Y - CY) * 0.04;
+            if (g > gap) {
+              gap = g;
+              gy = Y;
+            }
+          }
+          const w =
+            (p.k.depth === undefined ? 0.7 : p.k.depth) *
+            (0.45 + p.vit / 36) *
+            (0.5 + gap / 9) *
+            (0.5 + p.res / 2) *
+            (ct ? 1.4 : 1) *
+            (0.75 + R() * 0.5);
+          if (w > bw) {
+            bw = w;
+            best = { p, gy };
+          }
+        }
+        if (best) {
+          add(best.p, 'depth', 4, { y: best.gy, edge: R() < 0.55 ? R() * 1.6 : 0 });
+          T.nextDepth = this.t + (ct ? 0.4 : C.run.depthGap + R() * 6);
+        }
+      }
+      /* l'ailier : appel dans son couloir ou diagonale intérieure, souvent sans être servi */
+      if (can && cnt('wing') < 1 && this.t > (T.nextWing || 0) && L - T.offl > 11 && cx > 32) {
+        const w = T.ps
+          .filter((p) => free(p) && p.kind === 'W' && this.fx(t, p.x) > cx - 4 && T.offl - this.fx(t, p.x) < 16)
+          .sort((a, z) => (z.k.depth || 0.7) * z.res - (a.k.depth || 0.7) * a.res + (R() - 0.5))[0];
+        if (w) {
+          const y = this.fy(t, w.y),
+            inn = R() < 0.5;
+          add(w, 'wing', 3.6, { y: inn ? lerp(y, CY, 0.5) : y < CY ? 9 : W - 9 });
+          T.nextWing = this.t + 4 + R() * 5;
+        }
+      }
+      /* latéral qui dédouble */
+      if (can && cnt('overlap') < 1 && this.t > T.nextSide && cx > 46) {
+        const left = cy < CY,
+          s = T.ps.find((p) => p.slot === (left ? 'LB' : 'RB')),
+          w = T.ps.find((p) => p.slot === (left ? 'LW' : 'RW'));
+        if (
+          s &&
+          free(s) &&
+          w &&
+          Math.abs(cy - CY) > 8 &&
+          this.fx(t, s.x) > cx - 20 &&
+          R() < 0.35 * (s.k.overlap === undefined ? 1 : s.k.overlap)
+        ) {
+          add(s, 'overlap', 5, { left });
+          T.nextSide = this.t + 6;
+        }
+      }
+      /* décrochage */
+      if (cnt('drop') < 1 && this.t > T.nextDrop && cx < 66) {
+        let best = null,
+          bw = 0.5;
+        for (const p of T.ps) {
+          if (!free(p) || !['W', 'ST', 'AM'].includes(p.kind)) continue;
+          const d = hyp(p.x - c.x, p.y - c.y);
+          if (d < 14) continue;
+          const w = (p.k.drop === undefined ? 0.35 : p.k.drop) * (0.6 + R() * 0.8) * clamp(1.4 - d / 50, 0.3, 1);
+          if (w > bw) {
+            bw = w;
+            best = p;
+          }
+        }
+        if (best) {
+          add(best, 'drop', 3 + R(), { r: 8 + R() * 5 });
+          T.nextDrop = this.t + 7 + R() * 9;
+        }
+      }
+      /* milieu qui se projette */
+      if (cnt('box') < 1 && this.t > T.nextBox && T.nx > 68) {
+        let best = null,
+          bw = 0.45;
+        for (const p of T.ps) {
+          if (!free(p) || !['CM', 'AM', 'DM'].includes(p.kind) || (p.kind === 'DM' && !p.k.box)) continue;
+          const w = (p.k.box === undefined ? 0.6 : p.k.box) * (0.5 + R() * 0.7);
+          if (w > bw) {
+            bw = w;
+            best = p;
+          }
+        }
+        if (best) {
+          add(best, 'box', 4, { y: CY + (R() < 0.5 ? -1 : 1) * (2 + R() * 6) });
+          T.nextBox = this.t + 5 + R() * 4;
+        }
+      }
+    }
+  };

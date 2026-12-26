@@ -1,0 +1,508 @@
+/** Les options du porteur du ballon et son choix. */
+import { CONFIG as C } from './config.js';
+import { L, W, CY, clamp, lerp, hyp, smooth, angDiff, hash01, segDist } from './outils.js';
+import { groundV0 } from './ballon.js';
+import { ttr, valF, xgF } from './evaluation.js';
+
+export const Porteur = (Base) =>
+  class extends Base {
+    /* ================= LE PORTEUR ================= */
+    view(p) {
+      const t = p.team,
+        f = (q) => {
+          const s = this.see(p, q);
+          return {
+            id: q.id,
+            q,
+            gk: q.gk,
+            x: this.fx(t, s.x),
+            y: this.fy(t, s.y),
+            vx: s.vx * this.dir[t],
+            vy: s.vy * this.dir[t],
+            vm: q.vm,
+          };
+        };
+      const o = {
+        op: this.opps(p)
+          .filter((q) => q.gk || this.age(p, q) < C.sight.foes)
+          .map(f),
+        ma: this.mates(p)
+          .filter((q) => q !== p && this.spots(p, q))
+          .map(f),
+        t,
+        me: p,
+        bx: this.fx(t, this.b.x),
+        by: this.fy(t, this.b.y),
+      };
+      const xs = o.op.map((q) => q.x).sort((a, b) => b - a);
+      o.line = Math.max(52.5, xs[1] || 0, o.bx);
+      return o;
+    }
+    /* le porteur ne peut servir que celui qu'il voit, garde en mémoire, ou qu'il entend appeler tout près */
+    spots(p, q) {
+      const a = this.age(p, q);
+      return (
+        a < p.memT ||
+        (a < 6 && hyp(q.x - p.x, q.y - p.y) < 13 && this.T[p.team].tok.some((k) => k.p === q)) ||
+        !!this.rs ||
+        this.mode === 'dead'
+      );
+    }
+    noise(p, key) {
+      const a = p.dice.lucid ? C.dice.calm : C.dice.noise;
+      return 1 + a * (hash01(p.dice.s, key) * 2 - 1);
+    }
+    /* meilleure suite probable depuis un point */
+    suite(V, x, y, skip) {
+      let s = xgF(x, y) * 0.9,
+        nr = 9;
+      for (const o of V.op) if (!o.gk) nr = Math.min(nr, hyp(o.x - x - 0.5, o.y - y));
+      s *= clamp(nr / 4, 0.4, 1);
+      if (nr > 5) s = Math.max(s, valF(Math.min(x + 6, 101), y) * 0.8);
+      const f = (mx, my) => {
+        const d = hyp(mx - x, my - y);
+        if (d < 5 || d > 30) return;
+        const v = valF(mx, my) * 0.9;
+        if (v <= s) return;
+        let l = 9;
+        for (const o of V.op) {
+          const q = segDist(o.x, o.y, x, y, mx, my);
+          if (q < l) l = q;
+          if (l < 0.8) return;
+        }
+        const w = v * clamp((l - 0.8) / 3, 0, 1) * (1 - d / 90);
+        if (w > s) s = w;
+      };
+      for (const m of V.ma) if (m.id !== skip && m.x < V.line + 1) f(m.x, m.y);
+      if (skip !== -1) f(Math.min(V.bx + 7, 100), V.by); /* le passeur continue sa course */
+      return s;
+    }
+    evalPass(V, m, kind, X, Y, run) {
+      const p = V.me,
+        ox = V.bx,
+        oy = V.by,
+        d = hyp(X - ox, Y - oy);
+      if (d < 3.5 || X < 2 || X > 103 || Y < 1.2 || Y > W - 1.2) return null;
+      const loft = kind === 'loft' || kind === 'cross' || kind === 'throw';
+      let cut = 1,
+        T,
+        v0 = 0,
+        near = 0;
+      const mt = { x: m.x, y: m.y, vx: m.vx, vy: m.vy, vm: m.vm };
+      const tm = ttr(mt, X, Y, 0.8);
+      const add = (g) => {
+        const k = 1 - smooth(-0.6, 0.4, g);
+        cut *= 1 - k * 0.97;
+        if (k > 0.15) near++;
+      };
+      if (loft) {
+        T = kind === 'throw' ? 0.45 + d * 0.035 : 0.85 + d * 0.031;
+        if (d > (kind === 'throw' ? 24 : 62)) return null;
+        const te = Math.max(T, tm) + 0.15,
+          big = kind === 'cross' || X > 88;
+        for (const o of V.op) {
+          if (kind !== 'throw') {
+            const q = segDist(o.x, o.y, ox, oy, ox + ((X - ox) / d) * 2.5, oy + ((Y - oy) / d) * 2.5);
+            if (q < 0.8) cut *= 0.6;
+          }
+          const g = ttr(o, X, Y, o.gk && X > 90 ? 1.6 : 1) - te;
+          const k = 1 - smooth(-0.55, 0.55, g);
+          if (k > 0) {
+            near++;
+            cut *= 1 - k * clamp((big ? 0.62 : 0.72) - (m.q.tet - (o.q.tet || 12)) * 0.02, 0.35, 0.9);
+          }
+        }
+        cut *= 0.96 - d * 0.0018;
+        if (run) cut *= 0.8;
+      } else {
+        if (d > 40) return null;
+        v0 = groundV0(d, run ? 4.2 : C.pass.arrive + d * 0.03);
+        if (v0 > C.pass.max) return null;
+        const n = Math.max(2, Math.ceil(d / 2.2)),
+          ds = d / n;
+        let v = v0,
+          tb = 0;
+        const ux = (X - ox) / d,
+          uy = (Y - oy) / d,
+          mg = V.op.map(() => 9);
+        for (let i = 1; i <= n; i++) {
+          v = Math.max(1, v - ((C.ball.k0 + C.ball.k1 * v) / v) * ds);
+          tb += ds / v;
+          const last = i === n,
+            px = ox + ux * ds * i,
+            py = oy + uy * ds * i,
+            te = last ? Math.max(tb, tm) : tb;
+          for (let j = 0; j < V.op.length; j++) {
+            const g = ttr(V.op[j], px, py, V.op[j].gk ? 1.3 : 0.95) - te;
+            if (g < mg[j]) mg[j] = g;
+          }
+        }
+        for (const g of mg) add(g);
+        T = tb;
+      }
+      if (tm > T) cut *= 1 - smooth(0.25, 1.5, tm - T) * 0.9;
+      const base = 0.99 - d * 0.0021 * (1.7 - p.pas / 20) - p.press * 0.05;
+      if (Y < 3.5 || Y > W - 3.5) cut *= 0.95;
+      return { P: clamp(cut * base, 0, 0.99), T, v0, d, near };
+    }
+    options(p, dead) {
+      const t = p.team,
+        T = this.T[t],
+        V = this.view(p),
+        S = [],
+        x = V.bx,
+        y = V.by,
+        pr = p.press,
+        risk = T.risk,
+        keep = T.plan.keep + (risk < 0 ? 0.005 : risk > 0 ? -0.004 * risk : 0),
+        SU = C.value.suite,
+        simple = pr > 0.5 && !p.dice.cool,
+        ct = this.t < T.counter;
+      const held = this.t - p.recv,
+        old = 1 + Math.max(0, held - C.hold.patience) * 0.12,
+        cnt = this.t < T.counter;
+      const side = V.op.filter((o) => !o.gk && o.y < CY === y < CY).length >= 6;
+      const note = (P, vx, vy, suite, lx, ly, kk) =>
+        P * (kk + valF(vx, vy) + SU * suite) - (1 - P) * (C.value.lossKeep + valF(L - lx, ly));
+      for (const m of V.ma) {
+        const D = hyp(m.x - x, m.y - y);
+        if (!p.dice.vision && D > 24 && hash01(p.dice.s, m.id) < 0.5) continue;
+        if ((simple && D > 20) || (dead === 'kickoff' && m.gk)) continue;
+        const tok = T.tok.find((k) => k.p === m.q),
+          off =
+            m.x > V.line + 0.1 + (1.15 - p.vis / 20) * 3.4 * hash01(p.dice.s, m.id + 40) &&
+            dead !== 'throw' &&
+            dead !== 'corner' &&
+            dead !== 'goalkick';
+        if (off) continue;
+        const tryP = (kind, X, Y, run, mul, key) => {
+          const e = this.evalPass(V, m, kind, X, Y, run);
+          if (!e || e.P < 0.12) return;
+          const mx = (x + X) / 2,
+            my = (y + Y) / 2;
+          let n = note(
+            e.P,
+            X,
+            Y,
+            this.suite(V, X, Y, m.id),
+            lerp(mx, X, 0.5),
+            lerp(my, Y, 0.5),
+            m.gk ? keep * 0.5 : keep,
+          );
+          if (n > 0) n *= mul * this.noise(p, m.id * 9 + key);
+          S.push({
+            type: 'pass',
+            kind: run && kind !== 'cross' ? 'deep' : kind,
+            loft: kind === 'loft' || kind === 'cross' || kind === 'throw',
+            m: m.q,
+            X,
+            Y,
+            tx: this.fx(t, X),
+            ty: this.fy(t, Y),
+            T: e.T,
+            v0: e.v0,
+            P: e.P,
+            d: e.d,
+            note: n,
+            sw: Math.abs(Y - y) > 34,
+          });
+        };
+        let mul = old;
+        const fw = m.x - x;
+        if (cnt && fw > 6) mul *= T.plan.vertical;
+        if (risk > 0 && fw > 5) mul *= 1.06 * risk;
+        if (D < 14) mul *= p.n.short || 1;
+        if (D < 14 && fw < 2 && this.lastPass && this.lastPass.to === p) mul *= p.n.lay || 1;
+        const thr = p.n.through || 1;
+        if (dead === 'throw') {
+          tryP('throw', m.x + m.vx * 0.5, m.y + m.vy * 0.5, false, 1, 1);
+          continue;
+        }
+        const lt = clamp(D / 14, 0.3, 1.6),
+          X = m.x + clamp(m.vx * lt * 0.7, -7, 7),
+          Y = m.y + clamp(m.vy * lt * 0.7, -7, 7);
+        tryP('foot', X, Y, false, mul * (fw > 12 && thr > 1 && !tok ? thr : 1), 1);
+        if (m.gk) continue;
+        if (D > 23 && !simple) {
+          const sw = side && Math.abs(Y - y) > 28;
+          tryP('loft', X, Y, false, mul * (sw ? 1.2 : 1) * (sw || D > 28 ? p.n.switch || 1 : 1), 2);
+        }
+        if (simple) continue;
+        const rn = tok && tok.type !== 'drop';
+        if (tok) mul *= 1.06;
+        if (
+          (rn && (tok.type === 'depth' || tok.type === 'wing')) ||
+          (cnt && ['ST', 'W'].includes(m.q.kind) && m.vx > 2)
+        ) {
+          const gy = tok && tok.y !== undefined ? tok.y : m.y;
+          for (const a of [8, 13, 19]) {
+            const XX = Math.min(100, Math.max(m.x, V.line - 2) + a),
+              YY = clamp(lerp(m.y, lerp(gy, CY, 0.15), clamp(a / 13, 0, 1)), 4, 64);
+            tryP('foot', XX, YY, true, mul * thr, 3);
+            if (a > 7 && D > (p.vis > 15 ? 8 : 14) && hyp(XX - x, YY - y) < 44)
+              tryP('loft', XX, YY, true, mul * thr, 4);
+          }
+        } else if (rn) {
+          const k = tok.type === 'overlap';
+          tryP('foot', Math.min(m.x + 6, 101), k ? m.y : lerp(m.y, tok.y, 0.5), true, mul * thr, 3);
+        } else if (hyp(m.vx, m.vy) > 3 && m.vx > 1)
+          tryP('foot', Math.min(m.x + m.vx * 1.1, V.line + 8), m.y + m.vy, true, mul, 5);
+        if (x > 74 && Math.abs(y - CY) > 12 && m.x > 83 && Math.abs(m.y - CY) < 13) {
+          const XX = clamp(m.x + 1.6 + m.vx * 0.45, 89, 99.5),
+            YY = lerp(m.y + m.vy * 0.4, CY, 0.15),
+            wd = ['W', 'FB'].includes(p.kind) ? 1.22 : 1.1;
+          tryP('cross', XX, YY, false, mul * (p.n.cross || 1) * wd * 1.08, 6); // centre tendu vers la tête
+          if (x > 90) tryP('foot', clamp(m.x - 1, 84, 96), YY, false, mul * 1.18, 7); // centre en retrait
+        }
+      }
+      if (dead) return { S, V };
+      /* tir */
+      const g = hyp(L - x, y - CY);
+      if (g < C.shot.maxDist && x < L - 0.5 && !p.gk) {
+        const xg = xgF(x, y);
+        let cone = 0;
+        for (const o of V.op) {
+          if (o.gk || o.x < x) continue;
+          const w = segDist(o.x, o.y, x, y, L, CY);
+          const lim = 0.5 + 2.6 * clamp((o.x - x) / (L - x), 0, 1);
+          if (w < lim) cone += o.x - x < 8 ? 1 : 0.6;
+        }
+        const sk = g > 18 ? p.loi : p.tir,
+          e = xg * Math.pow(0.8, cone) * (1 - 0.35 * pr) * (0.7 + sk * 0.02),
+          fw = Math.cos(p.face) * this.dir[t];
+        if (xg > 0.014 && (fw > 0.1 || g < 9)) {
+          let n =
+            e +
+            C.shot.base +
+            (e > 0.15 ? C.shot.bonus1 : 0) +
+            (e > 0.3 ? C.shot.bonus2 : 0) +
+            (g > 17 ? p.n.long || 0 : 0) -
+            (cone > 2 ? 0.012 : 0);
+          if (g > 25) n -= (g - 25) * 0.003;
+          S.push({
+            type: 'shot',
+            note: n * this.noise(p, 501) * (risk > 0 ? 1.06 : 1),
+            xg: xg * Math.pow(0.8, cone) * (1 - 0.3 * pr),
+            tx: this.fx(t, L),
+            ty: CY,
+          });
+        }
+      }
+      if (p.gk) return { S, V };
+      /* conduite dans cinq directions */
+      const vb = p.vm * 0.7,
+        dist = ct || pr < 0.05 ? 9 : 7,
+        tp = dist / vb + 0.25;
+      let bestD = null;
+      [0, 0.6, -0.6, 1.35, -1.35].forEach((a, i) => {
+        const X = x + Math.cos(a) * dist,
+          Y = y + Math.sin(a) * dist;
+        if (X > 102 || Y < 3 || Y > W - 3) return;
+        let P = 1,
+          worst = 0;
+        for (const o of V.op) {
+          if (o.gk && X < 90) continue;
+          const g1 = ttr(o, X, Y, 1) - tp,
+            g2 = ttr(o, (x + X) / 2, (y + Y) / 2, 1) - tp * 0.55,
+            rk = 1 - smooth(-0.55, 0.55, Math.min(g1, g2));
+          if (rk > 0) {
+            worst = Math.max(worst, rk);
+            P *= 1 - rk * clamp(0.42 - (p.dri - 14) * 0.032 + (o.q.def - 14) * 0.014, 0.12, 0.7);
+          }
+        }
+        let n = note(P * 0.985, X, Y, this.suite(V, X, Y, -1), x + 2, y, keep);
+        if (n > 0)
+          n *=
+            (worst > 0.3 ? p.n.dribble || 1 : pr < 0.2 && p.n.dribble && X > 60 ? lerp(1, p.n.dribble, 0.6) : 1) *
+            this.noise(p, 600 + i);
+        if (simple && worst > 0.3) n *= 0.8;
+        S.push({
+          type: 'run',
+          note: n,
+          tx: this.fx(t, x + Math.cos(a) * 14),
+          ty: clamp(this.fy(t, y + Math.sin(a) * 14), 4, W - 4),
+          risk: worst,
+          fast: worst < 0.5 && x > 40 && a * a < 1 && X < 95,
+        });
+      });
+      /* provoquer : attaquer son vis-à-vis, en sachant qu'on peut y laisser le ballon */
+      if ((p.tr.prov || this.t < p.flair) && x > 46 && this.t > p.skCd) {
+        let o = null,
+          n6 = 0;
+        for (const q of V.op) {
+          if (q.gk) continue;
+          const d = hyp(q.x - x, q.y - y);
+          if (d < 6) n6++;
+          if (d < 3.8 && q.x > x - 0.6 && (!o || d < o.d)) o = { d, q };
+        }
+        if (o && n6 <= 2) {
+          const s = y < 9 ? 1 : y > W - 9 ? -1 : o.q.y > y ? -1 : 1,
+            X = Math.min(o.q.x + 4.5, 101),
+            Y = clamp(y + s * 3.2, 4, W - 4),
+            P = clamp(0.52 + (p.dri - o.q.q.def) * 0.03 + (this.t < p.flair ? 0.15 : 0), 0.3, 0.85);
+          const n = note(P, X, Y, this.suite(V, X, Y, -1), x, y, keep) * 1.2 * (p.tr.prov || 1) * this.noise(p, 640);
+          S.push({
+            type: 'skill',
+            note: n,
+            tx: this.fx(t, X + 5),
+            ty: this.fy(t, clamp(Y + s * 1.5, 4, W - 4)),
+            mx: this.fx(t, x + 1.5),
+            my: this.fy(t, Y),
+          });
+        }
+      }
+      S.push({
+        type: 'hold',
+        note:
+          note(0.97 - 0.4 * pr, x, y, this.suite(V, x, y, -1) * 0.55, x, y, keep) * (1 - Math.max(0, held - 3) * 0.06),
+      });
+      if (x < 32 && pr > 0.3) S.push({ type: 'clear', note: 0.4 * 0.035 - 0.6 * 0.026 + pr * 0.006 });
+      return { S, V };
+    }
+    bestPass(k, dead) {
+      k.press = 0;
+      const { S } = this.options(k, dead);
+      let b = null;
+      for (const o of S) if (o.type === 'pass' && (!b || o.note > b.note)) b = o;
+      return b;
+    }
+    decide(p) {
+      const b = this.b;
+      if (p.act || b.z > 1) return;
+      const fast = p.press > 0.42,
+        wait = this.t < p.holdT && !(fast && this.t > p.recv + 0.15);
+      if (b.held && this.t < p.holdT + (this.t < this.T[p.team].counter ? 0.1 : 0.8)) return;
+      const { S } = this.options(p);
+      if (!S.length) return;
+      let o = S[0];
+      for (const s of S) if (s.note > o.note) o = s;
+      const base = S.find((s) => s.type === 'hold');
+      if (wait && base) {
+        /* il lève la tête, sauf si une vraie occasion se présente */ const hot =
+          (o.type === 'shot' || o.kind === 'deep' || o.kind === 'cross') &&
+          o.note > base.note * 1.35 &&
+          this.t > p.recv + 0.25;
+        if (!hot) {
+          if (!p.carry) this.look(p, S, base);
+          return;
+        }
+      }
+      if (p.carry && this.t < p.carry.until && o.type !== 'shot' && p.press < 0.5) {
+        if (o.type === 'run' || o.note < p.carry.note * C.engage.gain) return;
+      }
+      if (p.gk && o.type !== 'pass') {
+        const q = S.filter((s) => s.type === 'pass').sort((a, z) => z.note - a.note)[0];
+        if (!q) {
+          if (this.t > p.recv + 5 || p.press > 0.4) p.act = { at: this.t + 0.1, opt: { type: 'clear' } };
+          return;
+        }
+        o = q;
+        if (this.t < this.T[p.team].counter && b.held) {
+          const f = S.filter((s) => s.type === 'pass' && s.P > 0.42 && this.fx(p.team, s.tx) > 38).sort(
+            (a, z) => z.note - a.note,
+          )[0];
+          if (f && f.note > q.note * 0.72) o = f;
+        }
+      }
+      if (o.type === 'skill') {
+        p.skill = this.t + 1.1;
+        p.skCd = this.t + 6 + this.R() * 7;
+        p.carry = { tx: o.tx, ty: o.ty, sp: p.vm * 0.82, until: this.t + 1.1, note: o.note };
+        return;
+      }
+      if (o.type === 'run') {
+        p.carry = {
+          tx: o.tx,
+          ty: o.ty,
+          sp: o.fast
+            ? p.vm * (p.tr.turbo ? 1 : this.T[p.team].counter > this.t || p.n.dribble ? 0.95 : 0.8)
+            : p.vm * (o.risk > 0.3 ? 0.72 : 0.55),
+          until: this.t + C.engage.min,
+          note: o.note,
+        };
+        return;
+      }
+      if (o.type === 'hold') {
+        const s = this.shield(p);
+        p.carry = { tx: s.x, ty: s.y, sp: p.press > 0.3 ? 2 : 0.6, until: this.t + 0.5, note: o.note };
+        return;
+      }
+      const turn = o.tx !== undefined ? Math.abs(angDiff(p.face, Math.atan2(o.ty - p.y, o.tx - p.x))) : 0;
+      p.act = {
+        at:
+          this.t +
+          (o.type === 'shot' ? 0.18 : this.t < (p.one || 0) ? 0.02 : 0.08) +
+          (this.t < p.flair || this.t < (p.one || 0) ? 0 : clamp(turn - 1.2, 0, 2) * 0.16),
+        opt: o,
+      };
+    }
+    look(p, S, base) {
+      let r = null;
+      for (const s of S) if (s.type === 'run' && s.risk < 0.25 && (!r || s.note > r.note)) r = s;
+      if (r && p.press < 0.12) p.carry = { tx: r.tx, ty: r.ty, sp: 2.6, until: this.t + C.engage.min, note: base.note };
+      else {
+        const s = this.shield(p);
+        p.carry = { tx: s.x, ty: s.y, sp: p.press > 0.3 ? 2 : 0.5, until: this.t + 0.6, note: base.note };
+      }
+      p.look = this.dir[p.team] > 0 ? 0 : Math.PI;
+    }
+    shield(p) {
+      let x = 0,
+        y = 0;
+      for (const o of this.opps(p)) {
+        const d = hyp(p.x - o.x, p.y - o.y);
+        if (d < 5) {
+          x += (p.x - o.x) / d;
+          y += (p.y - o.y) / d;
+        }
+      }
+      if (!x && !y) x = this.dir[p.team];
+      const m = hyp(x, y) || 1;
+      return { x: clamp(p.x + (x / m) * 5, 2, L - 2), y: clamp(p.y + (y / m) * 5, 4, W - 4) };
+    }
+    steerCarry(p) {
+      const b = this.b;
+      if (b.held) {
+        p.tx = this.fx(p.team, Math.min(13, this.fx(p.team, p.x) + 2));
+        p.ty = p.y;
+        p.sp = 1.2;
+        return;
+      }
+      const d = hyp(b.x - p.x, b.y - p.y);
+      if (d > 1.3) {
+        p.tx = b.x + b.vx * 0.3;
+        p.ty = b.y + b.vy * 0.3;
+        p.sp = Math.max(3.5, hyp(b.vx, b.vy) + 1.8);
+        return;
+      }
+      const c = p.carry;
+      if (c) {
+        p.tx = c.tx;
+        p.ty = c.ty;
+        p.sp = p.act ? Math.min(c.sp, 3.5) : c.sp;
+        if (hyp(c.tx - p.x, c.ty - p.y) < 1.5) {
+          p.carry = null;
+          p.wake = true;
+        }
+      } else {
+        p.tx = p.x + p.vx * 0.5;
+        p.ty = clamp(p.y + p.vy * 0.5, 3, W - 3);
+        p.sp = 1;
+      }
+    }
+    acts() {
+      const b = this.b,
+        p = b.owner;
+      if (!p || !p.act || this.t < p.act.at) return;
+      if (!b.held && hyp(b.x - p.x, b.y - p.y) > 1.7) {
+        if (this.t > p.act.at + 0.5) p.act = null;
+        return;
+      }
+      const o = p.act.opt;
+      p.act = null;
+      if (o.type === 'pass') {
+        if (this.pl.includes(o.m)) this.doPass(p, o);
+      } else if (o.type === 'shot') this.shoot(p, {});
+      else this.clear(p);
+    }
+  };
