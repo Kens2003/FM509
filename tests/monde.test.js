@@ -1,0 +1,147 @@
+/**
+ * Une seule saison complète, graine fixe, avec tout ce qu'un club peut vivre : marchés, coupes, Europe, barrages et
+ * passage à la saison suivante. Le même contrôle se lit en clair avec `npm run saison`.
+ */
+import test, { before } from 'node:test';
+import assert from 'node:assert/strict';
+import { CLUB, jouerSaison, passerUnJour, preparer, raconter } from '../outils/saisonControle.js';
+import { Monde } from '../src/carriere/monde.js';
+import { saisonFinie } from '../src/carriere/saisons.js';
+import * as N from '../src/carriere/negociations.js';
+import { payer, creerFinances, cloturerMois, reserver, disponible } from '../src/carriere/finances.js';
+import { espacer, exceptions } from '../src/competitions/espacement.js';
+
+let donnees, r;
+before(
+  async () => {
+    donnees = await preparer();
+    r = jouerSaison(donnees);
+  },
+  { timeout: 90_000 },
+);
+
+test('toutes les compétitions vont à leur terme', () => {
+  const { archive } = r.faits.passage;
+  assert.equal(r.resume.parType.championnats, 3758);
+  assert.ok(r.resume.joues.every((m) => m.score));
+  for (const e of archive.epreuves) assert.ok(e.vainqueur && e.vainqueur !== e.finaliste, e.nom);
+  for (const id of ['UCL', 'UEL', 'UECL']) assert.equal(archive.europe[id].length, 36);
+  assert.ok(r.resume.butsParMatch > 2 && r.resume.butsParMatch < 3.4, `${r.resume.butsParMatch}`);
+  /* un match à élimination a toujours un vainqueur, et les tirs au but restent à part du score */
+  for (const m of r.resume.joues) if (m.tab) assert.notEqual(m.tab[0], m.tab[1], m.id);
+});
+test('repos : jamais moins de 60 heures sur cette saison', () => {
+  assert.deepEqual(r.resume.repos60, []);
+  assert.ok(r.resume.repos72.length < r.resume.matchs * 0.02);
+});
+test('la dernière journée d’un championnat se joue partout au même moment', () => {
+  for (const [ligue, l] of Map.groupBy(
+    r.resume.joues.filter((m) => m.comp[0] === 'L'),
+    (m) => m.comp,
+  )) {
+    const der = Math.max(...l.map((m) => m.journee));
+    assert.equal(new Set(l.filter((m) => m.journee === der).map((m) => m.date + m.heure)).size, 1, ligue);
+  }
+});
+test('arrivée payée, et seconde validation sans effet', () => {
+  assert.equal(r.faits.achat.accord, true);
+  assert.ok(r.faits.achat.montant > 0);
+  assert.ok(r.faits.double.refus);
+  assert.equal(r.faits.double.exemplaires, 1);
+});
+test('budget insuffisant, marché fermé et refus du joueur', () => {
+  assert.match(r.faits.budget.refus, /budget/);
+  assert.deepEqual(r.faits.ferme.refus, ['Le marché est fermé : l’arrivée est impossible à cette date.']);
+  assert.equal(r.faits.refus.reponse, 'non');
+});
+test('jeune prêté puis rendu, arrivée future à la date prévue, joueur libre', () => {
+  assert.equal(r.faits.pret.revenu, true);
+  assert.equal(r.faits.futur.accord, true);
+  assert.equal(r.faits.futur.arrivee, '2027-07-01');
+  assert.equal(r.faits.futur.chezNousAvant, false);
+  assert.equal(r.faits.futur.arrive, true);
+  assert.equal(r.faits.libre.accord, true);
+});
+test('passage de saison : une seule fois, divisions complètes, archive gardée', () => {
+  const { archive, encore, annee } = r.faits.passage;
+  assert.equal(encore, null);
+  assert.equal(annee, 2027);
+  assert.equal(r.m.archives.length, 1);
+  const l = Object.values(r.m.divisions).flat();
+  assert.equal(new Set(l).size, l.length);
+  for (const [id, clubs] of Object.entries(r.m.divisions)) {
+    assert.equal(clubs.length, donnees.base.editions.get(id).clubs.length);
+    for (const c of archive.mouvements.descendent[id]) assert.ok(!clubs.includes(c));
+    for (const c of archive.mouvements.montent[id]) assert.ok(clubs.includes(c));
+  }
+  assert.ok(Object.keys(archive.joueurs).length > 3000);
+  assert.ok(r.m.saison.matchs.every((x) => x.date > '2027-07-01' && !x.score));
+  for (const c of l) assert.ok(r.m.effectif(c).length >= 20, c);
+});
+test('les comptes se rapprochent tous les mois et la sauvegarde se relit', () => {
+  assert.equal(r.budget.mois.length, 12);
+  assert.ok(r.budget.mois.every((x) => Number.isSafeInteger(x.tresorerie)));
+  assert.equal(r.faits.relecture.identique, true);
+  assert.match(raconter(r), /graine 509/);
+});
+
+test('une carrière rechargée prend exactement les mêmes décisions', () => {
+  const a = r.m,
+    b = new Monde({ ...donnees, etat: JSON.parse(JSON.stringify(a.enregistrer())) });
+  for (let k = 0; k < 6; k++) {
+    passerUnJour(a);
+    passerUnJour(b);
+  }
+  const x = a.enregistrer(),
+    y = b.enregistrer();
+  for (const k of Object.keys(x)) assert.ok(JSON.stringify(x[k]) === JSON.stringify(y[k]), k);
+  assert.equal(saisonFinie(a), false);
+});
+test('vendre un titulaire libère sa place et ne transmet pas ses buts', () => {
+  const m = r.m,
+    avant = m.archives[0].joueurs,
+    j = m
+      .effectif(CLUB)
+      .filter((x) => avant[x.id] && !x.pret && x.poste !== 'GK')
+      .sort((x, y) => y.moy - x.moy)[0],
+    de = structuredClone(avant[j.id]),
+    acheteur = [...m.clubs.values()].find(
+      (c) => c.ligue && c.id !== CLUB && disponible(c.fin) > 2e9 && m.effectif(c.id).length < 30,
+    );
+  j.recrute = null;
+  const op = { id: 'vente-test', type: 'achat', joueurId: j.id, de: CLUB, vers: acheteur.id, montant: 1e9 };
+  assert.deepEqual(m.appliquer({ ...op, salaire: 1e8, duree: 3 }), []);
+  assert.deepEqual(m.appliquer({ ...op, salaire: 1e8, duree: 3 }), ['deja']);
+  assert.ok(!m.effectif(CLUB).includes(j) && m.effectif(acheteur.id).includes(j));
+  assert.deepEqual(m.archives[0].joueurs[j.id], de, 'ses statistiques restent attachées à l’ancien club');
+  assert.throws(() => N.contracter(m, { joueurId: j.id, salaire: 1, duree: 1 }), /pas dans votre club/);
+});
+
+test('réservation, paiement en plusieurs fois et mois clos deux fois', () => {
+  const f = creerFinances('X', { revenus: 1e10, budgetTransferts: 5e9, budgetSalarial: 6e9, tresorerie: 3e9 }, 5e9);
+  const b = f.budget;
+  assert.ok(reserver(f, Math.floor(b * 0.8)));
+  assert.equal(reserver(f, Math.floor(b * 0.8)), false, 'le même argent ne sert pas deux fois');
+  const caisse = f.caisse;
+  payer(f, null, 100_000_001, '2026-07-10', 3);
+  assert.equal(f.echeances.length, 2);
+  const reste = f.echeances.reduce((t, [, montant]) => t - montant, 0);
+  assert.equal(caisse - f.caisse + reste, 100_000_001, 'aucun centime perdu');
+  assert.equal(cloturerMois(f, '2026-07', 5e9, true), true);
+  assert.equal(cloturerMois(f, '2026-07', 5e9, true), false);
+});
+test('repos : 59 heures déplacé, 60 accepté, 72 visé', () => {
+  const cas = (heure) => {
+    const l = [
+      { id: 'a', comp: 'L1', dom: 'A', ext: 'B', date: '2026-09-09', heure: '21:00', fixe: true },
+      { id: 'b', comp: 'L1', dom: 'C', ext: 'A', date: '2026-09-12', heure, fixe: false },
+    ];
+    return l;
+  };
+  assert.equal(exceptions(cas('08:00')).length, 1, '59 heures : exception');
+  assert.equal(exceptions(cas('09:00')).length, 0, '60 heures : accepté');
+  assert.equal(exceptions(cas('21:00'), 72).length, 0, '72 heures : objectif tenu');
+  const l = cas('08:00');
+  espacer(l, { deplacer: (m, date, heure) => Object.assign(m, { date, heure }) });
+  assert.equal(exceptions(l, 72).length, 0);
+});

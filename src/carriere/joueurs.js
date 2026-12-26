@@ -1,0 +1,258 @@
+/**
+ * Le joueur vivant d'une carrière. La base donne le point de départ et n'est jamais modifiée ; ici, un joueur change de
+ * club, se fatigue, se blesse, progresse. Une seule fiche par joueur, donc jamais deux clubs à la fois. Montants en
+ * centimes entiers. Aucun accès à la page.
+ */
+import { deplier, replier } from '../donnees/configuration/attributs.js';
+import { POSTES } from '../donnees/configuration/postes.js';
+import { ajouterJours, calculerAge, joursEntre } from '../donnees/services/calculAge.js';
+import { moyenne } from '../donnees/services/calculMoyenne.js';
+import { faireEvoluer, probabiliteRetraite } from '../donnees/services/calculPotentiel.js';
+import { dureeRestante, estimerSalaire, estimerValeur } from '../donnees/services/calculValeur.js';
+import { generateur } from '../donnees/services/hasard.js';
+
+export const SEMAINES = 52;
+/** Temps de jeu promis, du plus au moins important. `part` : minutes attendues sur les matchs de l'équipe. */
+export const STATUTS = [
+  { cle: 'icone', nom: 'Icône du projet', part: 0.85 },
+  { cle: 'pilier', nom: 'Pilier du onze', part: 0.75 },
+  { cle: 'titulaire', nom: 'Titulaire de référence', part: 0.62 },
+  { cle: 'rotation', nom: 'Partenaire de rotation', part: 0.42 },
+  { cle: 'joker', nom: 'Joker stratégique', part: 0.24 },
+  { cle: 'profondeur', nom: 'Option de profondeur', part: 0.1 },
+  { cle: 'espoir', nom: 'Espoir accompagné', part: 0.12 },
+  { cle: 'pari', nom: 'Pari à développer', part: 0.04 },
+];
+export const statut = (cle) => STATUTS.find((s) => s.cle === cle) ?? STATUTS[5];
+
+const BLESSURES = [
+  ['Contusion', 4, 9, 12, 30],
+  ['Élongation à la cuisse', 10, 20, 30, 26],
+  ['Entorse de la cheville', 16, 32, 45, 18],
+  ['Déchirure au mollet', 28, 48, 60, 14],
+  ['Lésion au genou', 50, 90, 78, 8],
+  ['Rupture du ligament du genou', 170, 240, 95, 4],
+];
+
+/** Fiche de la base → joueur vivant. `contrat` : contrat de la base, dont l'échéance peut manquer. */
+export function depuisBase(f, contrat, date) {
+  const i = f.identite,
+    p = f.profilSportif,
+    R = generateur(f.id, 'carriere'),
+    fin = contrat?.dateExpiration,
+    age = calculerAge(i.dateNaissance, date) ?? 26,
+    an = +date.slice(0, 4);
+  return {
+    id: f.id,
+    nom: i.nomUsuel,
+    naissance: i.dateNaissance ?? `${an - 26}-01-01`,
+    nationalite: i.nationalites?.[0] ?? null,
+    poste: p.postePrincipal,
+    secondaires: [...(p.postesSecondaires ?? [])],
+    notes: replier(f.caracteristiques),
+    moy: p.moyenne,
+    niveau: p.niveauGeneral,
+    potentiel: p.potentiel,
+    developpement: p.developpement,
+    retraiteVers: p.ageRetraite,
+    perso: f.personnaliteSimulee,
+    clubId: f.clubActuelId,
+    proprietaireId: f.clubProprietaireId ?? f.clubActuelId,
+    pret: f.enPret ? { fin: `${an + 1}-06-30`, part: 50 } : null,
+    numero: p.numero,
+    contrat: {
+      debut: contrat?.dateDebut ?? null,
+      /* échéance inconnue : simulée par le jeu, entre un et quatre ans selon l'âge */
+      fin: fin
+        ? /^\d{4}$/.test(fin)
+          ? `${fin}-06-30`
+          : fin
+        : `${an + 1 + Math.floor(R() * (age > 31 ? 2 : 4))}-06-30`,
+      salaire: Math.round(
+        (contrat?.salaireHebdoEstime ?? estimerSalaire({ niveau: p.niveauGeneral ?? 60, age })) * SEMAINES,
+      ),
+      clause: contrat?.clauseLiberatoire ?? null,
+      statut: null,
+      prime: 0,
+    },
+    ...etatNeuf(R),
+  };
+}
+export const etatNeuf = (R) => ({
+  cond: 88 + Math.floor(R() * 12),
+  forme: 60,
+  charges: [],
+  blessure: null,
+  jaunes: {},
+  suspensions: {},
+  liste: false,
+  minutes: 0,
+  matchsEquipe: 0,
+  recrute: null,
+  retraite: null,
+  comps: [],
+});
+
+export const ageDe = (j, date) => calculerAge(j.naissance, date) ?? 26;
+export const valeurDe = (j, date) =>
+  estimerValeur({
+    niveau: j.moy,
+    potentiel: Math.max(j.moy, j.potentiel),
+    age: ageDe(j, date),
+    poste: j.poste,
+    anneesContrat: j.clubId ? dureeRestante({ dateExpiration: j.contrat?.fin }, date) : 0,
+  });
+/** Salaire annuel que ses qualités justifient dans un championnat. */
+export const salaireDe = (j, date, ligue) =>
+  estimerSalaire({ niveau: j.moy, age: ageDe(j, date), championnatId: ligue }) * SEMAINES;
+
+export const disponible = (j, comp = null) =>
+  !j.retraite && !j.blessure && !(comp && (j.suspensions[comp] ?? 0) > 0) && j.clubId !== null;
+
+/* ---------- Charge, fatigue et blessures ---------- */
+/** Minutes jouées sur les `n` derniers jours, date exclue. */
+export const charge = (j, date, n) =>
+  j.charges.reduce((s, [d, m]) => (joursEntre(d, date) <= n && d <= date ? s + m : s), 0);
+/** Effet d'un match : la charge courte pèse le plus. */
+export function apresMatch(j, date, minutes, note) {
+  if (minutes <= 0) return;
+  j.charges.push([date, minutes]);
+  j.minutes += minutes;
+  const end = j.notes[ENDURANCE] ?? 70;
+  j.cond = Math.max(30, Math.round(j.cond - minutes * (0.3 - (end - 70) * 0.0018)));
+  if (Number.isFinite(note))
+    j.forme = Math.round(j.forme * 0.72 + Math.min(100, Math.max(0, (note - 4.5) * 24)) * 0.28);
+}
+const ENDURANCE = (() => {
+  const v = deplier(Array.from({ length: 58 }, (_, i) => i));
+  return v.physiques.endurance;
+})();
+/** Une nuit de repos. */
+export function repos(j, date) {
+  if (j.charges.length && joursEntre(j.charges[0][0], date) > 28) j.charges.shift();
+  if (j.cond >= 99 && !j.blessure) return;
+  const lourd = charge(j, date, 14) > 420 ? 0.75 : 1;
+  j.cond = Math.min(
+    j.blessure ? 88 : 99,
+    Math.round((j.cond + (j.blessure ? 1.5 : 7 - Math.max(0, j.cond - 70) * 0.09) * lourd) * 10) / 10,
+  );
+  if (j.blessure && j.blessure.fin <= date) j.blessure = null;
+}
+/** Risque de blessure sur un match : base, fatigue, âge et enchaînement. */
+export const risque = (j, date, minutes) =>
+  0.011 *
+  (minutes / 90) *
+  (1 + Math.max(0, 80 - j.cond) / 30) *
+  (1 + Math.max(0, ageDe(j, date) - 29) * 0.05) *
+  (charge(j, date, 7) > 200 ? 1.35 : 1);
+export function blesser(j, date, R) {
+  const t = BLESSURES.reduce((s, b) => s + b[4], 0);
+  let v = R() * t;
+  const [type, min, max, gravite] = BLESSURES.find((b) => (v -= b[4]) < 0) ?? BLESSURES[0];
+  j.blessure = {
+    type,
+    gravite,
+    debut: date,
+    retourMin: ajouterJours(date, min),
+    retourMax: ajouterJours(date, max),
+    fin: ajouterJours(date, min + Math.floor(R() * (max - min + 1))),
+  };
+  return j.blessure;
+}
+
+/* ---------- Évolution annuelle ---------- */
+/** `part` : temps de jeu de la saison, de 0 à 1. Le joueur garde des notes décimales ; la MOY reste entière. */
+export function vieillir(j, date, part, graine) {
+  const age = ageDe(j, date),
+    R = generateur(graine, j.id, date, 'progression');
+  j.notes = faireEvoluer(j.notes, {
+    ...{ age, poste: j.poste, niveau: j.niveau ?? j.moy, potentiel: j.potentiel, developpement: j.developpement },
+    ...{ duree: 1, facteur: 0.6 + part * 0.75, R },
+  }).map((v) => Math.round(v * 2) / 2);
+  const avant = j.moy;
+  j.moy = moyenne(j.notes, j.poste);
+  j.niveau = (j.niveau ?? avant) + (j.moy - avant);
+  j.potentiel = Math.max(j.potentiel, j.moy);
+  return R() < probabiliteRetraite(age, j.retraiteVers ?? 36);
+}
+
+/* ---------- Vers les écrans et le moteur ---------- */
+/** Fiche au format de la base. `origine` : fiche réelle, si elle existe. */
+export function ficheDe(j, origine = null, date = null) {
+  const o = origine ?? { identite: {}, profilSportif: {} };
+  return {
+    ...o,
+    id: j.id,
+    clubActuelId: j.clubId,
+    clubProprietaireId: j.proprietaireId,
+    enPret: Boolean(j.pret),
+    identite: {
+      ...{ nomUsuel: j.nom, nom: j.court ?? j.nom.split(' ').slice(1).join(' ') },
+      ...{ dateNaissance: j.naissance, nationalites: [j.nationalite], piedFort: j.pied, tailleCm: j.taille },
+      ...o.identite,
+    },
+    profilSportif: {
+      ...o.profilSportif,
+      ...{ postePrincipal: j.poste, postesSecondaires: j.secondaires, numero: j.numero, moyenne: j.moy },
+      niveauGeneral: j.niveau ?? j.moy,
+    },
+    caracteristiques: deplier(j.notes.map(Math.round)),
+    valeur: { estimeeMoteur: date ? valeurDe(j, date) : null },
+  };
+}
+export const ligneDe = (j) => POSTES[j.poste].ligne;
+
+/* ---------- Sauvegarde ---------- */
+/** Un caractère par note, au demi-point. */
+const ecrireNotes = (n) => String.fromCharCode(...n.map((v) => 200 + Math.round(v * 2)));
+const lireNotes = (t) => [...t].map((c) => (c.charCodeAt(0) - 200) / 2);
+const FIXES = [
+  'nom',
+  'court',
+  'naissance',
+  'nationalite',
+  'poste',
+  'secondaires',
+  'developpement',
+  'retraiteVers',
+  'perso',
+  'pied',
+  'taille',
+  'fictif',
+];
+const MOBILES = [
+  'clubId',
+  'proprietaireId',
+  'pret',
+  'numero',
+  'contrat',
+  'cond',
+  'forme',
+  'charges',
+  'blessure',
+  'jaunes',
+  'suspensions',
+  'liste',
+  'minutes',
+  'matchsEquipe',
+  'recrute',
+  'retraite',
+  'comps',
+  'motifListe',
+  'interesse',
+  'potentiel',
+  'niveau',
+];
+/** Ce qui a changé depuis la fiche de départ, et rien d'autre. */
+export function ecrire(j, depart) {
+  const r = {};
+  for (const k of MOBILES) if (JSON.stringify(j[k]) !== JSON.stringify(depart?.[k])) r[k] = j[k] ?? null;
+  if (!depart) for (const k of FIXES) if (j[k] !== undefined) r[k] = j[k];
+  if (!depart || j.notes.some((v, i) => v !== depart.notes[i]))
+    Object.assign(r, { n: ecrireNotes(j.notes), moy: j.moy });
+  return r;
+}
+export function lire(id, r, depart) {
+  const { n, ...reste } = r;
+  return { ...(depart ?? {}), ...structuredClone(reste), id, notes: n ? lireNotes(n) : depart.notes };
+}
