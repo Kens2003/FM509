@@ -22,6 +22,7 @@ import {
   fiche,
   chiffre,
 } from '../composants/elements.js';
+import { STATUTS } from '../../carriere/joueurs.js';
 import { COLONNES, attrsJoueur, filtrePoste, auPoste } from './effectif.js';
 
 const ONGLETS = [
@@ -43,6 +44,23 @@ export const STATUTS_OFFRE = {
 const ouverte = (o, s) => ['attente', 'contre', 'acceptee'].includes(o.statut) && o.echeance >= s.date;
 export const statutOffre = (o, s) =>
   puce(...STATUTS_OFFRE[['attente', 'contre'].includes(o.statut) && o.echeance < s.date ? 'expiree' : o.statut]);
+/** Ce que l'on sait de l'envie d'un joueur ; « inconnu » n'est pas un refus. */
+export const INTERETS = {
+  inconnu: ['Inconnu', ''],
+  interesse: ['Intéressé', 'bon', 'faCheck'],
+  hesite: ['À convaincre', 'moyen', 'faComments'],
+  refuse: ['Pas intéressé', 'mauvais', 'faXmark'],
+};
+const RANG_INTERET = { interesse: 0, hesite: 1, inconnu: 2, refuse: 3 };
+/** Bandeau du marché : fermeture ou ouverture prochaine. */
+const echeanceMarche = (s) => {
+  const m = s.marche;
+  if (!m) return '';
+  const j = pluriel(m.jours, 'jour');
+  return m.ouvert
+    ? h`<p class="alerte ${m.jours <= 7 ? 'urgente' : ''}">${icone('faClock')}<span>${m.jours ? h`Le marché ferme dans <b>${j}</b>, le ${date(m.fermeture)}.` : h`<b>Le marché ferme ce soir.</b>`}</span></p>`
+    : h`<p class="alerte">${icone('faLock')}<span>Marché fermé. Il ouvre dans <b>${j}</b>, le ${date(m.ouverture)}. Un accord peut déjà se préparer ; un joueur libre peut arriver tout de suite.</span></p>`;
+};
 const budget = (s) =>
   s.finances ? s.finances.transferts.initial - s.finances.transferts.utilise - s.finances.transferts.engage : null;
 
@@ -76,11 +94,20 @@ export function transferts(ctx) {
                 : q.age === '27'
                   ? j.age > 21 && j.age <= 27
                   : j.age > 27)) &&
-          (!n('max_v') || (j.valeur ?? Infinity) <= n('max_v') * 1e6) &&
+          (n('min_v') === null || (j.valeur ?? -1) >= n('min_v') * 1e6) &&
+          (n('max_v') === null || (j.valeur ?? Infinity) <= n('max_v') * 1e6) &&
+          (!q.interesses || s.interet(j.id)?.etat === 'interesse') &&
           (!q.comp || s.club(j.clubId)?.comp === q.comp) &&
-          (!q.statut || (q.statut === 'fin' ? j.contrat?.fin?.slice(0, 4) === s.saison.slice(5) : j.surListe)),
+          (!q.statut ||
+            (q.statut === 'fin'
+              ? j.contrat?.fin?.slice(0, 4) === s.saison.slice(5)
+              : q.statut === 'libre'
+                ? !j.clubId
+                : q.statut === 'suivi'
+                  ? s.observation?.(j.id)?.suivi
+                  : j.surListe)),
       );
-      const avances = ['pays', 'comp', 'statut', 'max_v'].filter((k) => q[k]).length;
+      const avances = ['pays', 'comp', 'statut', 'min_v', 'max_v'].filter((k) => q[k]).length;
       return h`${filtres(
         recherche('q', q.q, 'Joueur ou club'),
         filtrePoste(q),
@@ -95,6 +122,8 @@ export function transferts(ctx) {
           q.age,
           'Âge',
         ),
+        s.interet &&
+          h`<label class="case"><input type="checkbox" data-filtre="interesses"${q.interesses ? brut(' checked') : ''} /><span>Intéressés uniquement</span></label>`,
       )}<details class="avances"${avances ? brut(' open') : ''}><summary>${icone('faSliders')}Filtres avancés${avances ? ` (${avances})` : ''}</summary>${filtres(
         choix(
           'pays',
@@ -113,30 +142,21 @@ export function transferts(ctx) {
           q.comp,
           'Championnat',
         ),
-        choix(
-          'max_v',
-          [
-            ['', 'Sans limite'],
-            ['1', '1 M€'],
-            ['3', '3 M€'],
-            ['5', '5 M€'],
-            ['10', '10 M€'],
-            ['20', '20 M€'],
-          ],
-          q.max_v,
-          'Valeur maximale',
-        ),
+        borne('min_v', q.min_v, 'Valeur minimale (M€)'),
+        borne('max_v', q.max_v, 'Valeur maximale (M€)'),
         choix(
           'statut',
           [
             ['', 'Tous'],
             ['liste', 'Sur la liste des transferts'],
             ['fin', 'En fin de contrat'],
+            ['libre', 'Sans club'],
+            ...(s.interet ? [['suivi', 'Suivis par nos recruteurs']] : []),
           ],
           q.statut,
           'Situation',
         ),
-      )}</details><div class="compte"><b aria-live="polite">${pluriel(l.length, 'joueur')}</b>${Object.keys(q).some((k) => !['onglet', 'tri', 'max'].includes(k) && q[k]) ? bouton('Effacer les filtres', { action: 'effacerFiltres', genre: 'discret', icone: 'faXmark' }) : ''}</div>${tableau(ctx, [C.joueur, C.club, C.poste, C.moy, C.age, C.nat, C.valeur, C.note, C.contrat, C.menu], l, { defaut: 'valeur:desc', attrsLigne: attrsJoueur, legende: 'Marché des transferts', limite: 25 })}`;
+      )}</details><div class="compte"><b aria-live="polite">${pluriel(l.length, 'joueur')}</b>${Object.keys(q).some((k) => !['onglet', 'tri', 'max'].includes(k) && q[k]) ? bouton('Effacer les filtres', { action: 'effacerFiltres', genre: 'discret', icone: 'faXmark' }) : ''}</div>${tableau(ctx, [C.joueur, C.club, C.poste, C.moy, C.age, C.nat, C.valeur, C.salaire, ...(s.interet ? [colonneInteret(s)] : []), C.note, C.contrat, C.menu], l, { defaut: 'valeur:desc', attrsLigne: attrsJoueur, legende: 'Marché des transferts', limite: 25, videTexte: q.interesses ? 'Aucun joueur observé n’est intéressé avec ces filtres. Suivez des joueurs depuis leur fiche pour connaître leur avis.' : undefined })}`;
     },
     offres() {
       const V = [
@@ -151,7 +171,7 @@ export function transferts(ctx) {
         l.length
           ? h`<ul class="offres">${l.map((x) => {
               const j = s.joueur(x.joueurId);
-              return h`<li><a href="${lien('offre/' + x.id)}">${maillot(s.club(j.clubId)?.tenue, j.numero, { taille: 42 })}<span class="of-j"><b>${j.nom}</b><small>${x.sens === 'recue' ? 'De' : 'À'} ${s.club(x.clubId).nom}</small></span><span class="of-m"><b>${euros(x.contre && x.statut === 'contre' ? x.contre : x.montant)}</b><small>${x.type}</small></span><span class="of-d"><small>${ouverte(x, s) ? `Jusqu’au ${date(x.echeance, 'courte')}` : date(x.date, 'courte')}</small>${statutOffre(x, s)}</span>${icone('faChevronRight')}</a></li>`;
+              return h`<li><a href="${lien('offre/' + x.id)}">${maillot(s.club(j.clubId)?.tenue, j.numero, { taille: 42 })}<span class="of-j"><b>${j.nom}</b><small>${x.sens === 'recue' ? 'De' : 'À'} ${s.club(x.clubId)?.nom ?? 'un joueur sans club'}</small></span><span class="of-m"><b>${euros(x.contre && x.statut === 'contre' ? x.contre : x.montant)}</b><small>${x.type}</small></span><span class="of-d"><small>${ouverte(x, s) ? `Jusqu’au ${date(x.echeance, 'courte')}` : date(x.date, 'courte')}</small>${statutOffre(x, s)}</span>${icone('faChevronRight')}</a></li>`;
             })}</ul>`
           : vide('faHandshake', 'Aucune offre dans cette rubrique.')
       }`;
@@ -179,8 +199,8 @@ export function transferts(ctx) {
             id: 'j',
             nom: 'Joueur',
             cls: 'fige',
-            val: (t) => s.joueur(t.joueurId).court,
-            rendu: (t) => ligneJoueur(s, s.joueur(t.joueurId)),
+            val: (t) => s.joueur(t.joueurId)?.court ?? '',
+            rendu: (t) => (s.joueur(t.joueurId) ? ligneJoueur(s, s.joueur(t.joueurId)) : 'Joueur inconnu'),
           },
           {
             id: 'de',
@@ -218,9 +238,21 @@ export function transferts(ctx) {
   return {
     titre: 'Transferts',
     entete: h`<div class="page-tete"><h1 tabindex="-1">Transferts</h1>${s.finances ? h`<dl class="budget-ligne"><div><dt>Marge disponible</dt><dd>${euros(budget(s))}</dd></div><div><dt>Marge salariale</dt><dd>${salaire(s.finances.salaires.plafond - s.finances.salaires.utilise)}</dd></div></dl>` : ''}</div>`,
-    corps: h`${onglets(L, o)}${panneau(vues[o](), o)}`,
+    corps: h`${s.clubId && echeanceMarche(s)}${onglets(L, o)}${panneau(vues[o](), o)}`,
   };
 }
+const borne = (nom, valeur, etiquette) =>
+  h`<label class="champ champ-court"><span>${etiquette}</span><input type="number" min="0" step="any" inputmode="decimal" data-filtre="${nom}" value="${valeur ?? ''}" placeholder="Libre" /></label>`;
+const colonneInteret = (s) => ({
+  id: 'interet',
+  nom: 'Intérêt',
+  titre: 'Avis connu par nos recruteurs',
+  val: (j) => RANG_INTERET[s.interet(j.id).etat],
+  rendu: (j) => {
+    const x = s.interet(j.id);
+    return h`<span title="${x.motif}">${x.etat === 'inconnu' ? h`<span class="doux">Inconnu</span>` : puce(...INTERETS[x.etat])}</span>`;
+  },
+});
 
 /* ---------- Dossier d'une offre ---------- */
 const enTeteNego = (s, j, de, vers) =>
@@ -267,34 +299,83 @@ export function proposer(ctx) {
       ),
     };
   }
-  const b = budget(s);
+  const b = budget(s),
+    libre = !j.clubId,
+    gratuit = !libre && s.libreDeSigner?.(j.id),
+    vu = s.observation?.(j.id),
+    avis = s.interet?.(j.id),
+    nous = s.effectif().filter((x) => !x.enPret && !x.jeune),
+    types = [
+      ['Achat', 'Achat'],
+      ...(gratuit ? [['Libre', 'Pré-contrat, sans indemnité']] : []),
+      ...(s.interet
+        ? [
+            ['Prêt', 'Prêt'],
+            ['Prêt avec option', 'Prêt avec option d’achat'],
+            ['Prêt avec obligation', 'Prêt avec obligation d’achat'],
+          ]
+        : []),
+    ],
+    prix = vu?.prix ?? null;
+  const formulaire = libre
+    ? h`<p>${j.nom} est sans club : aucune indemnité, la discussion porte sur le contrat.</p>${bouton('Ouvrir la discussion', { action: 'envoyer', genre: 'fort', icone: 'faComments' })}`
+    : h`<div class="formulaire" data-type="Achat">${types.length > 1 && h`<label class="champ"><span>Type d’offre</span><select name="type" data-a-change="type">${types.map(([k, n]) => h`<option value="${k}">${n}</option>`)}</select></label>`}<div class="champs pour-somme">${champMontant('offreMontant', 'Montant', prix ? prix[0] : j.valeur, { aide: prix ? `Prix probable : ${euros(prix[0])} à ${euros(prix[1])} (${vu.nom.toLowerCase()})` : `Valeur estimée : ${euros(j.valeur)}` })}${champMontant('offreBonus', 'Bonus', 0, { aide: 'Versé selon les résultats' })}</div><div class="champs pour-option">${champMontant('offreOption', 'Prix de l’achat', j.valeur, { aide: 'Payé à la fin du prêt' })}</div>${
+        s.interet &&
+        h`<div class="champs pour-achat"><label class="champ"><span>Paiement</span><select name="versements">${[
+          [1, 'En une fois'],
+          [2, 'En deux fois'],
+          [3, 'En trois fois'],
+        ].map(
+          ([v, n]) => h`<option value="${v}">${n}</option>`,
+        )}</select></label><label class="champ"><span>Joueur proposé en échange</span><select name="echange"><option value="">Aucun</option>${nous.map((x) => h`<option value="${x.id}">${x.nom} (${x.poste}, ${x.moy})</option>`)}</select></label></div>`
+      }${bouton('Proposer', { action: 'envoyer', genre: 'fort', icone: 'faPaperPlane' })}</div>`;
   return {
     titre: 'Faire une offre',
     fil,
-    corps: h`${enTeteNego(s, j, s.club(j.clubId), s.monClub)}<div class="grille"><div class="c7">${carte('Votre proposition', h`<div class="formulaire"><div class="champs">${champMontant('offreMontant', 'Montant', j.valeur, { aide: `Valeur estimée : ${euros(j.valeur)}` })}${champMontant('offreBonus', 'Bonus', 0, { aide: 'Versé selon les résultats' })}</div>${bouton('Proposer', { action: 'envoyer', genre: 'fort', icone: 'faPaperPlane' })}</div>`)}</div><div class="c5">${carte(
+    corps: h`${enTeteNego(s, j, s.club(j.clubId), s.monClub)}<div class="grille"><div class="c7">${carte('Votre proposition', formulaire)}</div><div class="c5">${carte(
       'Vos moyens',
       fiche([
         ['Marge pour les transferts', euros(b)],
         ['Marge salariale', salaire(s.finances.salaires.plafond - s.finances.salaires.utilise)],
         ['Salaire actuel du joueur', salaire(j.contrat?.salaire)],
         ['Fin de contrat', j.contrat ? date(j.contrat.fin) : null],
+        ...(avis ? [['Intérêt du joueur', h`${INTERETS[avis.etat][0]}. ${avis.motif}`]] : []),
       ]),
     )}</div></div>`,
     actions: {
       ...actionMontant,
+      type: (c) => {
+        c.closest('.formulaire').dataset.type = c.value;
+        /* un prêt coûte une petite part du prix d'achat */
+        const m = document.querySelector('[name=offreMontant]'),
+          achat = prix ? prix[0] : j.valeur;
+        m.value = c.value.startsWith('Prêt') ? Math.round((achat * 0.07) / 1e4) * 1e4 : achat;
+        actionMontant.montant(m);
+      },
       envoyer: async () => {
-        const montant = lireNombre('offreMontant', 'Montant', 0, b),
-          bonus = lireNombre('offreBonus', 'Bonus', 0, 5e7);
+        const val = (n) => document.querySelector(`[name="${n}"]`)?.value || '',
+          type = libre ? 'Achat' : val('type') || 'Achat',
+          sansSomme = libre || type === 'Libre';
+        const montant = sansSomme ? 0 : lireNombre('offreMontant', 'Montant', 0, b),
+          bonus = sansSomme ? 0 : lireNombre('offreBonus', 'Bonus', 0, 5e7),
+          option = /option|obligation/.test(type) ? lireNombre('offreOption', 'Prix de l’achat', 0, 1e9) : 0;
+        const echangeId = type === 'Achat' ? val('echange') : '';
         if (
+          !libre &&
           !(await ctx.confirmer({
             titre: 'Envoyer l’offre',
-            texte: `${euros(montant)}${bonus ? `, plus ${euros(bonus)} de bonus,` : ''} pour ${j.nom}.`,
+            texte: sansSomme
+              ? `${j.nom} sera contacté pour rejoindre le club à la fin de son contrat.`
+              : `${euros(montant)}${bonus ? `, plus ${euros(bonus)} de bonus,` : ''} pour ${type === 'Achat' ? j.nom : `le ${type.toLowerCase()} de ${j.nom}`}${option ? `, puis ${euros(option)} pour l’achat` : ''}${echangeId ? `, avec ${s.joueur(echangeId).nom} en échange` : ''}.`,
             oui: 'Envoyer',
           }))
         )
           return;
-        const id = await ctx.agir('offre', { joueurId: j.id, montant, bonus });
-        ctx.avis('Offre envoyée');
+        const id = await ctx.agir('offre', {
+          ...{ joueurId: j.id, montant, bonus, type: type === 'Libre' ? 'Achat' : type, option },
+          ...{ versements: type === 'Achat' ? Number(val('versements') || 1) : 1, echangeId: echangeId || null },
+        });
+        ctx.avis(sansSomme ? 'Discussion ouverte' : 'Offre envoyée');
         ctx.remplacer('offre/' + id);
       },
     },
@@ -324,14 +405,14 @@ export function offre(ctx) {
     fil: [['Transferts', 'transferts?onglet=offres']],
     corps: h`${enTeteNego(s, j, recue ? s.monClub : autre, recue ? autre : s.monClub)}<div class="grille"><div class="c7">${carte(
       'Proposition actuelle',
-      h`<div class="chiffres deux">${chiffre('Montant', euros(valeur), { ton: 'accent' })}${chiffre('Bonus', o.bonus ? euros(o.bonus) : 'Aucun')}</div><p>${statutOffre(o, s)} ${ouverte(o, s) && o.statut !== 'acceptee' && h`<span class="doux">Échéance : ${date(o.echeance)}${ecartJours(s.date, o.echeance) <= 2 ? ', bientôt' : ''}</span>`}</p>${
+      h`<div class="chiffres deux">${chiffre('Montant', euros(valeur), { ton: 'accent' })}${chiffre('Bonus', o.bonus ? euros(o.bonus) : 'Aucun')}</div>${(o.type !== 'Achat' || o.option || o.echangeId || o.arrivee) && fiche([['Type', o.type === 'Libre' ? 'Sans indemnité' : o.type], ...((o.optionDemandee ?? o.option) ? [['Prix de l’achat', euros(o.optionDemandee ?? o.option)]] : []), ...(o.echangeId ? [['En échange', lienJoueur(s.joueur(o.echangeId))]] : []), ...(o.arrivee ? [['Arrivée prévue', date(o.arrivee)]] : [])])}<p>${statutOffre(o, s)} ${ouverte(o, s) && o.statut !== 'acceptee' && h`<span class="doux">Échéance : ${date(o.echeance)}${ecartJours(s.date, o.echeance) <= 2 ? ', bientôt' : ''}</span>`}</p>${
         refus
           ? o.statut === 'acceptee' && !recue
-            ? h`<p>Le club est d’accord. Il reste à convaincre le joueur.</p>${bouton('Négocier le contrat', { href: lien(`contrat/${j.id}?offre=${o.id}`), genre: 'fort', icone: 'faFileSignature' })}`
+            ? h`<p>${o.type === 'Libre' ? 'Aucune indemnité à payer.' : 'Le club est d’accord.'} Il reste à convaincre le joueur.</p>${bouton('Négocier le contrat', { href: lien(`contrat/${j.id}?offre=${o.id}`), genre: 'fort', icone: 'faFileSignature' })}`
             : h`<p class="doux">${refus}</p>`
-          : h`${aNous ? h`<div class="rang">${bouton('Accepter', { action: 'accepter', genre: 'fort', icone: 'faCheck' })}${bouton('Refuser', { action: 'refuser', icone: 'faXmark' })}</div>` : h`<p class="doux">Réponse attendue de ${autre.nom}. Avancez d’un jour pour la recevoir.</p>`}${!recue ? h`<details class="avances"${aNous ? brut(' open') : ''}><summary>${icone('faPen')}Modifier votre offre</summary><div class="formulaire"><div class="champs">${champMontant('offreMontant', 'Montant', o.montant)}${champMontant('offreBonus', 'Bonus', o.bonus)}</div>${bouton('Proposer', { action: 'modifier', icone: 'faPaperPlane' })}</div></details>${bouton('Se retirer', { action: 'retirer', genre: 'danger-doux', icone: 'faArrowRightFromBracket' })}` : ''}`
+          : h`${aNous ? h`<div class="rang">${bouton('Accepter', { action: 'accepter', genre: 'fort', icone: 'faCheck' })}${bouton('Refuser', { action: 'refuser', icone: 'faXmark' })}</div>` : h`<p class="doux">Réponse attendue de ${autre?.nom ?? j.nom}. Avancez d’un jour pour la recevoir.</p>`}${recue && aNous && s.interet ? h`<details class="avances"><summary>${icone('faPen')}Demander un autre prix</summary><div class="formulaire">${champMontant('offreMontant', 'Votre prix', o.montant)}${bouton('Proposer', { action: 'modifier', icone: 'faPaperPlane' })}</div></details>` : ''}${!recue ? h`<details class="avances"${aNous ? brut(' open') : ''}><summary>${icone('faPen')}Modifier votre offre</summary><div class="formulaire"><div class="champs">${champMontant('offreMontant', 'Montant', o.montant)}${champMontant('offreBonus', 'Bonus', o.bonus)}</div>${bouton('Proposer', { action: 'modifier', icone: 'faPaperPlane' })}</div></details>${bouton('Se retirer', { action: 'retirer', genre: 'danger-doux', icone: 'faArrowRightFromBracket' })}` : ''}`
       }`,
-    )}</div><div class="c5">${carte('Historique', h`<ol class="fil-offre">${[...o.historique].reverse().map((x) => h`<li class="${x.par}"><small>${date(x.date)} · ${x.par === 'nous' ? (s.monClub?.nom ?? 'Vous') : autre.nom}</small><b>${x.texte || `${euros(x.montant)}${x.bonus ? ` + ${euros(x.bonus)} de bonus` : ''}`}</b></li>`)}</ol>`, { ic: 'faClockRotateLeft' })}</div></div>`,
+    )}</div><div class="c5">${carte('Historique', h`<ol class="fil-offre">${[...o.historique].reverse().map((x) => h`<li class="${x.par}"><small>${date(x.date)} · ${x.par === 'nous' ? (s.monClub?.nom ?? 'Vous') : x.joueur ? j.nom : (autre?.nom ?? j.nom)}</small><b>${x.texte || `${euros(x.montant)}${x.bonus ? ` + ${euros(x.bonus)} de bonus` : ''}`}</b></li>`)}</ol>`, { ic: 'faClockRotateLeft' })}</div></div>`,
     actions: {
       ...actionMontant,
       accepter: repondre('accepter', {
@@ -349,10 +430,10 @@ export function offre(ctx) {
         danger: true,
       }),
       modifier: async () => {
-        const montant = lireNombre('offreMontant', 'Montant', 0, budget(s)),
-          bonus = lireNombre('offreBonus', 'Bonus', 0, 5e7);
+        const montant = lireNombre('offreMontant', 'Montant', 0, recue ? 1e9 : budget(s) + o.montant),
+          bonus = recue ? 0 : lireNombre('offreBonus', 'Bonus', 0, 5e7);
         await ctx.agir('repondreOffre', { id: o.id, choix: 'modifier', montant, bonus });
-        ctx.avis('Nouvelle offre envoyée');
+        ctx.avis(recue ? 'Contre-proposition envoyée' : 'Nouvelle offre envoyée');
         ctx.redessiner();
       },
     },
@@ -365,8 +446,10 @@ export function contrat(ctx) {
     offreId = ctx.q.offre || null;
   if (!j) return null;
   const r = s.refus('contrat', { joueurId: j.id, offreId }),
-    c = j.contrat;
-  if (r || !c)
+    c = j.contrat,
+    dossier = s.offres.find((o) => o.id === offreId),
+    pret = Boolean(dossier?.type?.startsWith('Prêt'));
+  if (r || (!c && !offreId))
     return {
       titre: 'Contrat',
       fil: [[j.nom, 'joueur/' + j.id]],
@@ -376,6 +459,28 @@ export function contrat(ctx) {
         bouton('Revenir à la fiche', { href: lien('joueur/' + j.id) }),
       ),
     };
+  const prevu = s.statutPrevu?.(j.id),
+    salaireDepart =
+      c?.salaire ??
+      s
+        .effectif()
+        .map((x) => x.contrat?.salaire ?? 0)
+        .sort((a, b) => a - b)[Math.floor(s.effectif().length / 2)] ??
+      100000,
+    /* la durée compte à partir de l'arrivée, qui peut attendre la fin du contrat ou l'ouverture du marché */
+    debut =
+      dossier?.type === 'Libre' && j.clubId
+        ? `${c.fin.slice(0, 4)}-07-01`
+        : offreId && j.clubId && s.marche && !s.marche.ouvert
+          ? s.marche.ouverture
+          : s.date,
+    an = +debut.slice(0, 4) + (debut.slice(5) >= '02-02' ? 1 : 0),
+    role =
+      prevu &&
+      h`<label class="champ"><span>Rôle promis</span><select name="statut">${STATUTS.map((x) => h`<option value="${x.cle}"${x.cle === (offreId ? prevu : (c?.statutId ?? prevu)) ? brut(' selected') : ''}>${x.nom} (${Math.round(x.part * 100)} % des minutes)</option>`)}</select><small>Rôle réaliste aujourd’hui : ${STATUTS.find((x) => x.cle === prevu).nom.toLowerCase()}.</small></label>`;
+  const proposition = pret
+    ? h`<div class="formulaire">${role}<p class="doux">Le salaire de son contrat actuel est partagé à parts égales entre les deux clubs jusqu’à la fin du prêt.</p><p class="contre" role="status" hidden></p>${bouton('Proposer', { action: 'signer', genre: 'fort', icone: 'faFileSignature' })}</div>`
+    : h`<div class="formulaire">${role}${champMontant('salaire', 'Salaire annuel', salaireDepart, { pas: 10000 })}<div class="champs"><label class="champ"><span>Durée</span><select name="duree">${[1, 2, 3, 4, ...(s.interet ? [5] : [])].map((n) => h`<option value="${n}"${n === 3 ? brut(' selected') : ''}>Jusqu’en juin ${an + n - 1}</option>`)}</select></label>${champMontant('prime', 'Prime de match', c?.prime || 0, { pas: 1000 })}${s.interet && offreId ? champMontant('clause', 'Clause de départ', 0, { aide: '0 : aucune clause' }) : ''}</div><p class="contre" role="status" hidden></p>${bouton('Proposer', { action: 'signer', genre: 'fort', icone: 'faFileSignature' })}</div>`;
   return {
     titre: offreId ? 'Contrat du joueur' : 'Prolongation',
     fil: [[j.nom, 'joueur/' + j.id]],
@@ -384,27 +489,42 @@ export function contrat(ctx) {
       h`<div class="homme">${maillot(s.club(j.clubId)?.tenue, j.numero, { taille: 84 })}<div><b>${lienJoueur(j)}</b><p>${j.poste} · ${ans(j)}</p></div></div>${fiche(
         [
           ['Valeur', euros(j.valeur)],
-          ['Salaire actuel', salaire(c.salaire)],
-          ['Fin actuelle', date(c.fin)],
-          ['Prime actuelle', c.prime ? euros(c.prime) : 'Aucune'],
+          ['Salaire actuel', salaire(c?.salaire)],
+          ['Fin actuelle', c ? date(c.fin) : null],
+          ['Prime actuelle', c?.prime ? euros(c.prime) : 'Aucune'],
         ],
       )}`,
-    )}</div><div class="c8">${carte('Votre proposition', h`<div class="formulaire">${champMontant('salaire', 'Salaire annuel', c.salaire, { pas: 10000 })}<div class="champs"><label class="champ"><span>Durée</span><select name="duree">${[1, 2, 3, 4].map((n) => h`<option value="${n}"${n === 3 ? brut(' selected') : ''}>Jusqu’en juin ${2026 + n}</option>`)}</select></label>${champMontant('prime', 'Prime de match', c.prime || 0, { pas: 1000 })}</div><p class="contre" role="status" hidden></p>${bouton('Proposer', { action: 'signer', genre: 'fort', icone: 'faFileSignature' })}</div>`)}</div></div>`,
+    )}</div><div class="c8">${carte('Votre proposition', proposition)}</div></div>`,
     actions: {
       ...actionMontant,
       signer: async () => {
-        const marge = s.finances.salaires.plafond - s.finances.salaires.utilise + (offreId ? 0 : c.salaire),
-          sal = lireNombre('salaire', 'Salaire annuel', 10000, Math.max(10000, marge)),
-          prime = lireNombre('prime', 'Prime de match', 0, 500000),
-          duree = Number(document.querySelector('[name=duree]').value);
-        const x = await ctx.agir('contrat', { joueurId: j.id, salaire: sal, duree, prime, offreId });
+        const marge = s.finances.salaires.plafond - s.finances.salaires.utilise + (offreId ? 0 : (c?.salaire ?? 0)),
+          val = (n) => document.querySelector(`[name=${n}]`)?.value,
+          sal = pret ? (c?.salaire ?? 0) : lireNombre('salaire', 'Salaire annuel', 10000, Math.max(10000, marge)),
+          prime = pret ? 0 : lireNombre('prime', 'Prime de match', 0, 500000),
+          clause = val('clause') ? lireNombre('clause', 'Clause de départ', 0, 2e9) : 0,
+          duree = pret ? 1 : Number(val('duree'));
+        const x = await ctx.agir('contrat', {
+          ...{ joueurId: j.id, salaire: sal, duree, prime, offreId },
+          ...{ statut: val('statut'), clause: clause || null },
+        });
+        if (x.refus) {
+          ctx.avis(x.motif, 'mauvais');
+          return ctx.remplacer('offre/' + offreId);
+        }
         if (!x.accord) {
           const p = document.querySelector('.contre');
           p.hidden = false;
-          p.innerHTML = h`${icone('faComments')}<span>Le joueur demande <b>${salaire(x.contre.salaire)}</b>.</span>`;
+          p.innerHTML = h`${icone('faComments')}<span>${x.motif ? `${x.motif} ` : ''}Le joueur demande <b>${salaire(x.contre.salaire)}</b>.</span>`;
           return;
         }
-        ctx.avis(offreId ? `${j.nom} rejoint le club` : 'Contrat signé');
+        ctx.avis(
+          x.arrivee
+            ? `${j.nom} arrivera le ${date(x.arrivee)}`
+            : offreId
+              ? `${j.nom} rejoint le club`
+              : 'Contrat signé',
+        );
         ctx.remplacer(`joueur/${j.id}?onglet=contrat`);
       },
     },

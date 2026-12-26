@@ -25,12 +25,13 @@ import {
   tableau,
   puce,
 } from '../composants/elements.js';
-import { bancDeMatch, compteRendu } from '../match/adaptateur.js';
-import { controler, postesDe, inhabituel, STYLES } from '../tactique/composition.js';
-import { compoCourante, compositionRapide, pointsFormation } from './tactique.js';
+import { bancDeMatch, compteRendu, creerMatch } from '../match/adaptateur.js';
+import { changements } from '../match/changements.js';
+import { styleAttaque, styleDefense } from '../../tactique/styles.js';
+import { controler, postesDe, inhabituel } from '../tactique/composition.js';
+import { compoDuMatch, compositionRapide, pointsFormation } from './tactique.js';
 import { FRANCE } from '../../donnees/equipes/france.js';
 import { BRESIL } from '../../donnees/equipes/bresil.js';
-import { Match } from '../../moteur/match.js';
 import { cadre } from './entree.js';
 
 const NATIONS = [
@@ -48,10 +49,15 @@ const NATIONS = [
   },
 ];
 const blason = (c, t) => (c.drapeau ? h`<span class="blason-nation">${drapeau(c.drapeau, t)}</span>` : ecusson(c, t));
-/** Dernier compte rendu amical de cette visite : il n'appartient à aucune carrière. */
-let amical = null;
-/** Équipes du match amical ; l'écran du match permet d'en choisir deux autres. */
-let affiche = { clubs: NATIONS, equipes: [FRANCE, BRESIL] };
+/**
+ * Matchs hors carrière de cette visite : équipes, réglages et dernier compte rendu. Ils n'appartiennent à aucune
+ * sauvegarde. L'écran du match amical permet de choisir deux autres équipes.
+ */
+const libres = {
+  amical: { page: 'amical', comp: 'Match amical', clubs: NATIONS, equipes: [FRANCE, BRESIL], nous: -1, cr: null },
+  test: null,
+};
+export const preparerTest = (x) => (libres.test = { page: 'match-test', comp: 'Match test', cr: null, ...x });
 const clubsDe = (equipes) =>
   equipes.map(
     (e) =>
@@ -66,18 +72,16 @@ const clubsDe = (equipes) =>
 /** Tout ce qu'il faut pour afficher une rencontre, quelle que soit son origine. */
 function dossier(ctx, id) {
   const { s } = ctx;
-  if (id === 'amical')
-    return {
-      id,
-      amical: true,
-      clubs: affiche.clubs,
-      comp: 'Match amical',
-      tour: 'Onze contre onze',
-      quand: null,
-      lieu: 'Terrain neutre',
-      cr: amical,
-      equipes: () => affiche.equipes,
-    };
+  if (id in libres) {
+    const l = libres[id];
+    return (
+      l && {
+        ...{ id, amical: true, page: l.page, clubs: l.clubs, nous: l.nous, comp: l.comp, tour: 'Onze contre onze' },
+        ...{ quand: null, lieu: 'Terrain neutre', cr: l.cr, regle: l.regle, graine: l.graine, rejouer: l.rejouer },
+        equipes: () => l.equipes,
+      }
+    );
+  }
   const m = s?.match(id);
   if (!m) return null;
   const clubs = [s.club(m.dom), s.club(m.ext)],
@@ -93,11 +97,12 @@ function dossier(ctx, id) {
     lieu: m.neutre ? 'Terrain neutre' : clubs[0].stade ? `${clubs[0].stade.nom}, ${clubs[0].ville}` : null,
     cr: m.cr,
     tab: m.tab,
-    equipes: () => s.equipesDuMatch(m, compoCourante(s)),
+    regle: s.regleDuMatch?.(m) ?? {},
+    equipes: () => s.equipesDuMatch(m, compoDuMatch(s, m)),
   };
 }
 const lienDe = (d, etape) =>
-  d.amical ? lien(etape === 'match' ? 'amical' : `amical/${etape}`) : lien(`${etape}/${d.id}`);
+  d.amical ? lien(etape === 'match' ? d.page : `${d.page}/${etape}`) : lien(`${etape}/${d.id}`);
 const nomDe = (c) => (c.id ? h`<a href="${lien('club/' + c.id)}">${c.nom}</a>` : c.nom);
 
 /* ---------- Avant ---------- */
@@ -110,7 +115,7 @@ export function jourDeMatch(ctx, id = ctx.id) {
     c = null;
   if (d.m) {
     if (d.nous < 0) return (ctx.remplacer(`rencontre/${id}`), { titre: 'Rencontre', corps: '' });
-    c = compoCourante(s);
+    c = compoDuMatch(s, d.m);
     const { erreurs } = controler(c, (x) => s.joueur(x), indisponible);
     raison = erreurs[0] || (d.m.date !== s.date ? `Le coup d’envoi est prévu le ${date(d.m.date)}.` : null);
   }
@@ -121,30 +126,34 @@ export function jourDeMatch(ctx, id = ctx.id) {
     titre: `${d.clubs[0].court} – ${d.clubs[1].court}`,
     plein: !s,
     entete: h`<h1 class="invisible" tabindex="-1">${d.clubs[0].nom} contre ${d.clubs[1].nom}</h1>`,
-    corps: s ? corps : cadre('Match amical', corps),
+    corps: s ? corps : cadre(d.comp, corps),
     actions: {
       composer: async () => {
-        await ctx.agir('compo', compositionRapide(s, c));
+        const n = compositionRapide(s, c);
+        await ctx.agir(...(s.planMatch?.matchId === id ? ['planMatch', { matchId: id, compo: n }] : ['compo', n]));
         ctx.redessiner();
       },
       voirCompo: () => document.querySelector('#composition')?.scrollIntoView({ behavior: 'smooth' }),
       simuler: async () => {
+        let clore = null;
         const f = ctx.fenetre({
           titre: 'Match en cours',
+          monter: (_, fermer) => (clore = fermer),
           cls: 'patienter',
           boutons: [],
           corps: h`<div class="attente"><i class="rotor"></i><p>Veuillez patienter…</p></div>`,
         });
         const eq = d.equipes(),
-          m = new Match(crypto.getRandomValues(new Uint32Array(1))[0], eq);
+          m = creerMatch(crypto.getRandomValues(new Uint32Array(1))[0], eq, { regle: d.regle, cle: [id] });
         while (m.phase !== 'end') {
           for (let k = 0; k < 900 && m.phase !== 'end'; k++) m.step();
           await new Promise((r) => setTimeout(r));
           if (!document.querySelector('.patienter')) return;
         }
         await ctx.agir('resultat', { id, cr: compteRendu(m, eq) });
-        ctx.remplacer(`final/${id}?rapide=1`);
+        clore();
         await f;
+        ctx.remplacer(`final/${id}?rapide=1`);
       },
     },
   };
@@ -168,7 +177,7 @@ function avantMatch(ctx, d, c) {
       },
     )}</ol></div><div><h3>Banc</h3><ul class="feuille">${bancDeMatch(c, de).map(
       (j) => h`<li><abbr>${j.poste}</abbr>${lienJoueur(j, j.court)}${s.suitLaSante && condition(j)}</li>`,
-    )}</ul></div></div>${avis.length > 0 && h`<p class="alerte">${icone('faTriangleExclamation')}${pluriel(avis.length, 'joueur')} hors poste habituel. Le match peut se jouer.</p>`}<p class="doux">Consignes : ${STYLES[c.consignes.style]?.nom ?? 'personnalisées'}. En match, les onze titulaires se répartissent selon l’organisation en 4-2-3-1.</p><div class="rang">${c.xi.includes(null) ? bouton('Composition rapide', { action: 'composer', icone: 'faWandMagicSparkles' }) : ''}${bouton('Modifier la tactique', { href: lien(`tactique?match=${d.id}`), icone: 'faChessBoard' })}${bouton('Confirmer la composition', { href: lienDe(d, 'direct'), genre: 'fort', icone: 'faCheck', raison: d.m.date !== s.date ? `Le coup d’envoi est prévu le ${date(d.m.date)}.` : c.xi.includes(null) ? 'Une place reste vide.' : controler(c, de, indisponible).erreurs[0] })}</div>`,
+    )}</ul></div></div>${avis.length > 0 && h`<p class="alerte">${icone('faTriangleExclamation')}${pluriel(avis.length, 'joueur')} hors poste habituel. Le match peut se jouer.</p>`}<p class="doux">Avec le ballon : ${styleAttaque(c.consignes).nom}. Sans le ballon : ${styleDefense(c.consignes).nom}.</p><div class="rang">${c.xi.includes(null) ? bouton('Composition rapide', { action: 'composer', icone: 'faWandMagicSparkles' }) : ''}${bouton('Modifier la tactique', { href: lien(`tactique?match=${d.id}`), icone: 'faChessBoard' })}${bouton('Confirmer la composition', { href: lienDe(d, 'direct'), genre: 'fort', icone: 'faCheck', raison: d.m.date !== s.date ? `Le coup d’envoi est prévu le ${date(d.m.date)}.` : c.xi.includes(null) ? 'Une place reste vide.' : controler(c, de, indisponible).erreurs[0] })}</div>`,
     { ic: 'faShirt', sous: c.formation },
   )}</div>
   <div class="c4">${carte('L’adversaire', h`<div class="adversaire">${ecusson(adv, 54)}<div><b>${nomDe(adv)}</b><p>${cl?.mj ? `${ordinal(cl.place, 'er')}, ${pluriel(cl.pts, 'point')}` : s.competition(adv.comp)?.nom}</p>${forme(s.forme(adv.id))}</div></div><h3>Joueurs clés</h3>${cles.length ? h`<ul class="simple">${cles.map((x) => h`<li>${maillot(adv.tenue, x.j.numero, { taille: 26 })}${lienJoueur(x.j)}<small>${x.j.poste}</small><b class="note">${nombre(x.v, 2)}</b></li>`)}</ul>` : h`<p class="doux">Aucune note cette saison.</p>`}<h3>Formation habituelle</h3><p>${f || ABSENT}</p>${a && b && h`<h3>Par match</h3>${duel('Buts marqués', a.bp / a.mj, b.bp / b.mj, { dec: 1 })}${duel('Buts encaissés', a.bc / a.mj, b.bc / b.mj, { dec: 1 })}${duel('Tirs', a.tirs / a.mj, b.tirs / b.mj, { dec: 1 })}`}`, { ic: 'faBinoculars' })}</div></div>`;
@@ -196,6 +205,9 @@ const FAITS = {
   red: 'faSquare',
   sub: 'faRightLeft',
   injury: 'faKitMedical',
+  forme: 'faChessBoard',
+  tab: 'faBullseye',
+  tir: 'faBullseye',
   half: 'faFlag',
   end: 'faFlagCheckered',
 };
@@ -205,6 +217,9 @@ const NOMS_FAITS = {
   red: 'Carton rouge',
   sub: 'Remplacement',
   injury: 'Blessure',
+  forme: 'Changement de système',
+  tab: 'Tirs au but',
+  tir: 'Tir au but',
   half: 'Mi-temps',
   end: 'Fin du match',
 };
@@ -215,7 +230,7 @@ const fil = (cr, clubs, types) => {
     : vide('faListUl', 'Aucun fait marquant.');
 };
 const enJeu = (m, clubs) =>
-  h`<div class="deux-listes">${m.T.map((t, i) => h`<div><h3>${clubs[i].court}</h3><ul class="feuille">${t.ps.map((p) => h`<li>${maillot(clubs[i].tenue, p.num, { taille: 24 })}<span>${p.name}</span></li>`)}</ul><small class="doux">${pluriel(t.subs, 'remplacement')}</small></div>`)}</div>`;
+  h`<div class="deux-listes">${m.T.map((t, i) => h`<div><h3>${clubs[i].court}</h3><ul class="feuille">${t.ps.map((p) => h`<li>${maillot(clubs[i].tenue, p.num, { taille: 24 })}<span>${p.name}</span></li>`)}</ul><small class="doux">${pluriel(t.subs, 'remplacement')}${t.formations.length > 0 && h` · ${t.formations.map((f) => (f.min ? `${f.formation} (${f.min}′)` : f.formation)).join(', ')}`}</small></div>`)}</div>`;
 
 export function direct(ctx, id = ctx.id) {
   const d = dossier(ctx, id);
@@ -225,7 +240,10 @@ export function direct(ctx, id = ctx.id) {
   let ecran = null,
     ouvert = null,
     minuterie,
-    equipes;
+    equipes,
+    volet = null,
+    aReprendre = false;
+  const options = () => ({ regle: d.regle, cle: [id] });
   try {
     equipes = d.equipes();
   } catch (e) {
@@ -237,9 +255,8 @@ export function direct(ctx, id = ctx.id) {
   /** Deux autres équipes ont été choisies sur l'écran du match amical. */
   function choisies(nouvelles) {
     equipes = nouvelles;
-    affiche = { clubs: clubsDe(nouvelles), equipes: nouvelles };
-    amical = null;
-    d.clubs = affiche.clubs;
+    d.clubs = clubsDe(nouvelles);
+    Object.assign(libres.amical, { clubs: d.clubs, equipes: nouvelles, cr: null });
     document.querySelector('.direct-noms').innerHTML = noms();
     maj();
   }
@@ -247,6 +264,8 @@ export function direct(ctx, id = ctx.id) {
   function maj() {
     const p = document.querySelector('.direct-panneau');
     if (!p || !ouvert || !ecran) return;
+    /* le panneau des changements garde les choix en cours : il ne se redessine pas tout seul */
+    if (ouvert === 'tactique' && d.nous >= 0 && equipes[d.nous].places) return (volet ??= ouvrirChangements(p));
     const y = p.scrollTop;
     p.innerHTML =
       ouvert === 'stats'
@@ -254,8 +273,24 @@ export function direct(ctx, id = ctx.id) {
         : h`<header><h2>Tactique</h2><button type="button" class="btn-ic" data-a="fermer" aria-label="Fermer">${icone('faXmark')}</button></header><p class="doux">Joueurs actuellement sur le terrain. Les remplacements sont gérés par le staff.</p>${enJeu(ecran.match, d.clubs)}`;
     p.scrollTop = y;
   }
+  const ouvrirChangements = (p) =>
+    changements(p, {
+      ...{ match: ecran.match, camp: d.nous, tenue: d.clubs[d.nous].tenue, avis: ctx.avis },
+      fermer: () => basculer('tactique'),
+    });
   const basculer = (nom) => {
     ouvert = ouvert === nom ? null : nom;
+    volet = null;
+    /* choisir un remplaçant demande du temps : le match attend, puis repart s'il jouait */
+    if (d.nous >= 0 && ecran?.commence) {
+      if (ouvert === 'tactique') {
+        aReprendre ||= ecran.enCours;
+        ecran.suspendre();
+      } else if (aReprendre) {
+        aReprendre = false;
+        ecran.reprendre();
+      }
+    }
     const z = document.querySelector('.direct');
     z.classList.toggle('avec-panneau', Boolean(ouvert));
     z.querySelectorAll('[aria-expanded]').forEach((b) =>
@@ -263,11 +298,11 @@ export function direct(ctx, id = ctx.id) {
     );
     maj();
   };
-  async function mitemps() {
+  async function mitemps(periode = 1) {
     const cr = lire();
     let vue = 'resume';
     const vues = {
-      resume: () => fil(cr, d.clubs, ['goal', 'yellow', 'red', 'sub', 'injury']),
+      resume: () => fil(cr, d.clubs, ['goal', 'yellow', 'red', 'sub', 'injury', 'forme']),
       stats: () => barresStats(cr.equipes),
       compo: () => enJeu(ecran.match, d.clubs),
     };
@@ -279,12 +314,15 @@ export function direct(ctx, id = ctx.id) {
       ].map(
         ([k, n]) => h`<button type="button" data-vue="${k}" aria-pressed="${k === vue}">${n}</button>`,
       )}</div><div class="mt-corps">${vues[vue]()}</div>`;
-    await ctx.fenetre({
-      titre: 'Mi-temps',
+    const suite = await ctx.fenetre({
+      titre: ['Mi-temps', 'Prolongation à jouer', 'Mi-temps de la prolongation'][periode - 1],
       large: true,
       cls: 'mitemps',
       corps: h`${score(d, cr, 56)}<div class="mt">${tetes()}</div>`,
-      boutons: [{ id: 'oui', nom: 'Reprendre le match', genre: 'fort' }],
+      boutons: [
+        ...(d.nous >= 0 ? [{ id: 'changer', nom: 'Faire des changements' }] : []),
+        { id: 'oui', nom: 'Reprendre le match', genre: 'fort' },
+      ],
       monter: (el) =>
         el.addEventListener('click', (e) => {
           const b = e.target.closest('[data-vue]');
@@ -294,12 +332,19 @@ export function direct(ctx, id = ctx.id) {
           el.querySelector(`[data-vue=${vue}]`).focus();
         }),
     });
-    ecran?.reprendre();
+    if (!ecran) return;
+    if (suite === 'changer') {
+      /* les changements faits à la pause ne coûtent aucun arrêt ; fermer le panneau relance le match */
+      aReprendre = true;
+      if (ouvert !== 'tactique') basculer('tactique');
+      return;
+    }
+    ecran.reprendre();
     document.querySelector('.direct iframe')?.focus();
   }
   async function fin() {
     const cr = lire();
-    if (d.amical) amical = cr;
+    if (d.amical) libres[id].cr = cr;
     else await ctx.agir('resultat', { id, cr });
     ctx.remplacer(lienDe(d, 'final'));
   }
@@ -311,6 +356,7 @@ export function direct(ctx, id = ctx.id) {
       stats: () => basculer('stats'),
       tactique: () => basculer('tactique'),
       fermer: () => basculer(ouvert),
+      validerChangements: () => volet?.valider(),
       quitterMatch: async () => {
         const joue = ecran?.commence && ecran.match.phase !== 'end';
         if (joue) {
@@ -329,11 +375,19 @@ export function direct(ctx, id = ctx.id) {
         ctx.remplacer(lienDe(d, 'match'));
       },
     },
+    clavier(e) {
+      if (e.key !== 'Escape' || !ouvert) return false;
+      basculer(ouvert);
+      return true;
+    },
     monter() {
       window.fm509Match = {
         equipes,
-        choisies: d.amical ? choisies : null,
-        suivi: { mitemps, fin },
+        choisies: id === 'amical' ? choisies : null,
+        suivi: {
+          ...{ mitemps, fin, graine: d.graine },
+          creer: (g, eq, ordres = []) => creerMatch(g, eq, { ...options(), ordres }),
+        },
         pret: (e) => {
           ecran = e;
           maj();
@@ -352,7 +406,7 @@ export function direct(ctx, id = ctx.id) {
 /* ---------- Après ---------- */
 const buteurs = (cr, i) => cr.buts.filter((b) => b.camp === i);
 function score(d, cr, t = 88) {
-  return h`<div class="tableau-score"><div>${blason(d.clubs[0], t)}<b>${nomDe(d.clubs[0])}</b></div><strong>${cr.score[0]}<i>–</i>${cr.score[1]}${d.tab && h`<small>${d.tab.join(' – ')} aux tirs au but</small>`}</strong><div>${blason(d.clubs[1], t)}<b>${nomDe(d.clubs[1])}</b></div></div>`;
+  return h`<div class="tableau-score"><div>${blason(d.clubs[0], t)}<b>${nomDe(d.clubs[0])}</b></div><strong>${cr.score[0]}<i>–</i>${cr.score[1]}${(d.tab ?? cr.tab) && h`<small>${(d.tab ?? cr.tab).join(' – ')} aux tirs au but</small>`}${cr.prolongation && !(d.tab ?? cr.tab) && h`<small>Après prolongation</small>`}</strong><div>${blason(d.clubs[1], t)}<b>${nomDe(d.clubs[1])}</b></div></div>`;
 }
 const listeButs = (ctx, d, cr) =>
   h`<div class="liste-buts">${[0, 1].map((i) => h`<ul>${buteurs(cr, i).map((b) => h`<li>${icone('faFutbol')}${ctx.s?.joueur(b.id) ? lienJoueur(ctx.s.joueur(b.id), b.nom) : b.nom} <small>${b.min}′${b.pen ? ' (pen.)' : ''}${b.csc ? ' (c.s.c.)' : ''}</small></li>`)}</ul>`)}</div>`;
@@ -366,8 +420,11 @@ export function final(ctx, id = ctx.id) {
   const r = d.m && s.issue(d.m, s.clubId),
     titre = r === 'V' && d.m.comp && s.competition(d.m.comp).type === 'coupe' && d.m.tour === 'Finale',
     cl = d.m && s.classement(d.m.comp)?.find((x) => x.clubId === s.clubId);
-  const corps = h`<section class="final ${r === 'V' ? 'victoire' : ''}">${trace()}<p class="jm-comp">${d.comp} · ${d.tour}</p><h1 tabindex="-1">${r ? { V: 'Victoire', N: 'Match nul', D: 'Défaite' }[r] : 'Score final'}</h1>${score(d, cr, d.amical ? 84 : 96)}${listeButs(ctx, d, cr)}${cl && h`<p class="final-cl">${s.monClub.nom} est ${cl.place}${cl.place === 1 ? 'er' : 'e'} avec ${pluriel(cl.pts, 'point')}.</p>`}<footer>${bouton('Rapport complet', { href: lienDe(d, 'rapport'), icone: 'faFileLines' })}${titre ? bouton('Célébrer', { href: lien('celebration/titre'), icone: 'faTrophy' }) : ''}${d.amical ? h`${bouton('Rejouer', { href: lienDe(d, 'direct'), icone: 'faRotateLeft' })}${bouton('Terminer', { href: s ? lien('quartier') : '#/', genre: 'fort' })}` : bouton('Continuer', { href: lien('quartier'), genre: 'fort', icone: 'faForward' })}</footer></section><div class="grille"><div class="c6">${carte('Faits marquants', fil(cr, d.clubs, ['goal', 'yellow', 'red', 'injury']), { ic: 'faListUl' })}</div><div class="c6">${carte('Statistiques', barresStats(cr.equipes), { ic: 'faChartSimple' })}</div></div>`;
-  return { titre: 'Score final', plein: !s, entete: brutVide, corps: s ? corps : cadre('Match amical', corps) };
+  const corps = h`<section class="final ${r === 'V' ? 'victoire' : ''}">${trace()}<p class="jm-comp">${d.comp} · ${d.tour}</p><h1 tabindex="-1">${r ? { V: 'Victoire', N: 'Match nul', D: 'Défaite' }[r] : 'Score final'}</h1>${score(d, cr, d.amical ? 84 : 96)}${listeButs(ctx, d, cr)}${cl && h`<p class="final-cl">${s.monClub.nom} est ${cl.place}${cl.place === 1 ? 'er' : 'e'} avec ${pluriel(cl.pts, 'point')}.</p>`}<footer>${bouton('Rapport complet', { href: lienDe(d, 'rapport'), icone: 'faFileLines' })}${titre ? bouton('Célébrer', { href: lien('celebration/titre'), icone: 'faTrophy' }) : ''}${d.amical ? h`${d.rejouer ? h`${bouton('Rejouer le même match', { action: 'memeMatch', icone: 'faRotateLeft' })}${bouton('Rejouer autrement', { action: 'autreMatch', icone: 'faDice' })}${bouton('Changer les équipes', { href: lienDe(d, 'match'), icone: 'faSliders' })}` : bouton('Rejouer', { href: lienDe(d, 'direct'), icone: 'faRotateLeft' })}${bouton('Terminer', { href: s ? lien('quartier') : '#/', genre: 'fort' })}` : bouton('Continuer', { href: lien('quartier'), genre: 'fort', icone: 'faForward' })}</footer></section><div class="grille"><div class="c6">${carte('Faits marquants', fil(cr, d.clubs, ['goal', 'yellow', 'red', 'injury']), { ic: 'faListUl' })}</div><div class="c6">${carte('Statistiques', barresStats(cr.equipes), { ic: 'faChartSimple' })}</div></div>`;
+  return {
+    ...{ titre: 'Score final', plein: !s, entete: brutVide, corps: s ? corps : cadre(d.comp, corps) },
+    actions: { memeMatch: () => d.rejouer(false), autreMatch: () => d.rejouer(true) },
+  };
 }
 const brutVide = h``;
 
@@ -386,11 +443,11 @@ export function rapport(ctx, id = ctx.id) {
   const o = ongletActif(ctx, ONGLETS),
     j = (x, texte) => (s?.joueur(x.id) ? lienJoueur(s.joueur(x.id), texte || x.nom) : texte || x.nom);
   const lignes = cr.equipes.flatMap((e, camp) => e.joueurs.map((x) => ({ ...x, camp })));
-  const min = (x) => Math.max(0, (x.fin ?? 90) - x.debut);
+  const min = (x) => Math.max(0, (x.fin ?? (cr.prolongation ? 120 : 90)) - x.debut);
   const n = (v) => (v === null || v === undefined ? h`<span class="doux">–</span>` : v);
   const vues = {
     ensemble: () =>
-      h`<div class="grille"><div class="c7">${carte('Déroulement', fil(cr, d.clubs, ['goal', 'red', 'half', 'end']))}${carte('Résumé', h`<p>${resume(d, cr)}</p>`)}</div><div class="c5">${cr.homme && carte('Joueur du match', h`<div class="homme">${maillot(d.clubs[cr.homme.camp].tenue, lignes.find((x) => x.nom === cr.homme.nom && x.camp === cr.homme.camp)?.num, { taille: 84 })}<div><b>${j(cr.homme)}</b><p>${d.clubs[cr.homme.camp].nom}</p><strong>${nombre(cr.homme.note, 1)}</strong></div></div>`)}${carte('Formations', h`<div class="deux-listes">${[0, 1].map((i) => h`<div><h3>${d.clubs[i].court}</h3><p class="gros-texte">${cr.formations?.[i] || ABSENT}</p></div>`)}</div>`)}</div></div>`,
+      h`<div class="grille"><div class="c7">${carte('Déroulement', fil(cr, d.clubs, ['goal', 'red', 'half', 'end']))}${carte('Résumé', h`<p>${resume(d, cr)}</p>`)}</div><div class="c5">${cr.homme && carte('Joueur du match', h`<div class="homme">${maillot(d.clubs[cr.homme.camp].tenue, lignes.find((x) => x.nom === cr.homme.nom && x.camp === cr.homme.camp)?.num, { taille: 84 })}<div><b>${j(cr.homme)}</b><p>${d.clubs[cr.homme.camp].nom}</p><strong>${nombre(cr.homme.note, 1)}</strong></div></div>`)}${carte('Formations', h`<div class="deux-listes">${[0, 1].map((i) => h`<div><h3>${d.clubs[i].court}</h3><p class="gros-texte">${cr.formations?.[i] || ABSENT}</p>${cr.faits.filter((x) => x.type === 'forme' && x.camp === i).map((x) => h`<small>${x.min}′ : ${x.texte}</small>`)}</div>`)}</div>`)}</div></div>`,
     joueurs: () =>
       h`${filtres(
         choix(
@@ -480,7 +537,7 @@ export function rapport(ctx, id = ctx.id) {
         ]
       : null,
     entete: h`<h1 class="invisible" tabindex="-1">Rapport : ${d.clubs[0].nom} ${cr.score.join(' – ')} ${d.clubs[1].nom}</h1>`,
-    corps: s ? corps : cadre('Match amical', corps, { retour: '#/amical/final' }),
+    corps: s ? corps : cadre(d.comp, corps, { retour: `#/${d.page}/final` }),
   };
 }
 /** Résumé composé uniquement avec les chiffres du compte rendu. */
@@ -498,4 +555,10 @@ function resume(d, cr) {
 }
 
 /** Match amical France – Brésil, depuis le menu ou une carrière. */
-export const pageAmical = (ctx) => ({ direct, final, rapport })[ctx.id]?.(ctx, 'amical') ?? jourDeMatch(ctx, 'amical');
+export const pageAmical = (ctx) => matchLibre(ctx, 'amical') ?? jourDeMatch(ctx, 'amical');
+/** Étapes d'un match hors carrière. Sans match préparé, retour à sa première page. */
+export function matchLibre(ctx, id) {
+  const page = { direct, final, rapport }[ctx.id];
+  if (page && !libres[id]) return (ctx.remplacer('#/match-test'), { titre: 'Match test', corps: '' });
+  return page?.(ctx, id) ?? null;
+}

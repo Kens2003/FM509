@@ -24,6 +24,8 @@ import {
   puce,
 } from '../composants/elements.js';
 import { courbe } from '../composants/graphiques.js';
+import { STATUTS } from '../../carriere/joueurs.js';
+import { INTERETS } from './transferts.js';
 import { POSTES, LIEUX } from '../tactique/formations.js';
 import { aptitude } from '../tactique/composition.js';
 import { NOMS_MOY } from '../../donnees/services/calculMoyenne.js';
@@ -43,8 +45,10 @@ export function joueur(ctx) {
   const c = s.club(j.clubId),
     mien = j.clubId === s.clubId && s.clubId !== null,
     o = ongletActif(ctx, ONGLETS),
-    offre = s.refus('offre', { joueurId: j.id });
-  const actions = h`${bouton('Comparer', { href: lien('comparer/' + j.id), icone: 'faCodeCompare' })}${mien ? (j.jeune ? '' : bouton(j.surListe ? 'Retirer de la liste' : 'Liste des transferts', { action: 'listeTransferts', id: j.id, icone: 'faTag', raison: s.refus('liste', { joueurId: j.id }) })) : bouton('Faire une offre', { href: lien('proposer/' + j.id), icone: 'faHandshake', genre: 'fort', raison: offre })}${menuJoueur(j)}`;
+    offre = s.refus('offre', { joueurId: j.id }),
+    vu = s.observation?.(j.id),
+    enPretAilleurs = Boolean(j.enPret && j.proprietaireId === s.clubId && s.clubId);
+  const actions = h`${bouton('Comparer', { href: lien('comparer/' + j.id), icone: 'faCodeCompare' })}${mien ? (j.jeune ? '' : bouton(j.surListe ? 'Retirer de la liste' : 'Liste des transferts', { action: 'listeTransferts', id: j.id, icone: 'faTag', raison: s.refus('liste', { joueurId: j.id }) })) : bouton('Faire une offre', { href: lien('proposer/' + j.id), icone: 'faHandshake', genre: 'fort', raison: offre })}${vu ? bouton(vu.suivi ? 'Ne plus suivre' : 'Suivre', { action: 'suivre', id: j.id, icone: 'faBinoculars', raison: vu.suivi ? null : s.refus('suivre', { joueurId: j.id }) }) : ''}${mien && !j.jeune && s.destinations ? bouton('Prêter', { action: 'preter', id: j.id, icone: 'faPlane', raison: s.refus('pret', { joueurId: j.id }) }) : ''}${enPretAilleurs ? bouton('Rappeler de prêt', { action: 'rappeler', id: j.id, icone: 'faRotateLeft', raison: s.refus('rappel', { joueurId: j.id }) }) : ''}${menuJoueur(j)}`;
   return {
     titre: j.nom,
     fil: mien
@@ -59,7 +63,46 @@ export function joueur(ctx) {
         .map(([k, n]) => h`<li><abbr title="${n}">${k}</abbr><b>${j.moyennes[k] ?? '–'}</b></li>`)}</ul>`
     }</header>`,
     corps: h`${onglets(ONGLETS, o)}${panneau(VUES[o](ctx, s, j, c, mien), o)}`,
+    actions: {
+      suivre: async () => {
+        await ctx.agir('suivre', { joueurId: j.id });
+        ctx.avis(s.observation(j.id).suivi ? 'Nos recruteurs vont observer ses matchs' : 'Suivi arrêté');
+        ctx.redessiner();
+      },
+      preter: () => preter(ctx, j),
+      rappeler: async () => {
+        if (
+          !(await ctx.confirmer({
+            titre: 'Rappeler le joueur',
+            texte: `${j.nom} revient au club dès aujourd’hui.`,
+            oui: 'Rappeler',
+          }))
+        )
+          return;
+        await ctx.agir('rappel', { joueurId: j.id });
+        ctx.avis(`${j.nom} est de retour`);
+        ctx.redessiner();
+      },
+    },
   };
+}
+/** Clubs prêts à l'accueillir aujourd'hui, avec le rôle qu'ils lui donnent. */
+async function preter(ctx, j) {
+  const { s } = ctx,
+    l = s.destinations(j.id);
+  if (!l.length) return ctx.avis('Aucun club ne lui offre assez de temps de jeu pour le moment.');
+  const choisi = await ctx.fenetre({
+    titre: `Prêter ${j.nom}`,
+    corps: h`<p>Ces clubs lui promettent du temps de jeu jusqu’en juin. Son salaire est partagé.</p><ul class="simple">${l.map((x) => h`<li>${nomClub(s.club(x.clubId))}<small>${STATUTS.find((y) => y.cle === x.statut)?.nom}</small></li>`)}</ul>`,
+    boutons: [
+      { id: 'non', nom: 'Annuler' },
+      ...l.map((x) => ({ id: x.clubId, nom: s.club(x.clubId).court, genre: x === l[0] ? 'fort' : '' })),
+    ],
+  });
+  if (!l.some((x) => x.clubId === choisi)) return;
+  await ctx.agir('pret', { joueurId: j.id, clubId: choisi });
+  ctx.avis(`${j.nom} est prêté à ${s.club(choisi).nom}`);
+  ctx.redessiner();
 }
 export const attributs = (j) =>
   h`<div class="attributs">${[
@@ -69,8 +112,9 @@ export const attributs = (j) =>
     ['mental', 'Mental'],
   ]
     .filter(([g]) => g !== 'gardien' || j.attributs?.gardien)
-    .map(([g, n]) =>
-      carte(n, h`${Object.entries(j.attributs?.[g] || {}).map(([k, v]) => jauge(k, v))}`),
+    .map(
+      ([g, n]) =>
+        h`<details class="carte repliable" open><summary>${n}${icone('faChevronDown')}</summary><div class="carte-corps">${Object.entries(j.attributs?.[g] || {}).map(([k, v]) => jauge(k, v))}</div></details>`,
     )}</div><ul class="echelle" aria-label="Échelle des attributs, sur 100">${[
     ['n1', '0 – 34'],
     ['n2', '35 – 49'],
@@ -80,7 +124,7 @@ export const attributs = (j) =>
   ].map(([c, t]) => h`<li><i class="${c}"></i>${t}</li>`)}</ul>`;
 const VUES = {
   presentation: (ctx, s, j) =>
-    h`<div class="grille"><div class="c8">${attributs(j)}</div><div class="c4">${carte(
+    h`<div class="grille"><div class="c8">${attributs(j)}</div><div class="c4">${profil(s, j)}${carte(
       'Postes',
       h`${miniTerrain(
         Object.entries(LIEUX).map(([p, [x, y]]) => {
@@ -165,10 +209,19 @@ const VUES = {
         ['Salaire', salaire(j.contrat.salaire)],
         ['Début', date(j.contrat.debut)],
         ['Fin', date(j.contrat.fin)],
+        ...(j.pret
+          ? [
+              ['Fin du prêt', date(j.pret.fin)],
+              [
+                'Option d’achat',
+                j.pret.option ? `${euros(j.pret.option)}${j.pret.obligation ? ', obligatoire' : ''}` : 'Aucune',
+              ],
+            ]
+          : []),
         ['Prime de match', clause(j.contrat.prime)],
         ['Clause de départ', clause(j.contrat.liberation)],
       ])}${reste < 200 && h`<p class="alerte">${icone('faTriangleExclamation')}Le contrat se termine dans ${reste} jours.</p>`}`,
-    )}</div>${mien && !j.jeune && h`<div class="c5">${carte('Prolongation', h`<p>Proposez un nouveau salaire annuel et une nouvelle durée.</p>${bouton('Négocier', { href: lien('contrat/' + j.id), genre: 'fort', icone: 'faFileSignature', raison: s.refus('contrat', { joueurId: j.id }) })}`)}</div>`}</div>`;
+    )}${tempsDeJeu(s, j)}</div>${mien && !j.jeune && h`<div class="c5">${carte('Prolongation', h`<p>Proposez un nouveau salaire annuel et une nouvelle durée.</p>${bouton('Négocier', { href: lien('contrat/' + j.id), genre: 'fort', icone: 'faFileSignature', raison: s.refus('contrat', { joueurId: j.id }) })}`)}</div>`}</div>`;
   },
   sante(ctx, s, j) {
     const m = s.medical.find((x) => x.joueurId === j.id);
@@ -198,6 +251,46 @@ const VUES = {
     return h`<div class="grille"><div class="c7">${carte('Transferts', t.length ? h`<ul class="simple">${[...t].sort((a, b) => (a.date < b.date ? 1 : -1)).map((x) => h`<li><time>${date(x.date)}</time><span class="de-vers">${ecusson(s.club(x.de), 24)}${s.club(x.de)?.court ?? 'Non connu'}${icone('faArrowRight')}${ecusson(s.club(x.vers), 24)}${s.club(x.vers)?.court ?? 'Non connu'}</span><b>${x.montant ? euros(x.montant) : x.type}</b></li>`)}</ul>` : vide('faRightLeft', 'Aucun transfert enregistré.'))}</div><div class="c5">${carte('Distinctions', j.distinctions?.length ? h`<ul class="simple">${j.distinctions.map((d) => h`<li>${icone('faMedal')}<span>${d.nom}</span><small>${d.saison}</small></li>`)}</ul>` : vide('faMedal', 'Aucune distinction.'))}</div></div>`;
   },
 };
+/** Rôle et habitudes déduits des qualités, puis ce que savent nos recruteurs. */
+const profil = (s, j) => {
+  const x = s.signature?.(j.id),
+    vu = s.observation?.(j.id),
+    avis = vu && s.interet(j.id);
+  return h`${x && carte('Son jeu', h`<p class="gros-texte">${x.role}</p>${x.habitudes.length > 0 && h`<ul class="habitudes">${x.habitudes.map((t) => h`<li>${icone('faCheck')}${t.charAt(0).toUpperCase() + t.slice(1)}</li>`)}</ul>`}`)}${
+    vu &&
+    carte(
+      'Recrutement',
+      fiche([
+        ['Observation', `${vu.nom}${vu.vus ? `, ${vu.vus} ${vu.vus > 1 ? 'matchs vus' : 'match vu'}` : ''}`],
+        ['Prix probable', vu.prix ? `${euros(vu.prix[0])} à ${euros(vu.prix[1])}` : 'Joueur sans club'],
+        ['Intérêt', puce(...INTERETS[avis.etat])],
+        ['Raison', avis.motif],
+      ]),
+    )
+  }`;
+};
+/** Minutes promises et minutes jouées depuis l'arrivée ou le début de saison, avec la raison des absences. */
+function tempsDeJeu(s, j) {
+  const r = STATUTS.find((x) => x.cle === j.contrat?.statutId);
+  if (!r) return '';
+  const total = (j.matchsClub ?? 0) * 90,
+    part = total ? Math.min(100, Math.round((100 * j.minutesClub) / total)) : null,
+    promis = Math.round(r.part * 100),
+    devant = s.effectif(j.clubId).filter((x) => x.id !== j.id && x.poste === j.poste && x.moy > j.moy).length,
+    raison = j.blessure
+      ? 'Il est blessé.'
+      : j.suspendu
+        ? 'Il est suspendu.'
+        : j.condition < 65
+          ? 'Il manque de fraîcheur.'
+          : devant
+            ? `${pluriel(devant, 'coéquipier mieux noté', 'coéquipiers mieux notés')} à son poste.`
+            : 'Le système ou la rotation l’écarte.';
+  return carte(
+    'Temps de jeu',
+    h`<p class="gros-texte">${r.nom}</p>${jauge('Minutes promises', promis, { texte: `${promis} %` })}${part === null ? h`<p class="doux">Aucun match joué par le club depuis son arrivée.</p>` : h`${jauge('Minutes jouées', part, { texte: `${part} %`, ton: part >= promis - 10 ? 'n5' : 'n2' })}${part < promis - 10 && h`<p>${raison}</p>`}`}`,
+  );
+}
 export const gravite = (g) =>
   g < 25 ? ['Légère', 'n5'] : g < 50 ? ['Modérée', 'n3'] : g < 75 ? ['Sérieuse', 'n2'] : ['Grave', 'n1'];
 export function plage(b) {

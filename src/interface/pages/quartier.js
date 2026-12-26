@@ -64,11 +64,15 @@ export function quartier(ctx) {
   return {
     titre: 'Quartier général',
     entete: bandeau,
-    corps: h`<div class="grille">
+    corps: h`${s.defi && carteDefi(s.defi)}<div class="grille">
       <div class="c8">${
         m
           ? affiche(s, m, {
-              actions: h`${bouton('Préparer', { href: lien(`match/${m.id}`), icone: 'faChessBoard' })}${bouton('Jouer', { href: lien(`match/${m.id}`), icone: 'faFutbol', genre: 'fort', raison: m.date === s.date ? null : `Disponible le ${date(m.date)}.` })}`,
+              /* « Jouer » n'apparaît que le jour du match */
+              actions:
+                m.date === s.date
+                  ? bouton('Jouer', { href: lien(`match/${m.id}`), icone: 'faFutbol', genre: 'fort' })
+                  : bouton('Préparer', { href: lien(`match/${m.id}`), icone: 'faChessBoard', genre: 'fort' }),
             })
           : carte(
               null,
@@ -106,6 +110,15 @@ export function quartier(ctx) {
     </div>`,
   };
 }
+const carteDefi = (d) =>
+  carte(
+    d.nom,
+    h`<div class="suivi-defi"><p>${d.objectif}</p><ul class="simple">${d.etapes.map((e) => h`<li>${icone(e.fait ? 'faCheck' : e.rate ? 'faXmark' : 'faCircle')}<span>${e.nom}</span></li>`)}</ul><p>${
+      { reussi: puce('Défi réussi', 'bon', 'faCheck'), manque: puce('Défi manqué', 'mauvais', 'faXmark') }[d.statut] ??
+      puce(d.reste > 1 ? `${d.reste} saisons pour réussir` : 'Dernière saison pour réussir', 'accent')
+    }${d.statut !== 'encours' && h` <span class="doux">Votre carrière continue librement.</span>`}</p></div>`,
+    { ic: 'faBullseye', sous: 'Défi' },
+  );
 const competitions = (s, c) => {
   const l = s.competitionsDe(c.id);
   if (!l.length) return vide('faTrophy', 'Aucune compétition engagée.');

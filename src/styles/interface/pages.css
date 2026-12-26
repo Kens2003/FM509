@@ -237,7 +237,7 @@
 }
 .bande-resultats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
   gap: 6px;
 }
 .bande-resultats a {
@@ -261,7 +261,7 @@
 .bande-resultats span:not(.res) {
   font-size: var(--t-petit);
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .bande-resultats small {
   color: var(--texte-2);
@@ -2322,4 +2322,86 @@ section[id] {
   .direct-barre .btn {
     min-height: 36px;
   }
+}
+
+/* ---------- Fiches, marché, musée ---------- */
+.repliable > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  padding: 10px 18px;
+  font-weight: 720;
+  cursor: pointer;
+  list-style: none;
+}
+.repliable[open] > summary .ic {
+  rotate: 180deg;
+}
+.repliable > .carte-corps {
+  padding-top: 0;
+}
+.habitudes li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 30px;
+}
+.habitudes .ic {
+  color: var(--orange);
+}
+.alerte.urgente {
+  background: var(--orange-doux);
+}
+.suivi-defi {
+  display: grid;
+  gap: 8px;
+}
+.finales summary {
+  padding: 8px 0;
+  cursor: pointer;
+}
+.finales :is(summary b, summary small) {
+  display: block;
+}
+.grade {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.grade b {
+  min-width: 34px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  text-align: center;
+  color: #fff;
+  background: #6b6760;
+}
+.g-a b {
+  background: #14663c;
+}
+.g-b b {
+  background: #3e6b1f;
+}
+.g-c b {
+  background: #7a5a00;
+}
+.g-d b {
+  background: #a3440f;
+}
+.g-e b {
+  background: #a3182c;
+}
+/* tant qu'un prêt n'a pas d'option ou qu'un pré-contrat est gratuit, les champs inutiles disparaissent */
+.formulaire[data-type='Libre'] .pour-somme,
+.formulaire[data-type]:not([data-type*='option'], [data-type*='obligation']) .pour-option,
+.formulaire[data-type]:not([data-type='Achat']) .pour-achat {
+  display: none;
+}
+.suivi-defi .simple li > span:last-child:not(:first-child) {
+  margin-left: 0;
+  text-align: left;
+}
+.alerte + .onglets {
+  margin-top: 14px;
 }

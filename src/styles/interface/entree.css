@@ -29,6 +29,10 @@
   position: absolute;
   bottom: 23%;
 }
+.intro-maillot-dix {
+  position: absolute;
+  bottom: 27%;
+}
 .intro-ballon {
   position: absolute;
   left: 0;
@@ -59,14 +63,14 @@
   padding: 16px 24px calc(16px + env(safe-area-inset-bottom));
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.intro-maillot, .intro-ballon) {
+  :is(.intro-maillot, .intro-maillot-dix, .intro-ballon) {
     display: none;
   }
   .intro-terrain {
     opacity: 0.2;
   }
 }
-[data-animations='reduites'] :is(.intro-maillot, .intro-ballon) {
+[data-animations='reduites'] :is(.intro-maillot, .intro-maillot-dix, .intro-ballon) {
   display: none;
 }
 
@@ -100,10 +104,11 @@
 }
 .menu-grille {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 14px;
 }
 .entree-menu {
+  grid-column: span 2;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -154,7 +159,7 @@
   line-height: 1.4;
 }
 .entree-menu:is(.principale, .seconde) {
-  grid-column: span 2;
+  grid-column: span 3;
   min-height: 148px;
   padding: 26px;
 }
@@ -193,6 +198,12 @@
 @media (max-width: 1000px) {
   .menu-grille {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .entree-menu {
+    grid-column: auto;
+  }
+  .entree-menu:is(.principale, .seconde) {
+    grid-column: span 2;
   }
 }
 @media (max-width: 640px) {
@@ -624,5 +635,80 @@ label.reglage {
   }
   .intro-pied {
     padding-inline: 16px;
+  }
+}
+
+/* ---------- Défis et match test ---------- */
+.defis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+}
+.defi {
+  align-content: start;
+  gap: 8px;
+}
+.defi h2 {
+  font-size: 1.25rem;
+}
+.carte .defi {
+  display: grid;
+  gap: 10px;
+}
+.defi-but {
+  display: flex;
+  gap: 8px;
+  font-weight: 620;
+}
+.defi-but .ic {
+  margin-top: 3px;
+  color: var(--orange);
+}
+.mt-tete {
+  display: flex;
+  align-items: end;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.mt-tete .champ {
+  flex: 1;
+}
+.mt-compo {
+  display: grid;
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+  gap: 16px;
+  margin: 12px 0;
+}
+.mt-onze label {
+  flex: 1;
+  min-width: 0;
+}
+.mt-onze select {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--bord-fort);
+  border-radius: 8px;
+  background: var(--blanc);
+}
+.mt-pied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px 24px;
+}
+.mt-pied .btn {
+  margin-left: auto;
+}
+.match-test + .carte {
+  margin-top: 18px;
+}
+@media (max-width: 640px) {
+  .mt-compo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mt-compo .mini-terrain {
+    max-width: 200px;
+    margin-inline: auto;
   }
 }

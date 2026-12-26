@@ -48,7 +48,7 @@ export function competitions(ctx) {
         const l = s.matchs.filter((m) => m.comp === c.id),
           j = l.filter((m) => m.score).length,
           tete = s.classement(c.id)?.[0];
-        return h`<a class="carte comp" href="${lien('competition/' + c.id)}">${trophee(c.type, 56)}<div><b>${c.nom}</b><small>${c.type === 'coupe' ? 'Coupe' : `Division ${c.niveau}`} · ${pluriel(c.clubs.length, 'club')}</small><small>${!j ? 'Pas commencée' : j === l.length ? 'Terminée' : tete ? `En tête : ${s.club(tete.clubId).nom}` : 'En cours'}</small></div>${c.clubs.includes(s.clubId) ? puce('Votre club', 'accent') : ''}${icone('faChevronRight')}</a>`;
+        return h`<a class="carte comp" href="${lien('competition/' + c.id)}">${trophee(c.type, 56)}<div><b>${c.nom}</b><small>${{ coupe: 'Coupe', europe: 'Europe' }[c.type] ?? `Division ${c.niveau}`} · ${pluriel(c.clubs.length, 'club')}</small><small>${!j ? 'Pas commencée' : j === l.length ? 'Terminée' : tete ? `En tête : ${s.club(tete.clubId).nom}` : 'En cours'}</small></div>${c.clubs.includes(s.clubId) ? puce('Votre club', 'accent') : ''}${icone('faChevronRight')}</a>`;
       })}</div>`,
     actions: { pays: (b) => ctx.maj({ pays: b.dataset.id }) },
   };
@@ -115,8 +115,10 @@ export function competition(ctx) {
     c = s.competition(ctx.id);
   if (!c) return null;
   const coupe = c.type === 'coupe',
+    europe = c.type === 'europe',
     O = [
-      ['tableau', coupe ? 'Tableau' : 'Classement'],
+      ['tableau', coupe ? 'Tableau' : europe ? 'Phase de ligue' : 'Classement'],
+      ...(europe ? [['phase', 'Phase finale']] : []),
       ['calendrier', 'Calendrier'],
       ['resultats', 'Résultats'],
       ['statistiques', 'Statistiques'],
@@ -134,7 +136,7 @@ export function competition(ctx) {
   const vues = {
     tableau: () => {
       if (coupe) return tableauCoupe(s, c);
-      const max = Math.max(0, ...joues.map((m) => m.journee)),
+      const max = Math.max(0, ...joues.filter((m) => !europe || !m.tour).map((m) => m.journee)),
         l = s.classement(c.id, { journee: q.journee ? +q.journee : undefined, lieu: q.lieu || undefined });
       return l
         ? h`${filtres(
@@ -160,6 +162,7 @@ export function competition(ctx) {
           )}${!joues.length && h`<p class="doux">La saison n’a pas commencé.</p>`}${tableClassement(ctx, c, l)}`
         : vide('faTableList', 'Classement non disponible.');
     },
+    phase: () => tableauCoupe(s, c),
     calendrier: () => {
       const l = tous.filter((m) => !m.score).sort((a, b) => a.journee - b.journee || (a.date < b.date ? -1 : 1));
       return l.length
@@ -224,14 +227,14 @@ export function competition(ctx) {
     historique: () => {
       const l = s.palmares.filter((p) => p.comp === c.id);
       return l.length
-        ? h`<ol class="frise-palmares">${l.map((p) => h`<li><time>${p.saison}</time>${trophee(c.type, 40)}<div>${nomClub(s.club(p.clubId), { taille: 28 })}<small>${coupe ? 'Finaliste' : 'Deuxième'} : ${s.club(p.finalisteId)?.nom ?? 'inconnu'}</small></div></li>`)}</ol>`
+        ? h`<ol class="frise-palmares">${l.map((p) => h`<li><time>${p.saison}</time>${trophee(c.type, 40)}<div>${nomClub(s.club(p.clubId), { taille: 28 })}<small>${coupe || europe ? 'Finaliste' : 'Deuxième'} : ${s.club(p.finalisteId)?.nom ?? 'inconnu'}</small></div></li>`)}</ol>`
         : vide('faTrophy', 'Aucun vainqueur enregistré.');
     },
   };
   return {
     titre: c.nom,
     fil: [['Compétitions', `competitions?pays=${c.pays}`]],
-    entete: h`<header class="bandeau-club">${trace()}${trophee(c.type, 80)}<div><h1 tabindex="-1">${c.nom}</h1><p>${drapeau(c.pays)} ${nomPays(c.pays)} · Saison ${c.saison} · ${!joues.length ? 'Pas commencée' : joues.length === tous.length && (!coupe || tous.some((m) => m.tour === 'Finale')) ? 'Terminée' : 'En cours'}</p></div></header>`,
+    entete: h`<header class="bandeau-club">${trace()}${trophee(c.type, 80)}<div><h1 tabindex="-1">${c.nom}</h1><p>${drapeau(c.pays)} ${nomPays(c.pays)} · Saison ${c.saison} · ${!joues.length ? 'Pas commencée' : joues.length === tous.length && (!(coupe || europe) || tous.some((m) => m.tour === 'Finale')) ? 'Terminée' : 'En cours'}</p></div></header>`,
     corps: h`${onglets(O, o)}${panneau(vues[o](), o)}`,
   };
 }

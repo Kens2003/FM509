@@ -73,11 +73,13 @@ describe('parcours', { concurrency: 4 }, () => {
       assert.ok(Date.now() - t > 7000);
     }));
 
-  test('menu : les six entrées mènent quelque part', () =>
+  test('menu : chaque entrée mène quelque part', () =>
     ouvrir('#/menu', {}, async (p) => {
       for (const nom of [
         'Nouvelle carrière',
         'Continuer une carrière',
+        'Défis',
+        'Match test',
         'Personnaliser le jeu',
         'Paramètres',
         'Crédits',
@@ -226,7 +228,9 @@ describe('parcours', { concurrency: 4 }, () => {
       await aller(p, '#/apercu/effectif');
       await p.locator('thead button', { hasText: 'Âge' }).click();
       await p.locator('th[aria-sort] button', { hasText: 'Âge' }).waitFor();
-      const ages = await lignes.evaluateAll((l) => l.map((x) => +x.cells[x.closest('table').querySelector('th[aria-sort]').cellIndex].innerText));
+      const ages = await lignes.evaluateAll((l) =>
+        l.map((x) => +x.cells[x.closest('table').querySelector('th[aria-sort]').cellIndex].innerText),
+      );
       const tri = [...ages].sort((a, b) => a - b);
       assert.ok([tri.join(), tri.reverse().join()].includes(ages.join()));
       await lignes.first().click({ button: 'right' });
@@ -380,7 +384,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.locator('#trouves a', { hasText: 'David Raya' }).waitFor();
       await p.keyboard.press('Enter');
       await p.getByRole('heading', { level: 1, name: 'David Raya' }).waitFor();
-      await p.getByRole('heading', { name: 'Gardien' }).waitFor();
+      await p.locator('summary', { hasText: 'Gardien' }).waitFor();
       await aller(p, '#/carriere/tactique');
       await p.getByRole('button', { name: 'Composition rapide' }).click();
       await p.getByText('Composition incomplète').waitFor({ state: 'detached' });
@@ -408,11 +412,9 @@ describe('parcours', { concurrency: 4 }, () => {
         await p.waitForTimeout(150);
       }
       assert.match(chemin(p), /\/match\//);
-      /* sans composition, le match ne peut pas commencer */
-      assert.ok(await p.locator('.btn', { hasText: 'Entrer sur le terrain' }).isDisabled());
-      await p.getByRole('button', { name: 'Composition rapide' }).click();
+      /* un onze est proposé d'office */
       await p.getByRole('link', { name: 'Entrer sur le terrain' }).click();
-      await p.frameLocator('iframe').locator('#lancer').click();
+      await lancer(p);
       await jouerJusqua(p, 'mi-temps');
       await p.locator('dialog').getByRole('button', { name: 'Reprendre le match' }).click();
       await jouerJusqua(p, 'fin');
@@ -420,8 +422,10 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('link', { name: 'Rapport complet' }).click();
       await p.getByRole('heading', { level: 1, name: /Rapport/ }).waitFor();
       await aller(p, '#/carriere/quartier');
+      const veille = await p.locator('.barre-date').innerText();
       await continuer.click();
-      await p.getByText(/rencontres jouées/).waitFor();
+      await p.waitForFunction((x) => document.querySelector('.barre-date').innerText !== x, veille);
+      await calme();
       const jour = await p.locator('.barre-date').innerText();
       await p.reload();
       await p.locator('.bande-resultats a').waitFor();
@@ -449,6 +453,81 @@ describe('parcours', { concurrency: 4 }, () => {
         assert.doesNotMatch(await p.locator('#page').innerText(), /undefined|NaN|null|\[object|introuvable|inconnu/, r);
         assert.deepEqual(await p.evaluate(controler), { contraste: [], sansNom: [], largeur: 0 }, r);
       }
+    }));
+
+  test('tactique : onze joueurs, note et validation visibles sans défiler, ballon au clavier', async () => {
+    for (const [width, height] of [
+      [1366, 768],
+      [1280, 720],
+      [390, 844],
+      [375, 667],
+    ])
+      await ouvrir('#/apercu/tactique', { viewport: { width, height } }, async (p) => {
+        await p.locator('.terrain-tactique').waitFor();
+        await p.waitForTimeout(250);
+        const x = await p.evaluate(() =>
+          [...document.querySelectorAll('.terrain-tactique .pion')].map((e) => ({
+            bas: e.getBoundingClientRect().bottom,
+            texte: e.innerText,
+          })),
+        );
+        assert.equal(x.length, 11);
+        for (const { bas, texte } of x) {
+          assert.ok(bas <= height, `${width}×${height} : ${texte} à ${bas}`);
+          assert.match(texte, /\d/);
+        }
+        const ballon = p.locator('.ballon-tactique');
+        await ballon.focus();
+        await p.keyboard.press('ArrowUp');
+        assert.equal(await p.locator('.appuis path').count(), 3);
+        await p.keyboard.press('Escape');
+        assert.equal(await p.locator('.appuis path').count(), 0);
+      });
+  });
+
+  test('match test : deux équipes choisies, changements en direct, aucune sauvegarde', () =>
+    ouvrir('#/match-test', { prefs: suivreEcran }, async (p) => {
+      p.setDefaultTimeout(20000);
+      await p.locator('[name="formation:0"]').selectOption('3-5-2');
+      await p.getByRole('button', { name: 'Jouer le match' }).click();
+      await lancer(p);
+      await p.getByRole('button', { name: 'Tactique' }).click();
+      await p.locator('.changements').waitFor();
+      await p.keyboard.press('Escape');
+      await jouerJusqua(p, 'mi-temps');
+      await p.locator('dialog').getByRole('button', { name: 'Reprendre le match' }).click();
+      await jouerJusqua(p, 'fin');
+      await p.getByRole('heading', { level: 1, name: 'Score final' }).waitFor();
+      await aller(p, '#/continuer');
+      await p.getByRole('heading', { level: 1 }).waitFor();
+      assert.equal(await p.locator('.sauvegarde').count(), 0);
+    }));
+
+  test('défi, marché et calendrier : une seule carrière, « inconnu » distinct du refus', () =>
+    ouvrir('#/defis/sommets', {}, async (p) => {
+      p.setDefaultTimeout(30000);
+      await p.locator('[name=nom]').fill('Alex Test');
+      await p.getByRole('button', { name: 'Relever le défi' }).dblclick();
+      await p.waitForFunction(() => location.hash === '#/carriere/quartier');
+      await p.locator('.suivi-defi').waitFor();
+      assert.equal(await p.locator('dialog[open]').count(), 0, 'la fenêtre de préparation se ferme');
+      await aller(p, '#/carriere/tactique');
+      await p.locator('.terrain-tactique').waitFor();
+      assert.equal(await p.getByText('Composition incomplète').count(), 0, 'un onze est proposé à l’ouverture');
+      await aller(p, '#/carriere/transferts');
+      await p.locator('.alerte', { hasText: /Le marché ferme|Marché fermé/ }).waitFor();
+      const lignes = p.locator('tr[data-joueur]');
+      await lignes.first().waitFor();
+      assert.ok((await p.locator('tr[data-joueur]', { hasText: 'Inconnu' }).count()) > 0);
+      await aller(p, '#/carriere/transferts?interesses=1');
+      await p.waitForTimeout(300);
+      assert.equal(await p.locator('tr[data-joueur]', { hasText: /Inconnu|Pas intéressé/ }).count(), 0);
+      await aller(p, '#/carriere/calendrier');
+      await p.locator('.prochain').first().waitFor();
+      assert.equal(await p.getByRole('link', { name: 'Jouer', exact: true }).count(), 0, 'pas de match ce jour-là');
+      await aller(p, '#/continuer');
+      await p.locator('.sauvegarde').first().waitFor();
+      assert.equal(await p.locator('.sauvegarde').count(), 1);
     }));
 
   test('base illisible : le jeu le dit et permet de réessayer', async () => {
@@ -517,7 +596,7 @@ describe('parcours', { concurrency: 4 }, () => {
         await p.waitForTimeout(60);
       }
       await p.getByRole('link', { name: 'Entrer sur le terrain' }).click();
-      await p.frameLocator('iframe').locator('#lancer').click();
+      await lancer(p);
       await jouerJusqua(p, 'mi-temps');
       await p.locator('dialog').getByRole('button', { name: 'Reprendre le match' }).click();
       await jouerJusqua(p, 'fin');
@@ -569,6 +648,11 @@ function suivreEcran() {
       v = { ...x, pret: (e) => ((window.ecranTest = e), pret(e)) };
     },
   });
+}
+/** Donne le coup d'envoi une fois l'écran de match prêt. */
+async function lancer(p) {
+  await p.waitForFunction(() => window.ecranTest);
+  await p.frameLocator('iframe').locator('#lancer').click();
 }
 const jouerJusqua = (p, moment) =>
   p.evaluate((quoi) => {

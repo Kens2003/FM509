@@ -27,8 +27,8 @@ import {
 import { affiche } from './quartier.js';
 
 const VUES = [
-  ['mois', 'Calendrier'],
   ['liste', 'Liste'],
+  ['mois', 'Mois'],
 ];
 const TYPES = [
   ['', 'Tout'],
@@ -49,7 +49,8 @@ export function calendrier(ctx) {
   const { s, q } = ctx,
     vue = ongletActif(ctx, VUES, 'vue'),
     club = q.club || s.clubId,
-    mois = /^\d{4}-\d{2}$/.test(q.mois) ? q.mois : s.date.slice(0, 7),
+    /* sans mois choisi, celui de la prochaine rencontre */
+    mois = /^\d{4}-\d{2}$/.test(q.mois) ? q.mois : ((club && s.prochains(club, 1)[0]?.date) || s.date).slice(0, 7),
     comps = club ? s.competitionsDe(club) : [];
   const matchs =
       !club || (q.type && q.type !== 'match') ? [] : s.matchsDe(club).filter((m) => !q.comp || m.comp === q.comp),
@@ -84,6 +85,8 @@ export function calendrier(ctx) {
     titre: 'Calendrier',
     corps: h`${barre}${panneau(contenu, vue, 'vue')}${semaineEnBref(s)}`,
     actions: { mois: (b, c) => c.maj({ mois: b.dataset.id }) },
+    /* la liste s'ouvre sur la prochaine date */
+    monter: (el) => q.mois || el.querySelector('.chrono .prochain')?.scrollIntoView({ block: 'center' }),
   };
 }
 function grille(s, mois, matchs, evts, club) {
@@ -114,7 +117,8 @@ function liste(s, matchs, evts, club) {
     a.date < b.date ? -1 : 1,
   );
   if (!l.length) return vide('faCalendarDays', 'Rien de prévu ce mois-ci.', null, 'Changez de mois ou de filtre.');
-  const sem = new Map();
+  const suivant = l.find((x) => x.date >= s.date && (!x.m || !x.m.score)),
+    sem = new Map();
   for (const x of l) {
     const k = lundiDe(x.date);
     if (!sem.has(k)) sem.set(k, []);
@@ -124,7 +128,7 @@ function liste(s, matchs, evts, club) {
     ([k, xs]) =>
       h`<section><h3>Semaine du ${date(k)}</h3><ol>${xs.map(
         ({ date: d, m, e }) =>
-          h`<li class="${d === s.date ? 'auj' : ''}"><time datetime="${d}"><b>${+d.slice(8)}</b>${JOURS[jourSemaine(d)].slice(0, 3)}.</time>${
+          h`<li class="${d === s.date ? 'auj' : ''} ${suivant && (m ? m === suivant.m : e === suivant.e) ? 'prochain' : ''}"><time datetime="${d}"><b>${+d.slice(8)}</b>${JOURS[jourSemaine(d)].slice(0, 3)}.</time>${
             m
               ? h`<a class="chrono-match" href="${lien((m.score ? 'rapport/' : 'rencontre/') + m.id)}"><span class="cm-equipes">${nomEc(s, m.dom)}<strong>${scoreDe(m)}</strong>${nomEc(s, m.ext, true)}</span><span class="cm-detail">${s.competition(m.comp).nom} · ${m.tour || `${ordinal(m.journee, 're')} journée`} · ${m.dom === club ? 'Domicile' : 'Extérieur'}${m.dateInitiale && h` · <s>${date(m.dateInitiale)}</s>`}</span>${m.score ? lettre(s.issue(m, club)) : statutMatch(m)}</a>`
               : evt(e)
@@ -157,7 +161,7 @@ export function rencontre(ctx) {
     titre: `${s.club(m.dom).court} – ${s.club(m.ext).court}`,
     fil: [['Calendrier', 'calendrier']],
     corps: h`${affiche(s, m, {
-      actions: h`${nous ? bouton('Préparer', { href: lien(`match/${m.id}`), icone: 'faChessBoard' }) : ''}${bouton(nous ? 'Voir l’adversaire' : 'Voir le club', { href: lien('club/' + adv), icone: 'faShieldHalved' })}${nous ? bouton('Jouer', { href: lien(`match/${m.id}`), genre: 'fort', icone: 'faFutbol', raison: jouable ? null : m.statut === 'annule' ? 'Ce match est annulé.' : m.statut === 'aconfirmer' ? 'La date n’est pas encore fixée.' : `Disponible le ${date(m.date)}.` }) : ''}`,
+      actions: h`${nous && !jouable ? bouton('Préparer', { href: lien(`match/${m.id}`), icone: 'faChessBoard', genre: 'fort', raison: m.statut === 'annule' ? 'Ce match est annulé.' : null }) : ''}${bouton(nous ? 'Voir l’adversaire' : 'Voir le club', { href: lien('club/' + adv), icone: 'faShieldHalved' })}${jouable ? bouton('Jouer', { href: lien(`match/${m.id}`), genre: 'fort', icone: 'faFutbol' }) : ''}`,
     })}
     <div class="grille"><div class="c4">${carte(
       'Informations pratiques',

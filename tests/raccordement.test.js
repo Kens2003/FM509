@@ -253,7 +253,13 @@ test('l’équipe envoyée au moteur est celle que l’on a composée', async ()
   const { compoCourante, compositionRapide } = await import('../src/interface/pages/tactique.js');
   const s = await carriere(),
     m = await jusquAuMatch(s);
-  await assert.rejects(async () => s.equipesDuMatch(m, compoCourante(s)), /incomplète/);
+  assert.ok(
+    compoCourante(s).xi.every((id) => s.joueur(id)),
+    'un onze est proposé avant tout choix',
+  );
+  const trou = structuredClone(compoCourante(s));
+  trou.xi[4] = null;
+  await assert.rejects(async () => s.equipesDuMatch(m, trou), /incomplète/);
   const c = compositionRapide(s, compoCourante(s)),
     eq = s.equipesDuMatch(m, c),
     nous = m.dom === PSG ? 0 : 1;

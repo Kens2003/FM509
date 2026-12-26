@@ -2,11 +2,12 @@
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
-import { date, euros, pluriel } from '../noyau/format.js';
+import { date, euros, nombre, ordinal, pluriel } from '../noyau/format.js';
 import { ecusson, maillot, trophee, trace } from '../composants/dessins.js';
 import {
   bouton,
   carte,
+  fiche,
   vide,
   choix,
   filtres,
@@ -92,10 +93,7 @@ export function article(ctx) {
 }
 export function palmares(ctx) {
   const { s, q } = ctx,
-    O = [
-      ['titres', 'Titres'],
-      ['records', 'Records'],
-    ],
+    O = [['titres', 'Titres'], ['records', 'Records'], ...(s.musee ? [['musee', 'Musée']] : [])],
     o = ongletActif(ctx, O),
     l = s.palmares.filter((p) => (!q.comp || p.comp === q.comp) && (!q.club || p.clubId === q.club)),
     saisons = [...new Set(l.map((p) => p.saison))].sort().reverse();
@@ -117,6 +115,44 @@ export function palmares(ctx) {
             )
           : vide('faTrophy', 'Aucun titre dans ce périmètre.')
       }`,
+    musee: () =>
+      s.musee.length
+        ? h`${s.musee.map(
+            (a) =>
+              h`<h2 class="titre-groupe">Saison ${a.saison}</h2><div class="trois-cartes">${carte(
+                'Notre saison',
+                a.clubId
+                  ? h`${fiche([
+                      ['Club', nomClub(s.club(a.clubId))],
+                      [
+                        'Championnat',
+                        a.rang ? `${ordinal(a.rang.place, 'er')}, ${s.competition(a.rang.ligue)?.nom}` : null,
+                      ],
+                      ['Coupes gagnées', a.titres.join(', ') || 'Aucune'],
+                      [
+                        'Meilleur buteur',
+                        a.buteur?.buts
+                          ? h`${lienJoueur(s.joueur(a.buteur.id))}, ${pluriel(a.buteur.buts, 'but')}`
+                          : null,
+                      ],
+                      [
+                        'Meilleure note',
+                        a.note
+                          ? h`${lienJoueur(s.joueur(a.note.id))}, ${nombre(a.note.note / a.note.matchs, 2)}`
+                          : null,
+                      ],
+                    ])}`
+                  : h`<p class="doux">Vous n’aviez pas de club.</p>`,
+                { ic: 'faTrophy' },
+              )}${carte('Onze le plus utilisé', a.onze.length ? h`<ul class="simple">${a.onze.map((x) => h`<li>${lienJoueur(s.joueur(x.id))}<b>${nombre(x.minutes)}′</b></li>`)}</ul>` : vide('faShirt', 'Aucun match joué.'), { ic: 'faShirt' })}${carte(
+                'Finales',
+                a.finales.length
+                  ? h`<div class="finales">${a.finales.map((f) => h`<details><summary><small>${f.nom}</small><b>${f.noms[0]} ${f.score.join(' – ')} ${f.noms[1]}</b>${f.tab && h`<small>${f.tab.join(' – ')} aux tirs au but</small>`}</summary><p class="doux">${date(f.date)}</p>${f.buts.length > 0 && h`<ul>${f.buts.map(([camp, qui, min]) => h`<li>${min}′ ${qui} (${f.noms[camp]})</li>`)}</ul>`}</details>`)}</div>`
+                  : vide('faTrophy', 'Aucune finale enregistrée.'),
+                { ic: 'faMedal' },
+              )}</div>`,
+          )}`
+        : vide('faTrophy', 'Le musée ouvrira après votre première saison.'),
     records: () =>
       h`<div class="trois-cartes">${carte('Clubs les plus titrés', records.length ? h`<ol class="rang-liste">${records.map(([id, n], i) => h`<li><i>${i + 1}</i>${nomClub(s.club(id))}<b>${n}</b></li>`)}</ol>` : vide('faTrophy', 'Aucun titre enregistré.'))}${carte('Plus larges scores de la saison', large.length ? h`<div class="liste-matchs">${large.map((m) => ligneMatch(s, m))}</div>` : vide('faFutbol', 'Aucun match joué.'))}${carte('Votre parcours', s.manager.carriere?.length ? h`<ul class="simple">${s.manager.carriere.map((x) => h`<li><time>${x.saison}</time><span>${s.club(x.clubId)?.nom}</span><b>${x.resultat}</b></li>`)}</ul>` : vide('faIdCard', 'Aucune saison terminée.'))}</div>${buteur && h`<p class="doux">Meilleur buteur de la saison : ${lienJoueur(buteur.j)}, ${pluriel(buteur.v, 'but')}.</p>`}`,
   };

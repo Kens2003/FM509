@@ -183,7 +183,7 @@ export const NATIONS = {
     '<path fill="#d52b1e" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="3.4" d="M15 4.5v11M9.500 10h11"/>',
   ],
 };
-const autres = {};
+const autres = { EUR: 'Europe' };
 /** Noms des pays venus de la base ; ceux de l'interface gardent leur dessin. */
 export const ajouterPays = (noms) => void Object.assign(autres, noms);
 export const nomPays = (code) => NATIONS[code]?.[0] || autres[code] || code || 'Nationalité inconnue';

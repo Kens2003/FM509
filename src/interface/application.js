@@ -150,7 +150,7 @@ async function afficher(r, { retour, y }) {
   if (!retour) zone().querySelector('h1')?.focus({ preventScroll: true });
 }
 /** Écrans du menu principal qui montrent des clubs. */
-const AVEC_BASE = ['nouvelle', 'continuer'];
+const AVEC_BASE = ['nouvelle', 'continuer', 'defis', 'match-test'];
 function echecChargement(r) {
   page = null;
   racine.innerHTML = h`<main class="cadre echec">${vide(

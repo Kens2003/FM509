@@ -5,6 +5,7 @@
 import * as R from './raccordement.js';
 import { ageDe, ficheDe, statut, valeurDe } from '../../carriere/joueurs.js';
 import { deplacerAnnee } from '../../carriere/monde.js';
+import { consignesDe, styleAttaque, styleDefense } from '../../tactique/styles.js';
 import { ligneCompetition } from '../../carriere/competitions.js';
 
 const euros = R.enEuros;
@@ -131,3 +132,8 @@ export function anciensTitres(m, epreuves, avant) {
             r.push({ id: `${id}-${saison}`, comp: id, saison, clubId: c.id, finalisteId: null });
   return r;
 }
+/** Style habituel d'un entraîneur, nommé comme partout ailleurs. */
+export const jeu = (coach) => {
+  const k = consignesDe(coach.attaque, coach.defense);
+  return { attaque: styleAttaque(k).nom, defense: styleDefense(k).nom };
+};

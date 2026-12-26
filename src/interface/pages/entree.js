@@ -23,6 +23,7 @@ export function intro(ctx) {
         <path pathLength="1" class="i-ligne" d="M-10 160H190V540H-10M1210 160H1010V540H1210"/><path pathLength="1" class="i-ligne" d="M190 270q70 80 0 160M1010 270q-70 80 0 160"/>
         <path pathLength="1" class="i-passe" d="M90 610Q420 660 600 430T1130 110"/><path pathLength="1" class="i-passe" d="M110 90Q380 40 520 260T1080 600"/></g></svg>
       <div class="intro-maillot">${maillot({ principale: '#ff4000', seconde: '#111111', motif: 'uni', numero: '#ffffff' }, 9, { taille: 150 })}</div>
+      <div class="intro-maillot-dix">${maillot({ principale: '#ffffff', seconde: '#ff4000', motif: 'uni', numero: '#111111' }, 10, { taille: 150 })}</div>
       <svg class="intro-ballon" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="#fff" stroke="#111" stroke-width="3"/><path d="m32 20 11 8-4 13H25l-4-13Z" fill="#111"/><path d="M32 20V4M43 28l16-5M39 41l10 14M25 41 15 55M21 28 5 23" stroke="#111" stroke-width="3"/></svg>
       <div class="intro-logo" aria-hidden="true">${[...'FM5'].map((c) => h`<span>${c}</span>`)}<svg class="logo-zero" viewBox="0 0 60 72"><rect x="6" y="6" width="48" height="60" rx="24"/><path d="M6 36h12M42 36h12"/><circle cx="30" cy="36" r="11"/></svg><span>9</span></div>
       <p class="intro-credits"><b>Uchimaki et OusenSama</b><span>Tous droits réservés</span></p>
@@ -89,6 +90,19 @@ export function intro(ctx) {
         2900,
         'cubic-bezier(.45,.05,.4,1)',
       );
+      /* le 10 traverse en sens inverse et croise le 9 derrière lui */
+      a(
+        '.intro-maillot-dix',
+        [
+          { transform: 'translate(70vw, -40px) rotate(14deg) scale(.9)', opacity: 0 },
+          { transform: 'translate(16vw, -26px) rotate(4deg) scale(.9)', opacity: 1, offset: 0.4 },
+          { transform: 'translate(-12vw, -26px) rotate(-3deg) scale(.9)', opacity: 1, offset: 0.65 },
+          { transform: 'translate(-75vw, 40px) rotate(-12deg) scale(.9)', opacity: 0 },
+        ],
+        5000,
+        2900,
+        'cubic-bezier(.45,.05,.4,1)',
+      );
       a(
         '.intro-ballon',
         [
@@ -147,6 +161,8 @@ export function menu() {
       <nav aria-label="Menu principal" class="menu-grille">
         ${entree('faPlay', 'Nouvelle carrière', 'Créez votre manager et lancez la saison 2026-2027.', '#/nouvelle', 'principale')}
         ${entree('faClockRotateLeft', 'Continuer une carrière', d ? h`${d.nom}<br />${d.clubNom || 'Sans club'} · ${date(d.date)}` : 'Aucune carrière enregistrée.', '#/continuer', 'seconde')}
+        ${entree('faBullseye', 'Défis', 'Cinq situations de départ, un objectif à tenir.', '#/defis')}
+        ${entree('faFutbol', 'Jouer un match test', 'Deux clubs, vos réglages, sans carrière.', '#/match-test')}
         ${entree('faPalette', 'Personnaliser le jeu', 'Maillots, avatars, densité.', '#/personnaliser')}
         ${entree('faEye', 'Voir l’interface', 'Aperçu de tous les écrans, à la tête de Barcelona.', '#/apercu')}
         ${entree('faGear', 'Paramètres', 'Affichage, accessibilité, sauvegardes.', '#/parametres')}

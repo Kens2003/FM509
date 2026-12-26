@@ -17,6 +17,9 @@ import {
 } from '../composants/elements.js';
 import { COLONNES, attrsJoueur, filtrePoste, auPoste } from './effectif.js';
 
+/** Dix grades, de E à A+ : la lettre et le mot disent la même chose que la couleur. */
+const MOTS = { E: 'à confirmer', D: 'modeste', C: 'solide', B: 'reconnu', A: 'd’élite' };
+export const gradeCoach = (g) => h`<span class="grade g-${g[0].toLowerCase()}"><b>${g}</b> ${MOTS[g[0]]}</span>`;
 const ONGLETS = [
   ['presentation', 'Présentation'],
   ['effectif', 'Effectif'],
@@ -43,7 +46,18 @@ export function club(ctx) {
       h`<div class="grille"><div class="c4">${carte(
         'Le club',
         fiche([
-          ['Entraîneur', c.entraineur],
+          [
+            'Entraîneur',
+            c.entraineur ? h`${c.entraineur}${c.interim ? ' (intérim)' : ''}` : c.interim ? 'Intérim' : null,
+          ],
+          ...(c.grade ? [['Grade de l’entraîneur', gradeCoach(c.grade)]] : []),
+          ...(c.jeu
+            ? [
+                ['Avec le ballon', c.jeu.attaque],
+                ['Sans le ballon', c.jeu.defense],
+                ['Système', c.jeu.formation],
+              ]
+            : []),
           ['Fondation', c.fondation],
           ['Ville', c.ville],
           ['Stade', c.stade ? `${c.stade.nom}${c.stade.capacite ? `, ${nombre(c.stade.capacite)} places` : ''}` : null],

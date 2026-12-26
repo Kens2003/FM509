@@ -18,9 +18,14 @@ import { monde, article, palmares } from './monde.js';
 import { chiffres } from './chiffres.js';
 import { manager, bilan, celebration, saisonSuivante } from './saison.js';
 import { jourDeMatch, direct, final, rapport, pageAmical } from './match.js';
+import { matchTest } from './essai.js';
+import { defis } from './defis.js';
 import { etats } from './etats.js';
 
-export const ENTREE = { intro, menu, nouvelle, continuer, personnaliser, parametres, credits, amical: pageAmical };
+export const ENTREE = {
+  ...{ intro, menu, nouvelle, continuer, defis, personnaliser, parametres, credits },
+  ...{ amical: pageAmical, 'match-test': matchTest },
+};
 export const PAGES = {
   quartier,
   calendrier,

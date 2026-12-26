@@ -20,8 +20,11 @@ import { changerDeSaison, moyennesParGroupe, saisonFinie } from '../../carriere/
 import { etatDefi, lancerDefi } from '../../carriere/defis.js';
 import { lireObjectifs, semaine } from '../../carriere/objectifs.js';
 import { changerDeClub, nomDe } from '../../carriere/banc.js';
-import { besoins } from '../../carriere/marche.js';
-import { ficheDe } from '../../carriere/joueurs.js';
+import { besoins, statutPour } from '../../carriere/marche.js';
+import * as E from '../../carriere/recruteur.js';
+import { peutPreSigner } from '../../carriere/regles.js';
+import { signature } from '../../tactique/signature.js';
+import { ageDe, ficheDe } from '../../carriere/joueurs.js';
 import { repondrePresse } from '../../carriere/vie.js';
 
 const CENT = 100;
@@ -123,6 +126,7 @@ export class SourceCarriere extends SourceBase {
     for (const x of this.clubs) {
       const c = m.clubs.get(x.id);
       Object.assign(x, { entraineur: nomDe(m, c.coach.id), interim: Boolean(c.interim), grade: c.coach.grade });
+      x.jeu = { ...T.jeu(c.coach), formation: c.coach.formation };
     }
     this.competitions = [...this.championnats, ...Object.values(m.epreuves).map((e) => T.epreuve(m, e))];
     this.joueurs = [];
@@ -153,7 +157,13 @@ export class SourceCarriere extends SourceBase {
     this.finances = T.finances(m);
     this.semaine = semaine(m);
     this.objectifs = m.moi ? lireObjectifs(m) : [];
-    this.academie = [];
+    /* jeunes formés chez nous : arrivés pendant la carrière, encore au club et âgés de 21 ans au plus */
+    this.academie = m.moi
+      ? m
+          .effectif(m.moi)
+          .filter((j) => j.jeuneDuClub === m.moi && ageDe(j, m.date) <= 21)
+          .map((j) => this.joueur(j.id))
+      : [];
     this.medical = this.effectif()
       .filter((j) => j.blessure)
       .map((j) => ({
@@ -250,6 +260,13 @@ export class SourceCarriere extends SourceBase {
             };
           }),
       );
+  }
+  /** Les plans viennent du monde : l'adversaire joue ce match comme il jouerait les autres. */
+  plansAdverses(m) {
+    return this.monde.plans(m);
+  }
+  regleDuMatch(m) {
+    return this.monde.regleDe(m) ?? {};
   }
   compteRendu(m) {
     if (this.relus.has(m.id)) return this.relus.get(m.id);
@@ -358,6 +375,39 @@ export class SourceCarriere extends SourceBase {
   destinations(id) {
     return N.destinations(this.monde, id);
   }
+  /* ----- Recruteurs : ce qui est inconnu le reste jusqu'à une observation ----- */
+  interet(id) {
+    return this.memo(`interet${id}`, () => {
+      const j = this.monde?.joueurs.get(id);
+      return j ? E.interetConnu(this.monde, j) : null;
+    });
+  }
+  observation(id) {
+    const m = this.monde,
+      j = m?.moi && m.joueurs.get(id);
+    if (!j || j.clubId === m.moi) return null;
+    const r = E.renseignement(m, j);
+    return { ...r, nom: E.NIVEAUX[r.niveau], prix: j.clubId ? E.fourchette(m, j).map(R.enEuros) : null };
+  }
+  /** Rôle qu'il aurait chez nous aujourd'hui, d'après la concurrence. */
+  statutPrevu(id) {
+    const m = this.monde,
+      j = m?.moi && m.joueurs.get(id);
+    return j ? statutPour(m, j, m.moi) : null;
+  }
+  signature(id) {
+    const j = this.monde?.joueurs.get(id);
+    return j ? signature(j.notes, j.poste) : null;
+  }
+  /** Vrai si le joueur peut signer sans indemnité : libre, ou à moins de six mois de la fin de son contrat. */
+  libreDeSigner(id) {
+    const j = this.monde?.joueurs.get(id);
+    return Boolean(j && peutPreSigner(j, this.date));
+  }
+  /** Saisons archivées pour le musée, la plus récente en premier. */
+  get musee() {
+    return this.memo('musee', () => C.musee(this.monde));
+  }
   /** Prochaine ouverture ou fermeture du marché, en clair. */
   get marche() {
     return this.monde?.moi ? this.monde.horizon(this.monde.moi) : null;
@@ -463,6 +513,8 @@ export class SourceCarriere extends SourceBase {
         return this.marche.ouvert ? null : 'Le marché est fermé : le prêt est impossible à cette date.';
       case 'rappel':
         return N.refusRappel(m, x.joueurId);
+      case 'suivre':
+        return E.refusSuivi(m, x.joueurId);
       default:
         return NON_INTEGRE;
     }
@@ -535,6 +587,9 @@ export class SourceCarriere extends SourceBase {
         break;
       case 'rappel':
         N.rappeler(m, x.joueurId);
+        break;
+      case 'suivre':
+        E.suivre(m, x.joueurId);
         break;
     }
     /* une composition ne change rien au monde : inutile de tout relire */
