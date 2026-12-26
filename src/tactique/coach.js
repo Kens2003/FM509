@@ -1,0 +1,264 @@
+/**
+ * L'entraîneur dirigé par le jeu. Son caractère reste caché : l'écran ne montre que ses décisions et leur raison.
+ * Les mêmes fonctions servent au calcul rapide et au direct. Aucun accès à la page ; le hasard vient d'une graine.
+ */
+import { generateur } from '../donnees/services/hasard.js';
+import { FORMATIONS } from './formations.js';
+import { aptitudeAu, choisirBanc, familiarite, meilleurOnze } from './onze.js';
+import { consignesDe } from './styles.js';
+
+export const GRADES = ['E', 'E+', 'D', 'D+', 'C', 'C+', 'B', 'B+', 'A', 'A+'];
+const borner = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
+
+/** Ce que cherche un entraîneur selon son jeu avec ballon : poussée vers l'audace et la patience. */
+const TEMPERAMENT = {
+  possession: [4, 14],
+  transitions: [10, -6],
+  ailes: [6, 0],
+  direct: [6, -8],
+  equilibre: [0, 6],
+};
+const FAMILLES = {
+  ...{ passesCourtes: 'possession', position: 'possession', patiente: 'possession', combine: 'possession' },
+  ...{ relance: 'possession', possessionVerticale: 'possession', vertical: 'transitions', contre: 'transitions' },
+};
+const DE_BASE = {
+  possession: ['position', 'chasse'],
+  pressing: ['transitions', 'chasse'],
+  contre: ['contre', 'blocBas'],
+  direct: ['direct', 'medianCompact'],
+  equilibre: ['equilibre', 'blocMedian'],
+};
+/**
+ * `profil` : ligne du catalogue importé, ou null. `defaut` : { formation, style } de la base. Rend un entraîneur
+ * complet ; les traits sont tirés de son identifiant, donc toujours les mêmes.
+ */
+export function creerCoach(id, profil = null, defaut = {}) {
+  const R = generateur(id, 'caractere'),
+    [a, d] = profil ? [profil.attaque, profil.defense] : (DE_BASE[defaut.style] ?? DE_BASE.equilibre),
+    [audace, patience] = TEMPERAMENT[FAMILLES[a] ?? a] ?? [0, 0],
+    trait = (pousse = 0) => Math.round(borner(20 + R() * 60 + pousse, 5, 95)),
+    connue = (f) => (FORMATIONS[f] ? f : null),
+    formation = connue(profil?.formation) ?? connue(defaut.formation) ?? '4-2-3-1';
+  return {
+    id,
+    attaque: a,
+    defense: d,
+    formation,
+    variante: connue(profil?.variante) ?? (formation === '4-3-3' ? '4-2-3-1' : '4-3-3'),
+    grade: profil?.grade ?? 'C',
+    audace: trait(audace),
+    souplesse: trait(),
+    jeunes: trait(),
+    patience: trait(patience),
+    maitrise: 70,
+  };
+}
+
+/** Poids du choix d'avant-match, en part de la note. */
+export const POIDS_CHOIX = {
+  role: 0.3,
+  physique: 0.2,
+  opposition: 0.2,
+  familiarite: 0.15,
+  forme: 0.1,
+  rotation: 0.05,
+};
+/** Ce que l'adversaire demande à chaque poste, de -1 à 1, d'après son plan connu. */
+function besoins(adverse) {
+  if (!adverse) return {};
+  const c = adverse.consignes,
+    ailes = (c.largeur - 50) / 50,
+    axe = -ailes,
+    haut = (c.hauteur - 50) / 50;
+  return { DD: ailes, DG: ailes, DC: axe * 0.6, MDC: axe, BU: haut, AD: haut, AG: haut, MC: (c.pression - 50) / 100 };
+}
+const QUALITE = { DD: 'defense', DG: 'defense', DC: 'defense', MDC: 'defense' };
+
+/**
+ * Choix d'avant-match : onze légal, banc, formation et consignes. `effectif` : joueurs disponibles, avec
+ * { cond, forme, charge, age } sur 100 en plus des champs de `onze.js`. `importance` : 0 (peut tourner) à 1.
+ */
+export function preparer(coach, effectif, { adverse = null, importance = 0.6, cle = [], forces = {} } = {}) {
+  const R = generateur(coach.id, ...cle, 'avant-match'),
+    demande = besoins(adverse),
+    alea = new Map(effectif.map((j) => [j.id, R() * 0.6]));
+  const valeur = (j, poste) => {
+    const role = aptitudeAu(j, poste),
+      cond = j.cond ?? 95,
+      /* sous 70, le risque physique pèse bien plus que quelques points de note */
+      physique = cond < 70 ? cond - (70 - cond) * 1.5 : cond,
+      utile = QUALITE[poste] ? (j.defense ?? role) : (j.vitesse ?? role),
+      opposition = role + (demande[poste] ?? 0) * (utile - role) * 0.5,
+      jeune = (j.age ?? 26) < 21 ? (coach.jeunes - 50) / 12 : 0,
+      rotation = 100 - (j.charge ?? 0) * (1.4 - importance);
+    return (
+      /* le rôle compte pour toute la différence de niveau, sinon la fraîcheur ferait seule l'équipe */
+      POIDS_CHOIX.role * (role * 2.6 + jeune) +
+      POIDS_CHOIX.physique * physique +
+      POIDS_CHOIX.opposition * opposition * 1.6 +
+      POIDS_CHOIX.familiarite * familiarite(j, poste) +
+      POIDS_CHOIX.forme * (j.forme ?? 60) +
+      POIDS_CHOIX.rotation * rotation +
+      (j.priorite ?? 0) +
+      alea.get(j.id)
+    );
+  };
+  /* la formation préférée, sa variante, et rien d'autre avant le match : un entraîneur garde son identité */
+  const options = [...new Set([coach.formation, coach.variante])].map((formation, i) => {
+    const onze = meilleurOnze(effectif, formation, valeur);
+    return { formation, onze, note: onze.reduce((s, x) => s + x.v, 0) / 11 - i * (4 - coach.souplesse / 40) };
+  });
+  options.sort((a, b) => b.note - a.note);
+  const { formation, onze } = options[0],
+    consignes = consignesDe(coach.attaque, coach.defense),
+    ecart = (forces.nous ?? 0) - (forces.eux ?? 0);
+  /* face à plus fort, on resserre et on recule ; face à plus faible, on ose un peu plus */
+  const pas = borner(ecart, -8, 8) * (0.6 + coach.souplesse / 125);
+  consignes.hauteur = borner(consignes.hauteur + pas * 1.2, 10, 92);
+  consignes.pression = borner(consignes.pression + pas, 10, 95);
+  consignes.compacite = borner(consignes.compacite - pas * 0.8, 25, 95);
+  consignes.soutien = borner(consignes.soutien + pas * 0.6, 10, 98);
+  return {
+    formation,
+    onze: onze.map(({ poste, j }) => ({ poste, j })),
+    banc: choisirBanc(effectif, onze, 12, (j) => (j.moy ?? 60) + (j.cond ?? 90) / 12),
+    consignes: Object.fromEntries(Object.entries(consignes).map(([k, v]) => [k, Math.round(v)])),
+    raison:
+      formation === coach.formation
+        ? 'Formation habituelle'
+        : `Le ${formation} convient mieux aux joueurs disponibles aujourd’hui`,
+  };
+}
+
+const OFFENSIF = {
+  '4-2-3-1': '4-2-4',
+  '4-3-3': '4-2-4',
+  '4-4-2': '4-2-4',
+  '4-1-4-1': '4-3-3 offensif',
+  '4-5-1': '4-2-3-1',
+  '4-3-3 offensif': '4-2-4',
+  '4-4-1-1': '4-2-4',
+  '4-4-2 losange': '4-2-4',
+  '4-3-2-1': '4-2-4',
+  '3-5-2': '3-4-3',
+  '3-4-2-1': '3-4-3',
+  '5-3-2': '3-5-2',
+  '5-4-1': '3-4-3',
+  '3-4-3': '4-2-4',
+};
+const DEFENSIF = {
+  '4-2-3-1': '4-5-1',
+  '4-3-3': '4-1-4-1',
+  '4-3-3 offensif': '4-1-4-1',
+  '4-2-4': '4-4-2',
+  '4-4-2': '4-5-1',
+  '4-4-1-1': '4-5-1',
+  '4-1-4-1': '5-4-1',
+  '4-5-1': '5-4-1',
+  '4-4-2 losange': '4-1-4-1',
+  '4-3-2-1': '4-5-1',
+  '3-4-3': '5-4-1',
+  '3-5-2': '5-3-2',
+  '3-4-2-1': '5-4-1',
+  '5-3-2': '5-4-1',
+};
+/** Délai minimal entre deux décisions, en minutes de jeu. */
+export const REPOS_DECISION = 9;
+
+/**
+ * Relecture du match à un arrêt utile. `situation` : { minute, ecart (nos buts moins les leurs), formation, hommes,
+ * hommesAdverses, coteFaible ('DD' | 'DG' | null), danger (0 à 1, menace subie), derniere (minute), blesses, enjeu }.
+ * Rend { type: 'conserver' | 'cote' | 'bloc' | 'systeme', formation?, consignes?, motif }.
+ */
+export function relire(coach, s, cle = []) {
+  const R = generateur(coach.id, ...cle, s.minute, s.ecart, 'relecture'),
+    audace = coach.audace + (s.enjeu ?? 0) * 10,
+    reste = 90 - Math.min(90, s.minute),
+    options = [];
+  if (s.derniere !== undefined && s.derniere !== null && s.minute - s.derniere < REPOS_DECISION)
+    return { type: 'conserver', motif: 'Le dernier changement est trop récent.' };
+  const ajouter = (type, gain, motif, plus = {}) => options.push({ type, gain: gain + R() * 0.8, motif, ...plus });
+  const tard = borner((s.minute - 50) / 40, 0, 1);
+  if (s.hommes < 11 && s.formation !== '4-4-1-1')
+    ajouter('bloc', 9, 'À dix, resserrer les lignes.', { consignes: { hauteur: -15, compacite: 15, pression: -15 } });
+  if (s.ecart < 0) {
+    ajouter(
+      'systeme',
+      -s.ecart * 3 + tard * 7 + (audace - 50) * 0.16,
+      'Mené au score : ajouter un joueur devant malgré l’espace laissé derrière.',
+      { formation: OFFENSIF[s.formation], consignes: { tempo: 12, verticalite: 10, hauteur: 8 } },
+    );
+    ajouter('bloc', 2 + tard * 4 + (audace - 50) * 0.05, 'Mené au score : avancer le bloc et accélérer.', {
+      consignes: { hauteur: 12, pression: 12, tempo: 10 },
+    });
+  }
+  if (s.ecart > 0 && s.minute >= 65)
+    ajouter(
+      s.ecart === 1 && audace < 45 ? 'systeme' : 'bloc',
+      2 + tard * 6 + (50 - audace) * 0.12,
+      'Protéger l’avantage : bloc plus bas et plus serré.',
+      {
+        ...(s.ecart === 1 && audace < 45 ? { formation: DEFENSIF[s.formation] } : {}),
+        consignes: { hauteur: -14, compacite: 10, tempo: -10, soutien: 5 },
+      },
+    );
+  if (s.coteFaible)
+    ajouter(
+      'cote',
+      4 + (s.danger ?? 0.4) * 6 + (50 - audace) * 0.06,
+      s.coteFaible === 'DG'
+        ? 'Le côté gauche souffre : le renforcer sans tout changer.'
+        : 'Le côté droit souffre : le renforcer sans tout changer.',
+      { cote: s.coteFaible, consignes: { compacite: 6 } },
+    );
+  const mieux = options
+      .filter((o) => o.type !== 'systeme' || o.formation)
+      .sort((a, b) => b.gain - a.gain || (a.type < b.type ? -1 : 1))[0],
+    /* un entraîneur patient attend une raison plus forte ; en fin de match, on hésite moins */
+    seuil = 4.5 + coach.patience / 25 - coach.souplesse / 40 - (reste < 20 ? 1.5 : 0);
+  if (!mieux || mieux.gain < seuil) return { type: 'conserver', motif: 'Le plan donne satisfaction.' };
+  return mieux;
+}
+export const appliquerDelta = (consignes, delta = {}) => ({
+  ...consignes,
+  ...Object.fromEntries(Object.entries(delta).map(([k, v]) => [k, Math.round(borner(consignes[k] + v, 5, 97))])),
+});
+
+/** Règles de remplacement communes à tous les matchs de clubs du jeu. */
+export const REMPLACEMENTS = { max: 5, fenetres: 3, banc: 12, prolongation: { max: 1, fenetres: 1 } };
+
+/**
+ * Remplacements souhaités à un arrêt : les plus fatigués, les avertis, puis un renfort si l'équipe est menée.
+ * `terrain` : [{ poste, j, energie, jaunes }]. `banc` : joueurs. Rend [{ sort, entre, motif }].
+ */
+export function remplacements(coach, { terrain, banc, minute, ecart, reste, cle = [], forces = false }) {
+  if (!reste || (!forces && minute < 45)) return [];
+  const R = generateur(coach.id, ...cle, minute, 'changements'),
+    libres = [...banc],
+    r = [];
+  const envie = (x) =>
+    (100 - x.energie) * 0.9 +
+    x.jaunes * 14 +
+    (ecart < 0 && ['DM', 'MDC', 'DC'].includes(x.poste) ? 4 : 0) +
+    (minute - 60) * 0.35 +
+    R() * 6 -
+    (x.poste === 'G' ? 200 : 0);
+  for (const x of [...terrain].map((y) => ({ y, e: envie(y) })).sort((a, b) => b.e - a.e)) {
+    if (r.length >= Math.min(reste, minute < 60 ? 1 : 2) || x.e < 34) break;
+    const { poste, j } = x.y,
+      actuel = aptitudeAu(j, poste) * (0.8 + x.y.energie / 500),
+      choix = libres
+        .filter((b) => (b.poste === 'GK') === (poste === 'G'))
+        .map((b) => ({ b, v: aptitudeAu(b, poste) * (0.9 + (b.cond ?? 95) / 1000) + (coach.jeunes - 50) / 40 }))
+        .sort((a, b) => b.v - a.v)[0];
+    if (!choix || choix.v < actuel - 7) continue;
+    libres.splice(libres.indexOf(choix.b), 1);
+    r.push({
+      sort: x.y,
+      entre: choix.b,
+      motif: x.y.jaunes ? 'Il est averti.' : x.y.energie < 60 ? 'Il est fatigué.' : 'Apporter de la fraîcheur.',
+    });
+  }
+  return r;
+}

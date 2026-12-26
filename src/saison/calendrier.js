@@ -66,8 +66,11 @@ function dateComplete(d) {
   return x;
 }
 
-/** Les week-ends retenus, puis les mercredis nécessaires, dans l'ordre. */
-export function creneaux(debut, fin, n) {
+/**
+ * Les week-ends retenus, puis les mercredis nécessaires, dans l'ordre. `prises` : lundis des semaines déjà occupées
+ * par une coupe ; elles ne servent qu'en dernier recours.
+ */
+export function creneaux(debut, fin, n, prises = new Set()) {
   /* samedi du week-end qui contient la date, du vendredi au lundi */
   const j = jourSemaine(debut),
     premier = ajouterJours(debut, j === 0 ? -2 : 5 - j),
@@ -96,7 +99,9 @@ export function creneaux(debut, fin, n) {
   const r = l.map((date) => ({ date, semaine: false })),
     manque = n - l.length;
   if (manque > 0) {
-    const semaines = l.slice(1, -2).filter((d) => l.includes(ajouterJours(d, 7)));
+    const toutes = l.slice(1, -2).filter((d) => l.includes(ajouterJours(d, 7))),
+      libres = toutes.filter((d) => !prises.has(ajouterJours(d, 2))),
+      semaines = libres.length >= manque ? libres : toutes;
     if (semaines.length < manque) throw new Error('Pas assez de dates entre le début et la fin du championnat.');
     for (let k = 0; k < manque; k++) {
       const d = semaines[Math.floor(((k + 0.5) * semaines.length) / manque)];
@@ -108,7 +113,7 @@ export function creneaux(debut, fin, n) {
 const HEURES = { 4: ['20:45'], 5: ['15:00', '17:00', '19:00', '21:00'], 6: ['13:00', '15:00', '17:00', '20:45'] };
 
 /** Toutes les rencontres, dans l'ordre des journées. */
-export function creerCalendrier({ id, clubs, debut, fin, journees }, graine, stadeDe = () => null) {
+export function creerCalendrier({ id, clubs, debut, fin, journees }, graine, stadeDe = () => null, prises) {
   const n = clubs.length;
   if (n < 2 || n % 2 || journees !== 2 * (n - 1))
     throw new Error(`Format non pris en charge : ${n} clubs, ${journees} journées`);
@@ -117,7 +122,7 @@ export function creerCalendrier({ id, clubs, debut, fin, journees }, graine, sta
     aller = tours(n),
     toutes = [...aller, ...aller.map((t) => t.map(([a, b]) => [b, a]))],
     terme = dateComplete(fin),
-    dates = creneaux(debut, terme, journees);
+    dates = creneaux(debut, terme, journees, prises);
   return toutes.flatMap((paires, k) => {
     const { date, semaine } = dates[k],
       fermeture = k === journees - 1,

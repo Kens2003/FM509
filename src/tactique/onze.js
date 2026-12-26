@@ -139,3 +139,31 @@ export function choisirBanc(joueurs, onze, n = 12, valeur = null) {
   return banc;
 }
 export const ligneDe = (poste) => POSTES_BASE[poste].ligne;
+
+/** Places retirées en premier quand il manque un homme : on garde la défense et un point d'appui devant. */
+const RETRAITS = ['MOC', 'BU', 'AG', 'AD', 'MC', 'MG', 'MD', 'MDC', 'DC', 'DG', 'DD'];
+/** Places d'une formation pour `n` joueurs de champ au plus, gardien compris dans le total. */
+export function placesPour(formation, n = 11) {
+  const l = FORMATIONS[formation].postes.map((p, rang) => ({ ...p, rang }));
+  while (l.length > n) {
+    const compte = (p) => l.filter((x) => x.poste === p).length,
+      /* le dernier buteur et le dernier central ne partent qu'à la fin */
+      p = RETRAITS.find((x) => compte(x) > (x === 'BU' ? 1 : x === 'DC' ? 2 : 0));
+    const i = l.findIndex((x) => x.poste === p);
+    l.splice(i < 0 ? l.length - 1 : i, 1);
+  }
+  return l;
+}
+/** Répartit des joueurs déjà sur le terrain dans une formation, sans en ajouter ni en perdre. */
+export function redistribuer(joueurs, formation, valeur = aptitudeAu) {
+  const places = placesPour(formation, joueurs.length),
+    gardien = joueurs.find((j) => j.poste === 'GK') ?? joueurs[0],
+    champ = joueurs.filter((j) => j !== gardien),
+    champPlaces = places.filter((p) => p.poste !== 'G');
+  if (!champ.length) return [{ ...places[0], j: gardien }];
+  const c = affecter(champPlaces.map((p) => champ.map((j) => valeur(j, p.poste) + familiarite(j, p.poste) / 10)));
+  return [
+    { ...places.find((p) => p.poste === 'G'), j: gardien },
+    ...champPlaces.map((p, i) => ({ ...p, j: champ[c[i]] })),
+  ];
+}
