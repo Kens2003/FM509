@@ -49,7 +49,7 @@ export function separer(m, c, motif) {
     maitrise: Math.max(40, ancien.maitrise - 10),
   };
   vie.banc(m, c, 'depart', { nom: nomDe(m, ancien.id), motif });
-  if (m.moi && c.ligue) vie.proposerPoste(m, c);
+  if (c.ligue) vie.proposerPoste(m, c);
 }
 export const nomDe = (m, id) =>
   id === 'moi'

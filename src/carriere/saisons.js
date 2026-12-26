@@ -4,7 +4,7 @@
  * la page.
  */
 import { ajouterJours } from '../donnees/services/calculAge.js';
-import { moyenne } from '../donnees/services/calculMoyenne.js';
+import { deplier } from '../donnees/configuration/attributs.js';
 import { estimerPotentiel } from '../donnees/services/calculPotentiel.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { EXTERNES, inventer, noter, reserve } from '../competitions/externes.js';
@@ -12,10 +12,13 @@ import { creerBarrage, creerEpreuves } from '../competitions/epreuves.js';
 import { COUPES, EUROPE, PARTICIPANTS_2026 } from '../competitions/formats.js';
 import { classerPhase } from '../competitions/tirage.js';
 import { classer } from '../saison/classement.js';
+import { moyenne } from '../donnees/services/calculMoyenne.js';
+import { etatDefi, minutesJeune } from './defis.js';
 import * as J from './joueurs.js';
 import { statutPour } from './marche.js';
 import { nouvelExercice } from './finances.js';
 import { bilanEntraineurs } from './banc.js';
+import { fixerObjectifs } from './objectifs.js';
 import * as vie from './vie.js';
 
 export const PREMIER_JEUNE = 50000001;
@@ -42,7 +45,7 @@ export function ouvrirPhase(m) {
   for (const [pays, [un, deux]] of Object.entries(divisionsDe(m))) barrages(m, pays, un, deux);
 }
 function ouvrir(m, participants) {
-  m.saison = m.creerSaison();
+  m.saison = m.creerSaison(m.ancienne ?? null);
   for (const id of EUROPE)
     for (const c of participants.europe[id])
       if (!m.clubs.has(c)) {
@@ -247,6 +250,13 @@ export function qualifies(m) {
   return r;
 }
 
+const GROUPES = Object.values(deplier(Array.from({ length: 58 }, (_, i) => i)))
+  .slice(0, 3)
+  .map((g) => Object.values(g));
+/** Moyennes technique, physique et mentale, au dixième. */
+export const moyennesParGroupe = (notes) =>
+  GROUPES.map((g) => Math.round((10 * g.reduce((s, i) => s + notes[i], 0)) / g.length) / 10);
+
 /** Fait du bilan sportif une archive compacte, sans garder les 4 000 matchs. */
 function archiver(m) {
   const stats = new Map(),
@@ -300,6 +310,26 @@ function archiver(m) {
       finaliste: e.finaliste,
     })),
     joueurs,
+    demies: Object.fromEntries(
+      EUROPE.map((id) => [
+        id,
+        [
+          ...new Set(
+            m.saison.autres
+              .filter((x) => x.comp === id && /^Demi|^Finale/.test(x.tour ?? ''))
+              .flatMap((x) => [x.dom, x.ext]),
+          ),
+        ],
+      ]),
+    ),
+    ...(m.moi
+      ? {
+          caisse: m.clubs.get(m.moi).fin.caisse,
+          minutesJeune: minutesJeune(m, joueurs, m.moi),
+          /* moyennes de l'effectif, pour les courbes de progression */
+          effectif: Object.fromEntries(m.effectif(m.moi).map((j) => [j.id, moyennesParGroupe(j.notes)])),
+        }
+      : {}),
   };
 }
 
@@ -367,6 +397,8 @@ export function changerDeSaison(m) {
     },
     divisions = divisionsTriees(m, ordre);
   ouvrir(m, { europe, divisions, supercoupes: supercoupes(divisions, coupes, supers) });
+  fixerObjectifs(m);
+  etatDefi(m);
   vie.nouvelleSaison(m);
   return archive;
 }

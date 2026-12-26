@@ -5,12 +5,14 @@
 import { stockage } from './stockage.js';
 
 export const FORMAT = 'fm509-carriere';
-export const VERSION = 2;
+export const VERSION = 3;
 export const DEBUT = { saison: '2026-2027', date: '2026-07-01' };
 /** MIGRATIONS[n] transforme une copie de la version n en version n + 1. */
 const MIGRATIONS = {
   /* 1 → 2 : la saison (calendrier et résultats) entre dans la sauvegarde. Elle est créée à l'ouverture. */
   1: (s) => ({ ...s, donnees: { ...(s.donnees ?? {}), saison: null } }),
+  /* 2 → 3 : tout le monde de la carrière est sauvegardé. L'ancienne saison sert à le reconstruire à l'ouverture. */
+  2: (s) => ({ ...s, donnees: { ...(s.donnees ?? {}), monde: null } }),
 };
 
 export class ErreurSauvegarde extends Error {}
@@ -62,7 +64,7 @@ export function analyser(texte) {
 const cleDe = (id) => `carriere.${id}`;
 const nouvelId = () => Date.now().toString(36) + '-' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
 
-export function creer({ manager, clubId = null, clubNom = null }) {
+export function creer({ manager, clubId = null, clubNom = null, defi = null }) {
   const e = erreursManager(manager);
   if (Object.keys(e).length) refuser(Object.values(e)[0]);
   const s = {
@@ -77,7 +79,7 @@ export function creer({ manager, clubId = null, clubNom = null }) {
     creeLe: Date.now(),
     sauveLe: 0,
     tempsJeu: 0,
-    donnees: {},
+    donnees: defi ? { defi } : {},
   };
   return ecrire(s);
 }

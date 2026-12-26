@@ -1,0 +1,133 @@
+/**
+ * Traduit le monde de la carrière (src/carriere, centimes, codes de la base) vers ce que les écrans savent lire (euros,
+ * codes de l'interface). Lecture seule : le potentiel, l'intérêt et les notes cachées ne passent jamais ici.
+ */
+import * as R from './raccordement.js';
+import { ageDe, ficheDe, statut, valeurDe } from '../../carriere/joueurs.js';
+import { deplacerAnnee } from '../../carriere/monde.js';
+import { ligneCompetition } from '../../carriere/competitions.js';
+
+const euros = R.enEuros;
+/** Joueur affiché. Ses qualités ne sont relues que si elles ont changé. */
+export function joueur(m, j, ancien = null) {
+  let u = ancien;
+  if (!u || u.notes !== j.notes) {
+    const f = ficheDe(j, m.fiches.get(j.id) ?? null, m.date),
+      n = R.joueur(f, null, m.date);
+    u = Object.assign(ancien ?? {}, n);
+    Object.defineProperty(u, 'notes', { value: j.notes, writable: true, configurable: true, enumerable: false });
+  }
+  return rafraichir(m, j, u);
+}
+const vide = (o) => !Object.keys(o).length;
+export function rafraichir(m, j, u) {
+  Object.assign(u, {
+    ...{ clubId: j.clubId, numero: j.numero, age: ageDe(j, m.date), condition: Math.round(j.cond) },
+    ...{ enPret: Boolean(j.pret), proprietaireId: j.pret ? j.proprietaireId : null, blessure: j.blessure },
+    ...{ surListe: j.liste, valeur: euros(valeurDe(j, m.date)) },
+    suspendu: vide(j.suspensions) ? null : { ...j.suspensions },
+    contrat: j.contrat && {
+      ...{
+        debut: j.contrat.debut,
+        fin: j.contrat.fin,
+        salaire: euros(j.contrat.salaire),
+        prime: euros(j.contrat.prime),
+      },
+      ...{ liberation: euros(j.contrat.clause) ?? 0, statut: j.contrat.statut ? statut(j.contrat.statut).nom : null },
+      statutId: j.contrat.statut,
+    },
+    pret: j.pret && {
+      ...{ fin: j.pret.fin, option: euros(j.pret.option), obligation: Boolean(j.pret.obligation), part: j.pret.part },
+      rappel: Boolean(j.pret.rappel),
+    },
+    minutesClub: j.minutes,
+    matchsClub: j.matchsEquipe,
+  });
+  return u;
+}
+export const club = (m, c, stades) => {
+  const u = R.club(c.fiche, stades);
+  return Object.assign(u, { comp: c.ligue, eligible: Boolean(c.ligue) });
+};
+/** Championnat de la saison en cours, avec ses clubs du moment. */
+export function championnat(m, id, nomDe) {
+  const e = m.edition(id),
+    n = m.annee - 2026,
+    d = (x) => deplacerAnnee(x, n);
+  return {
+    ...R.competition(m.base.championnats.get(id), {
+      ...{ ...e, dateDebut: d(e.dateDebut), dateFin: d(e.dateFin), saison: `${m.annee}-${m.annee + 1}` },
+      transferts: Object.fromEntries(
+        Object.entries(e.transferts ?? {}).map(([k, l]) => [k, l.map((x) => `${+x.slice(0, 4) + n}${x.slice(4)}`)]),
+      ),
+      clubs: [...m.divisions[id]].sort((a, b) => nomDe(a).localeCompare(nomDe(b), 'fr')),
+    }),
+  };
+}
+const ZONES_EUROPE = [
+  [1, 8, 'Huitièmes de finale', 'zone-a'],
+  [9, 24, 'Barrages', 'zone-b'],
+  [25, 36, 'Éliminé', 'zone-r'],
+];
+export const epreuve = (m, e) => ({
+  ...{ id: e.id, nom: e.nom, court: e.nom, pays: R.codePays(e.pays), type: e.type === 'europe' ? 'europe' : 'coupe' },
+  ...{
+    genre: e.type,
+    niveau: null,
+    saison: `${m.annee}-${m.annee + 1}`,
+    clubs: [...e.clubs, ...(e.contre ? [e.contre] : [])],
+  },
+  ...{ zones: e.type === 'europe' ? ZONES_EUROPE : [], ...ligneCompetition(e) },
+});
+export const offre = (o) => ({
+  ...{ id: o.id, sens: o.sens, joueurId: o.joueurId, clubId: o.clubId, type: o.type, statut: o.statut, etape: o.etape },
+  ...{ montant: euros(o.montant), bonus: euros(o.bonus), option: euros(o.option || null), date: o.date },
+  ...{ echeance: o.echeance, tour: o.tour, contre: euros(o.contre ?? null), arrivee: o.arrivee ?? null },
+  ...{ echangeId: o.echangeId ?? null, optionDemandee: euros(o.optionDemandee ?? null) },
+  historique: o.historique.map((x) => ({
+    ...{ date: x.date, par: x.par === 'joueur' ? 'eux' : x.par, joueur: x.par === 'joueur' },
+    ...{ montant: euros(x.montant ?? null), bonus: euros(x.bonus ?? 0) },
+    texte: x.texte && x.montant ? `${x.texte} (${R.enEuros(x.montant).toLocaleString('fr-FR')} €)` : x.texte,
+  })),
+});
+export const transfert = (t) => ({
+  ...{ id: t.id, joueurId: t.joueurId, date: t.date, de: t.de, vers: t.vers, montant: euros(t.montant), type: t.type },
+  saison: `${t.annee}-${t.annee + 1}`,
+});
+export function finances(m) {
+  const c = m.clubs.get(m.moi),
+    f = c?.fin;
+  if (!f) return null;
+  const total = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, euros(v)])),
+    debut = `${m.annee}-07`,
+    mois = f.mois
+      .filter((x) => x.mois >= debut)
+      .map((x) => ({
+        ...{ mois: `${x.mois}-01`, recettes: total(x.recettes), depenses: total(x.depenses) },
+        ...{ totalR: euros(x.totalR), totalD: euros(x.totalD), tresorerie: euros(x.tresorerie) },
+      })),
+    futurs = m.futurs.filter((x) => x.vers === m.moi).reduce((s, x) => s + (x.salaire ?? 0), 0);
+  return {
+    mois: mois.length ? mois : null,
+    tresorerie: euros(f.caisse),
+    /* budget restant + dépensé = budget de départ, ventes réinvesties comprises */
+    transferts: { initial: euros(f.budget + f.depense), utilise: euros(f.depense), engage: euros(f.engage) },
+    salaires: { plafond: euros(f.plafond), utilise: euros(m.masse(m.moi)), engage: euros(futurs) },
+    echeances: f.echeances.map(([date, v, motif]) => ({ date, montant: euros(v), motif })),
+    recettes: total(f.recettes),
+    totalR: euros(f.revenus),
+    totalD: euros(f.charges + m.masse(m.moi)),
+    responsable: 'le directeur financier',
+  };
+}
+/** Titres d'avant la carrière que la base connaît pour les coupes. */
+export function anciensTitres(m, epreuves, avant) {
+  const r = [];
+  for (const { id, titres } of epreuves)
+    for (const c of m.clubs.values())
+      for (const t of titres)
+        for (const saison of c.fiche.palmares?.[t] ?? [])
+          if (saison < avant && saison >= '2000' && !r.some((x) => x.id === `${id}-${saison}`))
+            r.push({ id: `${id}-${saison}`, comp: id, saison, clubId: c.id, finalisteId: null });
+  return r;
+}

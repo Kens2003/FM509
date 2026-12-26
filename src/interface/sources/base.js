@@ -26,11 +26,14 @@ export async function cataloguer(base) {
 /** Une ouverture ratée n'est pas gardée : le prochain essai recommence. */
 export function ouvrir() {
   ouverture ??= (async () => {
-    const { ouvrirBase } = await import('../../donnees/services/lecteurNavigateur.js'),
+    const [{ ouvrirBase }, { default: profils }] = await Promise.all([
+        import('../../donnees/services/lecteurNavigateur.js'),
+        import('../../donnees/coachs/profils.json'),
+      ]),
       base = await ouvrirBase(),
       catalogue = await cataloguer(base);
     BASE = catalogue;
-    return { base, catalogue };
+    return { base, catalogue, profils };
   })().catch((e) => {
     ouverture = null;
     throw e;

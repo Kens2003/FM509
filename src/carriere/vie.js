@@ -113,7 +113,8 @@ export function banc(m, c, quoi, { nom: qui, motif }) {
 export function proposerPoste(m, c) {
   const moi = m.clubs.get(m.moi),
     R = generateur(m.graine, c.id, m.date, 'poste');
-  if (!moi || Math.abs(c.niveau - moi.niveau) > 6 || R() > 0.3) return;
+  /* sans club, on commence par des équipes plus modestes */
+  if (moi ? Math.abs(c.niveau - moi.niveau) > 6 || R() > 0.3 : c.niveau > 74) return;
   if (m.messages.some((x) => x.decision?.poste && !x.decision.reponse)) return;
   poster(m, {
     ...{ type: 'club', de: c.nom, objet: `${c.nom} vous propose son banc` },
@@ -127,9 +128,9 @@ export function proposerPoste(m, c) {
         {
           id: 'accepter',
           nom: 'Accepter',
-          confirmer: `Vous quittez votre club pour ${c.nom}. Cette décision est définitive.`,
+          confirmer: `Vous rejoignez ${c.nom}. Cette décision est définitive.`,
         },
-        { id: 'refuser', nom: 'Refuser', confirmer: 'Vous restez dans votre club.' },
+        { id: 'refuser', nom: 'Refuser', confirmer: 'Vous déclinez la proposition.' },
       ],
     },
   });

@@ -17,6 +17,8 @@ import { forceClub } from './force.js';
 import { cloturerMois, creerFinances, echeancesDuJour, liberer, payer, reserver } from './finances.js';
 import * as J from './joueurs.js';
 import { jourDeMarche, statutPour } from './marche.js';
+import { prendreClub } from './defis.js';
+import { fixerObjectifs } from './objectifs.js';
 import { controler, horizon, peutEnregistrer } from './regles.js';
 import * as negociations from './negociations.js';
 import * as vie from './vie.js';
@@ -40,9 +42,20 @@ export const deplacerAnnee = (d, n) =>
 export class Monde {
   /**
    * `base` : base de données dont les dix championnats sont chargés. `contrats` : Map joueur → contrat de la base.
+   * `ancienne` : saison d'une sauvegarde d'avant les coupes ; ses résultats sont gardés, voir `rattraper`.
    * `profils` : catalogue des entraîneurs. `etat` : ce que donnait `enregistrer()`, ou null pour un monde neuf.
    */
-  constructor({ base, contrats, profils = [], graine, date, moi = null, manager = 'Manager', etat = null }) {
+  constructor({
+    base,
+    contrats,
+    profils = [],
+    graine,
+    date,
+    moi = null,
+    manager = 'Manager',
+    etat = null,
+    ancienne = null,
+  }) {
     Object.assign(this, { base, profils: new Map(profils.map((p) => [p.id, p])), graine: etat?.graine ?? graine });
     this.date = etat?.date ?? date;
     this.annee = etat?.annee ?? (+date.slice(5, 7) >= 7 ? +date.slice(0, 4) : +date.slice(0, 4) - 1);
@@ -57,13 +70,18 @@ export class Monde {
     this.troisieme = structuredClone(etat?.troisieme ?? {});
     this.defi = structuredClone(etat?.defi ?? null);
     this.jeunes = structuredClone(etat?.jeunes ?? []);
+    this.objectifs = structuredClone(etat?.objectifs ?? null);
+    this.ancienne = ancienne;
     this.fiches = new Map();
     this.peupler(contrats, etat);
     this.installerClubs(etat);
     if (etat) this.saison = this.creerSaison(etat.saison);
     else ouvrirPhase(this);
     for (const id of this.clubs.keys()) this.mesurer(id);
-    if (!etat) this.attribuerStatuts();
+    if (etat) return;
+    this.attribuerStatuts();
+    if (this.moi) prendreClub(this, this.moi);
+    fixerObjectifs(this);
   }
 
   /* ---------- Installation ---------- */
@@ -369,6 +387,11 @@ export class Monde {
   }
   /** Résultat d'un match dirigé par l'humain : mêmes conséquences que les autres. */
   noter(m, cr) {
+    const regle = m.score ? null : this.regleDe(m);
+    if (regle?.tab && !cr.tab) {
+      const [a, b] = regle.cumul ?? [0, 0];
+      if (cr.score[0] + a === cr.score[1] + b) throw new Error('Cette rencontre doit désigner un vainqueur.');
+    }
     if (!this.saison.noter(m.id, cr)) return false;
     this.apresMatch(
       m,
@@ -461,6 +484,14 @@ export class Monde {
     negociations.jour(this);
     banc(this);
     vie.jour(this);
+  }
+  /** Reprend une carrière d'avant les coupes : les résultats connus restent, le reste du monde rejoint la date. */
+  rattraper(date) {
+    while (this.date < date) {
+      if (this.matchDuJour) this.simuler(this.matchDuJour);
+      this.jour();
+    }
+    this.ancienne = null;
   }
   finirPrets() {
     for (const j of this.pretsEnCours()) {
@@ -659,7 +690,15 @@ export class Monde {
       },
       ...{ dossiers: this.dossiers, transferts: this.transferts, futurs: this.futurs, messages: this.messages },
       ...{ articles: this.articles, journal: this.journal, archives: this.archives, epreuves: this.epreuves },
-      ...{ troisieme: this.troisieme, defi: this.defi, jeunes: this.jeunes, divisions: this.divisions, clubs, joueurs },
+      ...{
+        troisieme: this.troisieme,
+        defi: this.defi,
+        objectifs: this.objectifs,
+        jeunes: this.jeunes,
+        divisions: this.divisions,
+        clubs,
+        joueurs,
+      },
       ...{ externes: Object.fromEntries(this.externes), saison: this.saison.enregistrer() },
     });
   }

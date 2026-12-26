@@ -174,7 +174,9 @@ export function jouerSaison(donnees, { graine = GRAINE, club = CLUB, relire = tr
     vainqueurs: Object.values(m.epreuves).map((e) => [e.nom, m.clubs.get(e.vainqueur).nom]),
     joues: s.matchs,
   };
-  const archive = changerDeSaison(m),
+  /* la carrière telle qu'elle est sauvegardée le jour du bilan */
+  const bilan = relire ? JSON.stringify(m.enregistrer()) : null,
+    archive = changerDeSaison(m),
     encore = changerDeSaison(m);
   faits.passage = { archive, encore, annee: m.annee };
   /* été suivant : arrivée différée, puis un joueur libre */
@@ -190,6 +192,7 @@ export function jouerSaison(donnees, { graine = GRAINE, club = CLUB, relire = tr
   const n = m.clubs.get(club);
   return {
     m,
+    bilan,
     faits,
     resume: { ...resume, duree: Date.now() - debut },
     budget: { initial: budgetInitial, nouveau: n.fin.budget, caisse: n.fin.caisse, mois: n.fin.mois },

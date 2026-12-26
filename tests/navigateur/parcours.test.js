@@ -226,7 +226,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await aller(p, '#/apercu/effectif');
       await p.locator('thead button', { hasText: 'Âge' }).click();
       await p.locator('th[aria-sort] button', { hasText: 'Âge' }).waitFor();
-      const ages = await lignes.evaluateAll((l) => l.map((x) => +x.cells[2].innerText));
+      const ages = await lignes.evaluateAll((l) => l.map((x) => +x.cells[x.closest('table').querySelector('th[aria-sort]').cellIndex].innerText));
       const tri = [...ages].sort((a, b) => a - b);
       assert.ok([tri.join(), tri.reverse().join()].includes(ages.join()));
       await lignes.first().click({ button: 'right' });
@@ -426,6 +426,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.reload();
       await p.locator('.bande-resultats a').waitFor();
       assert.equal(await p.locator('.barre-date').innerText(), jour);
+      const joue = (await p.locator('.bande-resultats a').first().getAttribute('href')).split('/').at(-1);
       for (const r of [
         ...RUBRIQUES,
         'calendrier?vue=liste',
@@ -434,7 +435,10 @@ describe('parcours', { concurrency: 4 }, () => {
         'competition/L00001?onglet=statistiques',
         'competition/L00001?onglet=resultats',
         'journee/L00005/1',
-        'rapport/L00001-1-1',
+        `rapport/${joue}`,
+        'competition/UCL',
+        'competition/K-FRA',
+        'finances',
         'club/C000100',
         'palmares',
         'manager?onglet=statistiques',

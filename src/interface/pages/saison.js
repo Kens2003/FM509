@@ -219,6 +219,13 @@ export function saisonSuivante(ctx) {
   return {
     titre: 'Nouvelle saison',
     entete: h``,
-    corps: h`<section class="nouvelle-saison">${trace()}<p class="ns-avant">${s.saison}</p><h1 tabindex="-1">${b.prochaine}</h1><ol class="ns-frise"><li class="fait"><b>${date(s.date)}</b><span>Fin de l’exercice</span></li><li><b>${date(`${b.prochaine.slice(0, 4)}-06-30`)}</b><span>${pluriel(fins.length, 'contrat')} à échéance</span></li><li><b>${date(`${b.prochaine.slice(0, 4)}-07-01`)}</b><span>Ouverture de la saison</span></li></ol><footer>${bouton('Revoir le bilan', { href: lien('bilan') })}${bouton('Commencer la saison', { genre: 'fort', icone: 'faPlay', raison: 'Le passage à la saison suivante n’est pas encore disponible.' })}</footer></section>`,
+    corps: h`<section class="nouvelle-saison">${trace()}<p class="ns-avant">${s.saison}</p><h1 tabindex="-1">${b.prochaine}</h1><ol class="ns-frise"><li class="fait"><b>${date(s.date)}</b><span>Fin de l’exercice</span></li><li><b>${date(`${b.prochaine.slice(0, 4)}-06-30`)}</b><span>${pluriel(fins.length, 'contrat')} à échéance</span></li><li><b>${date(`${b.prochaine.slice(0, 4)}-07-01`)}</b><span>Ouverture de la saison</span></li></ol><footer>${bouton('Revoir le bilan', { href: lien('bilan') })}${bouton('Commencer la saison', { action: 'commencer', genre: 'fort', icone: 'faPlay', raison: s.refus('saison') })}</footer></section>`,
+    actions: {
+      commencer: async () => {
+        await ctx.agir('saison');
+        ctx.avis(`Saison ${s.saison}`);
+        ctx.remplacer('quartier');
+      },
+    },
   };
 }

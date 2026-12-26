@@ -1,87 +1,259 @@
-/** Carrière réelle : la sauvegarde, plus la base de données du jeu, chargée au fur et à mesure des écrans. */
+/**
+ * Carrière réelle : la sauvegarde, la base de données et le monde vivant (src/carriere/monde.js). Les écrans lisent des
+ * copies traduites ; toute décision passe par `agir`, qui rend une raison précise en cas de refus.
+ */
 import { NON_INTEGRE } from './source.js';
 import { SourceBase } from './avecBase.js';
+import { conseils } from './conseils.js';
 import * as R from './raccordement.js';
+import * as T from './traduction.js';
 import * as sauvegardes from '../noyau/sauvegardes.js';
 import { preferences } from '../noyau/preferences.js';
-import { ajouterJours, jourSemaine } from '../noyau/format.js';
-import { calculerAge } from '../../donnees/services/calculAge.js';
+import { jourSemaine } from '../noyau/format.js';
+import { normaliser } from '../tactique/composition.js';
+import { joursEntre } from '../../donnees/services/calculAge.js';
 import { empreinte } from '../../donnees/services/hasard.js';
-import { ORGANISATION, Saison } from '../../saison/saison.js';
+import { Monde } from '../../carriere/monde.js';
+import * as N from '../../carriere/negociations.js';
+import * as C from '../../carriere/competitions.js';
+import { changerDeSaison, moyennesParGroupe, saisonFinie } from '../../carriere/saisons.js';
+import { etatDefi, lancerDefi } from '../../carriere/defis.js';
+import { lireObjectifs, semaine } from '../../carriere/objectifs.js';
+import { changerDeClub, nomDe } from '../../carriere/banc.js';
+import { besoins } from '../../carriere/marche.js';
+import { ficheDe } from '../../carriere/joueurs.js';
+import { repondrePresse } from '../../carriere/vie.js';
 
-const PERMISES = ['tactique', 'compo', 'avancer', 'resultat'];
-const FIN = 'La saison est terminée. La saison suivante n’est pas encore disponible.';
+const CENT = 100;
+const PAUSE = () => new Promise((ok) => setTimeout(ok));
+/** Au-delà, « Continuer » rend la main même s'il ne s'est rien passé. */
+const JOURS_MAX = 10;
 
 export class SourceCarriere extends SourceBase {
-  /** `raccord` : { base, catalogue }, voir base.js. Sans lui, la carrière s'ouvre sans clubs ni joueurs. */
+  /** `raccord` : { base, catalogue, profils }, voir base.js. Sans lui, la carrière s'ouvre sans clubs ni joueurs. */
   constructor(sauvegarde, raccord = null) {
     super(raccord?.base ?? null);
     this.sauvegarde = sauvegarde;
+    this.raccord = raccord;
     this.modifie = false;
-    this.charges = new Map();
-    /* comptes rendus déjà relus */
+    /* comptes rendus déjà relus, joueurs déjà traduits */
     this.relus = new Map();
-    this.sais = null;
+    this.traduits = new Map();
+    this.monde = null;
     this.echecSauvegarde = null;
     Object.assign(this, {
       date: sauvegarde.date,
       saison: sauvegarde.saison,
-      manager: sauvegarde.manager,
+      manager: { ...sauvegarde.manager },
       clubId: sauvegarde.clubId,
       tactiques: sauvegarde.donnees.tactiques || [],
       compo: sauvegarde.donnees.compo || null,
+      planMatch: sauvegarde.donnees.planMatch || null,
+      defi: null,
     });
-    if (raccord) this.installer(raccord.catalogue);
+    /* fiches au format de la base, calculées seulement pour les joueurs demandés */
+    this.origines = { get: (id) => this.fiche(id) };
     this.ouvertA = Date.now();
   }
-  installer({ pays, competitions, clubs }) {
-    const nom = new Map(clubs.map((c) => [c.id, c.nom]));
-    Object.assign(this, {
-      pays,
-      /* à égalité parfaite, l'ordre alphabétique départage */
-      competitions: competitions.map((c) => ({
-        ...c,
-        clubs: [...c.clubs].sort((a, b) => nom.get(a).localeCompare(nom.get(b), 'fr')),
-      })),
-      clubs: clubs.map((c) => ({ ...c })),
-    });
-    /* un club que la base ne connaît plus ne bloque pas la carrière */
-    if (this.clubId && !this.monClub) this.clubId = null;
-    this.palmares = R.palmares(this.clubs, competitions, this.saison);
-    this.ouvrirSaison();
-    if (!this.monClub) return;
-    this.monClub.entraineur = this.manager.nom;
-    this.finances = R.finances(this.base.club(this.clubId));
-    this.evenements = R.evenements(this.competition(this.monClub.comp));
+  /** Ouvre une carrière complète : dix championnats, contrats, puis le monde sauvegardé ou neuf. */
+  static async ouvrir(sauvegarde, raccord) {
+    const s = new SourceCarriere(sauvegarde, raccord);
+    await s.creerMonde();
+    return s;
   }
-
-  /** Calendrier propre à cette carrière, puis résultats déjà joués. */
-  ouvrirSaison() {
-    const source = this;
+  async creerMonde() {
+    const { base, profils = [] } = this.raccord,
+      d = this.sauvegarde.donnees,
+      contrats = new Map();
+    await Promise.all(
+      [...base.editions.keys()].map(async (l) => {
+        const [, c] = await Promise.all([base.chargerChampionnat(l), base.contratsDe(l)]);
+        for (const x of c) contrats.set(x.id, x);
+      }),
+    );
+    const stades = await base.lire('stades.json');
+    this.stades = new Map(stades.map((x) => [x.id, x]));
+    const commun = { base, contrats, profils, manager: this.manager.nom },
+      connu = base.club(this.clubId)?.championnatActuelId ? this.clubId : null,
+      jouee = d.saison && Object.values(d.saison.championnats ?? {}).some((c) => c.resultats?.some(Boolean));
     try {
-      this.sais = new Saison({
-        competitions: this.competitions,
-        stadeDe: (id) => this.base.club(id)?.stadeId ?? null,
-        graine: empreinte(this.sauvegarde.id),
-        debut: this.date,
-        etat: this.sauvegarde.donnees.saison ?? null,
-      });
+      if (d.monde) this.monde = new Monde({ ...commun, etat: d.monde });
+      else if (d.defi) {
+        this.monde = new Monde({ ...commun, graine: empreinte(this.sauvegarde.id), date: '2026-07-01' });
+        lancerDefi(this.monde, d.defi);
+      } else {
+        this.monde = new Monde({
+          ...{ ...commun, graine: empreinte(this.sauvegarde.id), date: '2026-07-01', moi: connu },
+          ancienne: jouee ? d.saison : null,
+        });
+        /* sauvegarde d'avant les coupes : résultats gardés, le reste du monde rejoint la date */
+        this.monde.rattraper(this.sauvegarde.date);
+      }
     } catch (e) {
       console.error(e);
       throw new sauvegardes.ErreurSauvegarde('Le calendrier de cette sauvegarde est endommagé.');
     }
-    for (const m of this.sais.matchs)
-      Object.defineProperty(m, 'cr', {
-        get() {
-          return source.compteRendu(this);
-        },
-      });
-    this.matchs = this.sais.matchs;
-    this.cloturer();
+    const ids = [...this.monde.clubs.values()].map((c) => c.fiche.sportif?.entraineurId).filter(Boolean),
+      noms = await Promise.all(ids.map(async (id) => [id, (await base.entraineur(id))?.identite.nomUsuel ?? null]));
+    this.monde.nomsCoachs = new Map(noms);
+    this.installer();
+  }
+  /** Tout ce qui ne change qu'avec la saison ou le club dirigé. */
+  installer() {
+    const m = this.monde,
+      nom = (id) => m.clubs.get(id)?.nom ?? '';
+    this.saison = `${m.annee}-${m.annee + 1}`;
+    this.relus.clear();
+    this.clubs = [...m.clubs.values()].map((c) => T.club(m, c, this.stades));
+    this.championnats = [...m.base.championnats.keys()].map((id) => T.championnat(m, id, nom));
+    this.pays = [...this.raccord.catalogue.pays, { id: 'EUR', nom: 'Europe' }];
+    this.passe = [
+      ...R.palmares(this.clubs, this.championnats, '2026-2027'),
+      ...T.anciensTitres(m, C.TITRES, '2026-2027'),
+    ].sort((a, b) => (a.saison < b.saison ? 1 : -1));
+    this.synchroniser();
+  }
+  /** Relit le monde après une action ou une avance du temps. */
+  synchroniser() {
+    const m = this.monde;
+    this.date = m.date;
+    this.clubId = m.moi;
+    for (const c of m.clubs.values())
+      if (!this.clubs.some((x) => x.id === c.id)) this.clubs.push(T.club(m, c, this.stades));
+    for (const x of this.clubs) {
+      const c = m.clubs.get(x.id);
+      Object.assign(x, { entraineur: nomDe(m, c.coach.id), interim: Boolean(c.interim), grade: c.coach.grade });
+    }
+    this.competitions = [...this.championnats, ...Object.values(m.epreuves).map((e) => T.epreuve(m, e))];
+    this.joueurs = [];
+    for (const j of m.joueurs.values()) {
+      if (j.retraite) continue;
+      const u = T.joueur(m, j, this.traduits.get(j.id));
+      this.traduits.set(j.id, u);
+      this.joueurs.push(u);
+    }
+    const source = this;
+    for (const x of m.saison.matchs)
+      if (!Object.hasOwn(x, 'cr'))
+        Object.defineProperty(x, 'cr', {
+          configurable: true,
+          get() {
+            return source.compteRendu(this);
+          },
+        });
+    this.matchs = m.saison.matchs;
+    this.messages = m.messages;
+    this.articles = m.articles;
+    this.offres = m.dossiers.map(T.offre);
+    this.histoire ??= [];
+    this.transferts = [...m.transferts.map(T.transfert).reverse(), ...this.histoire];
+    this.palmares = [...C.titres(m), ...this.passe];
+    this.defi = etatDefi(m);
+    this.change();
+    this.finances = T.finances(m);
+    this.semaine = semaine(m);
+    this.objectifs = m.moi ? lireObjectifs(m) : [];
+    this.academie = [];
+    this.medical = this.effectif()
+      .filter((j) => j.blessure)
+      .map((j) => ({
+        joueurId: j.id,
+        ...j.blessure,
+        progres: Math.min(
+          98,
+          Math.max(
+            2,
+            Math.round(
+              (100 * joursEntre(j.blessure.debut, m.date)) /
+                Math.max(1, joursEntre(j.blessure.debut, j.blessure.retourMax)),
+            ),
+          ),
+        ),
+      }));
+    if (this.compo) this.compo = normaliser(this.compo, this.effectif());
+    this.manager.carriere = m.archives
+      .filter((a) => a.moi)
+      .map((a) => {
+        const l = Object.values(a.classements).find((x) => x.some((y) => y[0] === a.moi)),
+          i = l.findIndex((y) => y[0] === a.moi);
+        return {
+          saison: a.saison,
+          clubId: a.moi,
+          resultat: `${i + 1}${i ? 'e' : 're'} place`,
+          v: l[i][2],
+          n: l[i][3],
+          d: l[i][4],
+        };
+      })
+      .reverse();
+    const comp = this.monClub && this.competition(this.monClub.comp);
+    this.evenements = [
+      ...(comp ? R.evenements(comp) : []),
+      ...this.medical.map((x) => ({
+        ...{ id: `b${x.joueurId}`, date: x.retourMin, type: 'blessure', joueurId: x.joueurId, ic: 'faKitMedical' },
+        titre: `Retour possible : ${this.joueur(x.joueurId).court}`,
+      })),
+      ...m.futurs
+        .filter((f) => f.vers === m.moi)
+        .map((f) => ({
+          ...{ id: `f${f.joueurId}`, date: f.arrivee, type: 'transfert', joueurId: f.joueurId, ic: 'faRightLeft' },
+          titre: `Arrivée de ${this.joueur(f.joueurId)?.court ?? 'la recrue'}`,
+        })),
+    ];
+    this.conseils = this.monClub ? conseils(this) : [];
+    const a = m.annee + 1;
+    this.bilanSaison = saisonFinie(m)
+      ? {
+          ...{ saison: this.saison, prochaine: `${a}-${a + 1}` },
+          joueurId: this.clubId ? (this.meilleurs('note', { clubId: this.clubId, n: 1 })[0]?.j.id ?? null) : null,
+        }
+      : null;
+    this.rapports = null;
+  }
+  get rapportsRecrutement() {
+    if (!this.monde?.moi) return [];
+    return (this.rapports ??= this.observer());
+  }
+  set rapportsRecrutement(l) {
+    this.rapports = l?.length ? l : null;
+  }
+  /** Joueurs repérés pour nos trois besoins les plus pressants. Le recruteur donne des tendances, pas de potentiel. */
+  observer() {
+    const m = this.monde,
+      c = m.clubs.get(m.moi),
+      vus = new Set();
+    return besoins(m, m.moi)
+      .slice(0, 3)
+      .flatMap((b, k) =>
+        m
+          .parPoste(b.base)
+          .filter((j) => j.clubId !== m.moi && !j.fictif && !j.pret && j.moy >= c.niveau - 6 && !vus.has(j.id))
+          .map((j) => [j.moy + (empreinte(`${m.graine}|${j.id}|${m.date.slice(0, 7)}`) % 100) / 9, j])
+          .sort((x, y) => y[0] - x[0])
+          .slice(0, 2)
+          .map(([, j]) => {
+            vus.add(j.id);
+            const notes = Object.entries(
+              Object.assign(
+                {},
+                ...Object.entries(this.joueur(j.id).attributs).map(([g, l]) =>
+                  g === 'gardien' && j.poste !== 'GK' ? {} : l,
+                ),
+              ),
+            )
+              .filter(([, v]) => v !== null)
+              .sort((x, y) => y[1] - x[1]);
+            return {
+              ...{ id: `r-${j.id}`, joueurId: j.id, date: `${m.date.slice(0, 7)}-01`, besoin: b.poste },
+              ...{ forces: notes.slice(0, 3).map(([n]) => n), faiblesses: notes.slice(-2).map(([n]) => n) },
+              certitude: ['Élevée', 'Moyenne', 'Faible'][k],
+            };
+          }),
+      );
   }
   compteRendu(m) {
     if (this.relus.has(m.id)) return this.relus.get(m.id);
-    const cr = this.sais.compteRendu(
+    const cr = this.monde.saison.compteRendu(
       m,
       (id) => {
         const j = this.joueur(id);
@@ -89,183 +261,218 @@ export class SourceCarriere extends SourceBase {
       },
       (id) => this.club(id)?.nom ?? 'Club inconnu',
     );
-    /* tant que les fiches ne sont pas chargées, les noms manquent : on ne garde pas cette lecture */
-    if (cr && this.charges.get(m.comp)?.pret) this.relus.set(m.id, cr);
+    if (cr) this.relus.set(m.id, cr);
     return cr;
   }
 
   /* ---------- Chargement ---------- */
-  async chargerChampionnat(id) {
-    if (!this.base) return;
-    if (!this.charges.has(id)) {
-      const p = (async () => {
-        const [l, contrats] = await Promise.all([this.base.chargerChampionnat(id), this.base.contratsDe(id)]),
-          parId = new Map(contrats.map((c) => [c.id, c]));
-        for (const j of l) this.origines.set(j.id, j);
-        this.joueurs = [...this.joueurs, ...l.map((j) => R.joueur(j, parId.get(j.contratActuelId) ?? null, this.date))];
-        this.change();
-        p.pret = true;
-      })();
-      p.catch(() => this.charges.delete(id));
-      this.charges.set(id, p);
-    }
-    return this.charges.get(id);
-  }
-  tousLesJoueurs() {
-    return Promise.all(this.competitions.map((c) => this.chargerChampionnat(c.id)));
-  }
-  async chargerJoueur(id, fiche) {
-    if (!this.base || !id) return;
-    if (!this.joueur(id)) {
-      const l = (await this.base.annuaire()).find((x) => x[0] === id);
-      if (!l || !this.competition(l[2])) return;
-      await this.chargerChampionnat(l[2]);
-    }
-    if (fiche) await this.chargerFiche(id);
-  }
   /** Ce qu'un écran doit avoir en mémoire avant de s'afficher. */
   async preparer({ page, id, sous }) {
-    if (!this.base) return;
-    if (this.monClub) await this.chargerChampionnat(this.monClub.comp);
-    if (page === 'transferts' || (['monde', 'palmares'].includes(page) && this.matchs.some((m) => m.score)))
-      await this.tousLesJoueurs();
-    if (page === 'competition' && this.competition(id)) await this.chargerChampionnat(id);
-    if (['rencontre', 'match', 'direct', 'final', 'rapport'].includes(page) && this.match(id))
-      await this.chargerChampionnat(this.match(id).comp);
-    if (page === 'joueur') await this.chargerJoueur(id, true);
-    if (['comparer', 'proposer', 'contrat'].includes(page))
-      await Promise.all([this.chargerJoueur(id), this.chargerJoueur(sous)]);
-    if (page === 'club') {
-      const c = super.club(id);
-      if (!c) return;
-      await this.chargerChampionnat(c.comp);
-      if (c.id !== this.clubId && c.entraineurId && !c.entraineur)
-        c.entraineur = (await this.base.entraineur(c.entraineurId))?.identite.nomUsuel ?? null;
-    }
+    if (!this.monde) return;
+    if (page === 'joueur' && this.joueur(id)) await this.chargerFiche(id);
+    if (page === 'comparer')
+      await Promise.all([id, sous].filter((x) => this.joueur(x)).map((x) => this.chargerFiche(x)));
   }
-  /** Recherche dans toute la base par l'annuaire, sans charger les fiches. */
+  async chargerFiche(id) {
+    if (!this.monde.fiches.has(id)) return;
+    await super.chargerFiche(id);
+    const connus = new Set(this.histoire.map((t) => t.id));
+    this.histoire.push(...this.fiches.get(id).transferts.filter((t) => !connus.has(t.id)));
+  }
   async rechercherJoueurs(texte, n) {
-    if (!this.base) return [];
-    return (await this.base.rechercher(texte, n * 3))
-      .filter((x) => this.competition(x.championnatId))
-      .slice(0, n)
-      .map((x) => ({ id: x.id, nom: x.nom, clubId: x.clubId, poste: R.posteDe(x.poste), numero: null }));
+    const t = texte.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+    if (!t) return [];
+    this.recherche ??= new Map();
+    const cle = (j) => {
+      if (!this.recherche.has(j.id))
+        this.recherche.set(j.id, j.nom.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());
+      return this.recherche.get(j.id);
+    };
+    return this.joueurs
+      .filter((j) => cle(j).includes(t))
+      .sort(
+        (a, b) =>
+          (cle(b)
+            .split(/[\s-]/)
+            .some((x) => x.startsWith(t))
+            ? 1
+            : 0) -
+            (cle(a)
+              .split(/[\s-]/)
+              .some((x) => x.startsWith(t))
+              ? 1
+              : 0) || b.moy - a.moy,
+      )
+      .slice(0, n);
   }
 
   /* ---------- Lecture ---------- */
+  fiche(id) {
+    return this.memo(`fiche${id}`, () => {
+      const j = this.monde?.joueurs.get(id);
+      return j ? ficheDe(j, this.monde.fiches.get(id) ?? null, this.date) : null;
+    });
+  }
+  fichesDuClub(clubId) {
+    return (this.monde?.effectif(clubId) ?? []).map((j) => this.fiche(j.id));
+  }
+  /** Un joueur retraité garde un nom dans les anciens documents. */
+  joueur(id) {
+    const j = super.joueur(id);
+    if (j || !this.monde?.joueurs.has(id)) return j;
+    return this.memo(`ancien${id}`, () => T.joueur(this.monde, this.monde.joueurs.get(id)));
+  }
+  effectif(clubId = this.clubId) {
+    return clubId === null ? [] : this.memo(`effectif${clubId}`, () => super.effectif(clubId));
+  }
   matchsDe(clubId) {
     return this.memo(`matchs${clubId}`, () => super.matchsDe(clubId));
   }
-  /** Aucun transfert en cours de saison : tous les matchs d'un joueur sont dans le championnat de son club. */
   competitionsDuJoueur(id) {
-    const j = this.joueur(id);
-    return j ? this.competitionsDe(j.clubId) : [];
+    const j = this.monde?.joueurs.get(id);
+    return j ? j.comps.map((c) => this.competition(c)).filter(Boolean) : [];
+  }
+  classement(comp, options = {}) {
+    if (!this.monde) return null;
+    return this.memo(`cl${comp}|${options.journee}|${options.lieu}`, () => C.classementDe(this.monde, comp, options));
+  }
+  parcours(comp) {
+    return this.monde ? C.parcoursDe(this.monde, comp) : [];
+  }
+  saisonsJoueur(id) {
+    return this.monde ? [...C.saisonsPassees(this.monde, id), ...super.saisonsJoueur(id)] : [];
+  }
+  /** Progression enregistrée à la fin de chaque saison, puis valeur du jour. */
+  evolution(id) {
+    const j = this.monde?.joueurs.get(id),
+      l = j ? this.monde.archives.filter((a) => a.effectif?.[id]) : [];
+    if (!l.length) return null;
+    const v = [...l.map((a) => a.effectif[id]), moyennesParGroupe(j.notes)],
+      serie = (k) => v.map((x) => x[k]);
+    return {
+      saisons: [...l.map((a) => a.saison.slice(2, 5) + a.saison.slice(7)), 'Auj.'],
+      ...{ physique: serie(0), technique: serie(1), mental: serie(2) },
+    };
+  }
+  /** Entraînement, blessés et marché : où peut partir un joueur en prêt. */
+  destinations(id) {
+    return N.destinations(this.monde, id);
+  }
+  /** Prochaine ouverture ou fermeture du marché, en clair. */
+  get marche() {
+    return this.monde?.moi ? this.monde.horizon(this.monde.moi) : null;
   }
 
   /* ---------- Le temps ---------- */
   get matchDuJour() {
-    if (!this.monClub) return null;
-    return this.matchsDe(this.clubId).find((m) => m.date === this.date && !m.score) ?? null;
+    return this.monde?.matchDuJour ?? null;
   }
   get arret() {
-    if (!this.sais) return { type: 'indisponible', raison: 'Les championnats n’ont pas pu être chargés.' };
+    if (!this.monde) return { type: 'indisponible', raison: 'Les championnats n’ont pas pu être chargés.' };
+    const d = this.decisionBloquante;
+    if (d) return { type: 'decision', id: d.id };
     const m = this.matchDuJour;
     if (m) return { type: 'match', id: m.id };
-    if (!this.sais.terminee) return null;
-    return this.monClub ? { type: 'saison' } : { type: 'indisponible', raison: FIN };
+    return this.bilanSaison && this.date >= `${this.monde.annee + 1}-07-01` && this.monClub ? { type: 'saison' } : null;
   }
-  /** Joue toutes les autres rencontres du jour, puis passe au lendemain. Rien ne change si un chargement échoue. */
-  async jourSuivant() {
-    const l = this.sais.aJouer(this.date);
+  /** Avance jusqu'au prochain événement utile : match, message important, date du calendrier ou journée terminée. */
+  async avancer() {
+    const m = this.monde,
+      dates = new Set(this.evenements.map((e) => e.date)),
+      message = m.messages[0]?.id;
+    let matchs = 0;
     try {
-      await Promise.all([...new Set(l.map((m) => m.comp))].map((c) => this.chargerChampionnat(c)));
-    } catch (e) {
-      console.error(e);
-      throw new Error('Les effectifs n’ont pas pu être chargés. Vérifiez votre connexion, puis réessayez.');
+      for (let k = 0; k < JOURS_MAX; k++) {
+        const joues = m.jour();
+        matchs += joues.length;
+        if (saisonFinie(m) && m.date >= `${m.annee + 1}-07-01`) {
+          /* sans club, il n'y a pas de bilan : la saison suivante commence d'elle-même */
+          if (!m.moi) {
+            changerDeSaison(m);
+            this.installer();
+          }
+          break;
+        }
+        if (m.matchDuJour || dates.has(m.date)) break;
+        const nouveaux = m.messages.slice(
+          0,
+          Math.max(
+            0,
+            m.messages.findIndex((x) => x.id === message),
+          ),
+        );
+        if (nouveaux.some((x) => ['offre', 'blessure', 'club'].includes(x.type))) break;
+        if (!m.moi ? joues.length && jourSemaine(m.date) === 0 : this.journeeFinie(joues)) break;
+        await PAUSE();
+      }
+    } finally {
+      this.synchroniser();
     }
-    const effectifs = new Map();
-    for (const j of l.length ? this.origines.values() : []) {
-      if (!effectifs.has(j.clubActuelId)) effectifs.set(j.clubActuelId, []);
-      effectifs.get(j.clubActuelId).push(j);
-    }
-    for (const m of l) this.sais.simuler(m, (club) => effectifs.get(club) ?? []);
-    this.date = ajouterJours(this.date, 1);
-    return l;
+    return { matchs };
   }
-  /** Vrai si l'on doit rendre la main : match, date importante, ou journée de championnat terminée. */
-  etape(joues) {
-    if (this.arret || this.evenements.some((e) => e.date === this.date)) return true;
-    if (!this.monClub) return joues.length > 0 && jourSemaine(this.date) === 0;
-    const fin = joues.find((m) => m.comp === this.monClub.comp);
+  journeeFinie(joues) {
+    const fin = joues.find((x) => x.comp === this.monClub?.comp);
     return Boolean(
       fin &&
-      !this.matchs.some((m) => m.comp === fin.comp && m.journee === fin.journee && !m.score && m.date >= fin.date),
+      !this.monde.saison.championnats
+        .get(fin.comp)
+        .matchs.some((x) => x.journee === fin.journee && !x.score && x.date >= fin.date),
     );
-  }
-  async avancer() {
-    const joues = [];
-    try {
-      do joues.push(...(await this.jourSuivant()));
-      while (!this.etape(joues));
-    } finally {
-      /* même interrompue, l'avance garde les jours complets */
-      for (const j of this.joueurs) j.age = calculerAge(j.naissance, this.date);
-      this.cloturer();
-      this.change();
-    }
-    return { matchs: joues.length };
-  }
-  /** Fin de saison : champions ajoutés au palmarès et bilan du club. */
-  cloturer() {
-    if (!this.sais.terminee || this.bilanSaison) return;
-    this.change();
-    this.palmares = [
-      ...this.competitions.map((c) => {
-        const [un, deux] = this.classement(c.id);
-        return {
-          id: `${c.id}-${this.saison}`,
-          comp: c.id,
-          saison: this.saison,
-          clubId: un.clubId,
-          finalisteId: deux.clubId,
-        };
-      }),
-      ...this.palmares,
-    ];
-    const a = +this.saison.slice(5);
-    this.bilanSaison = { saison: this.saison, prochaine: `${a}-${a + 1}` };
-    const source = this;
-    Object.defineProperty(this.bilanSaison, 'joueurId', {
-      get: () => source.meilleurs('note', { clubId: source.clubId, n: 1 })[0]?.j.id ?? null,
-    });
-  }
-
-  /* ---------- Le match ---------- */
-  noterResultat({ id, cr }) {
-    const m = this.match(id);
-    if (!m || (m.dom !== this.clubId && m.ext !== this.clubId)) throw new Error('Cette rencontre n’est pas la vôtre.');
-    /* une seconde validation du même match ne change rien */
-    if (m.score) return;
-    if (m.date !== this.date) throw new Error('Cette rencontre ne se joue pas aujourd’hui.');
-    const n = this.compo?.formation ?? ORGANISATION;
-    this.sais.noter(id, {
-      ...structuredClone(cr),
-      formations: m.dom === this.clubId ? [n, ORGANISATION] : [ORGANISATION, n],
-    });
-    this.cloturer();
   }
 
   /* ---------- Actions ---------- */
-  refus(action) {
-    if (!PERMISES.includes(action)) return NON_INTEGRE;
-    if (action !== 'avancer') return null;
-    const a = this.arret;
-    if (!a) return null;
-    return a.raison ?? (a.type === 'match' ? 'Un match vous attend aujourd’hui.' : FIN);
+  refus(action, x = {}) {
+    if (!this.monde) return NON_INTEGRE;
+    const m = this.monde,
+      j = m.joueurs.get(x.joueurId);
+    switch (action) {
+      case 'tactique':
+      case 'compo':
+      case 'planMatch':
+      case 'lire':
+      case 'message':
+        return null;
+      case 'avancer': {
+        const a = this.arret;
+        if (!a) return null;
+        return (
+          a.raison ??
+          {
+            match: 'Un match vous attend aujourd’hui.',
+            saison: 'La saison est terminée : ouvrez le bilan pour commencer la suivante.',
+            decision: 'Une décision importante attend votre réponse.',
+          }[a.type]
+        );
+      }
+      case 'saison':
+        return this.arret?.type === 'saison' ? null : 'La saison en cours n’est pas terminée.';
+      case 'resultat':
+        return m.moi ? null : 'Vous n’avez pas de club.';
+      case 'offre':
+        return N.refusOffre(m, x.joueurId);
+      case 'repondreOffre':
+        return N.refusReponse(m, x.id);
+      case 'contrat':
+        return N.refusContrat(m, x.joueurId, x.offreId);
+      case 'liste':
+        if (!m.moi || j?.clubId !== m.moi) return 'Ce joueur n’est pas dans votre club.';
+        return j.pret ? 'Un joueur prêté ne peut pas être vendu.' : null;
+      case 'pret':
+        if (!m.moi || j?.clubId !== m.moi) return 'Ce joueur n’est pas dans votre club.';
+        if (j.pret) return 'Ce joueur est déjà prêté.';
+        return this.marche.ouvert ? null : 'Le marché est fermé : le prêt est impossible à cette date.';
+      case 'rappel':
+        return N.refusRappel(m, x.joueurId);
+      default:
+        return NON_INTEGRE;
+    }
   }
-  async agir(action, donnees) {
-    const non = this.refus(action);
+  async agir(action, donnees = {}) {
+    const x = donnees ?? {};
+    /* un retrait reste possible tant que le dossier est ouvert */
+    const non = action === 'repondreOffre' && x.choix === 'retirer' ? null : this.refus(action, x);
     if (non) throw new Error(non);
+    const m = this.monde;
     if (action === 'avancer') {
       /* un second appel pendant l'avance attend le premier, sans avancer deux fois */
       this.avance ??= this.avancer().finally(() => {
@@ -274,16 +481,98 @@ export class SourceCarriere extends SourceBase {
       });
       return this.avance;
     }
-    if (action === 'compo') this.compo = donnees;
-    if (action === 'tactique') this.tactiques = donnees;
-    if (action === 'resultat') this.noterResultat(donnees);
-    this.change();
-    this.garder();
+    let retour = null;
+    switch (action) {
+      case 'compo':
+        this.compo = donnees;
+        break;
+      case 'planMatch':
+        this.planMatch = donnees;
+        break;
+      case 'tactique':
+        this.tactiques = donnees;
+        break;
+      case 'lire':
+        for (const y of m.messages) if (!x.id || y.id === x.id) y.lu = true;
+        break;
+      case 'message':
+        this.repondre(x);
+        break;
+      case 'resultat':
+        this.noterResultat(x);
+        break;
+      case 'saison':
+        changerDeSaison(m);
+        this.installer();
+        break;
+      case 'liste': {
+        const j = m.joueurs.get(x.joueurId);
+        j.liste = !j.liste;
+        break;
+      }
+      case 'offre':
+        retour = N.offrir(m, {
+          ...{ joueurId: x.joueurId, montant: x.montant * CENT, bonus: (x.bonus ?? 0) * CENT, type: x.type },
+          ...{ option: (x.option ?? 0) * CENT, versements: x.versements ?? 1, echangeId: x.echangeId || null },
+        });
+        break;
+      case 'repondreOffre':
+        N.repondre(m, {
+          ...{ id: x.id, choix: x.choix },
+          ...{ montant: x.montant === undefined ? undefined : x.montant * CENT, bonus: (x.bonus ?? 0) * CENT },
+        });
+        break;
+      case 'contrat': {
+        const r = N.contracter(m, {
+          ...{ joueurId: x.joueurId, salaire: x.salaire * CENT, duree: x.duree, prime: (x.prime ?? 0) * CENT },
+          ...{ statut: x.statut || undefined, clause: x.clause ? x.clause * CENT : null, offreId: x.offreId ?? null },
+        });
+        retour = { ...r, contre: r.contre && { ...r.contre, salaire: R.enEuros(r.contre.salaire) } };
+        break;
+      }
+      case 'pret':
+        N.preter(m, x.joueurId, x.clubId);
+        break;
+      case 'rappel':
+        N.rappeler(m, x.joueurId);
+        break;
+    }
+    /* une composition ne change rien au monde : inutile de tout relire */
+    if (['compo', 'planMatch', 'tactique'].includes(action)) this.change();
+    else this.synchroniser();
+    this.garder(['compo', 'planMatch', 'tactique'].includes(action));
+    return retour;
   }
+  repondre({ id, reponse }) {
+    const x = this.monde.messages.find((y) => y.id === id);
+    if (!x?.decision || x.decision.reponse) return;
+    if (!x.decision.options.some((o) => o.id === reponse)) throw new Error('Cette réponse n’existe pas.');
+    if (x.decision.poste && reponse === 'accepter') {
+      changerDeClub(this.monde, x.decision.poste);
+      Object.assign(this, { compo: null, planMatch: null });
+      this.installer();
+    }
+    if (x.decision.presse) repondrePresse(this.monde, x, reponse);
+    Object.assign(x, { lu: true });
+    x.decision.reponse = reponse;
+  }
+  noterResultat({ id, cr }) {
+    const m = this.match(id);
+    if (!m || (m.dom !== this.clubId && m.ext !== this.clubId)) throw new Error('Cette rencontre n’est pas la vôtre.');
+    /* une seconde validation du même match ne change rien */
+    if (m.score) return;
+    if (m.date !== this.date) throw new Error('Cette rencontre ne se joue pas aujourd’hui.');
+    this.monde.noter(m, structuredClone(cr));
+    /* un plan prévu pour ce seul match ne sert plus */
+    if (this.planMatch?.matchId === id) this.planMatch = null;
+  }
+
+  /* ---------- Sauvegarde ---------- */
   /** Sauvegarde automatique. Un stockage plein ne fait pas perdre l'action : il est signalé à l'écran. */
-  garder() {
+  garder(leger = false) {
     this.modifie = true;
     this.echecSauvegarde = null;
+    if (!leger) this.etatMonde = null;
     if (!preferences.sauvegardeAuto) return;
     try {
       this.sauvegarder();
@@ -293,17 +582,24 @@ export class SourceCarriere extends SourceBase {
     }
   }
   sauvegarder() {
-    const t = Date.now();
+    const t = Date.now(),
+      { saison: ancienne, ...reste } = this.sauvegarde.donnees;
+    this.etatMonde ??= this.monde?.enregistrer() ?? null;
     this.sauvegarde = sauvegardes.ecrire({
       ...this.sauvegarde,
       date: this.date,
+      saison: this.saison,
+      clubId: this.monde ? (this.clubId ?? this.sauvegarde.clubId) : this.sauvegarde.clubId,
+      clubNom: this.monClub?.nom ?? this.sauvegarde.clubNom ?? null,
       tempsJeu: this.sauvegarde.tempsJeu + Math.round((t - this.ouvertA) / 1000),
       donnees: {
-        ...this.sauvegarde.donnees,
-        versionDonnees: this.base?.manifeste.versionDonnees ?? this.sauvegarde.donnees.versionDonnees ?? null,
+        ...reste,
+        /* sans monde ouvert, l'ancienne saison reste telle quelle */
+        ...(this.etatMonde ? { monde: this.etatMonde } : ancienne ? { saison: ancienne } : {}),
+        versionDonnees: this.base?.manifeste.versionDonnees ?? reste.versionDonnees ?? null,
         tactiques: this.tactiques,
         compo: this.compo,
-        saison: this.sais?.enregistrer() ?? this.sauvegarde.donnees.saison ?? null,
+        planMatch: this.planMatch,
       },
     });
     this.ouvertA = t;

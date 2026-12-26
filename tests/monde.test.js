@@ -117,6 +117,31 @@ test('vendre un titulaire libère sa place et ne transmet pas ses buts', () => {
   assert.throws(() => N.contracter(m, { joueurId: j.id, salaire: 1, duree: 1 }), /pas dans votre club/);
 });
 
+test('le bilan s’ouvre en fin de saison et la suivante commence une seule fois', async () => {
+  globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+  const [{ SourceCarriere }, { cataloguer }] = await Promise.all([
+      import('../src/interface/sources/carriere.js'),
+      import('../src/interface/sources/base.js'),
+    ]),
+    sauvegarde = {
+      ...{ id: 'essai', date: '2027-07-01', saison: '2026-2027', clubId: CLUB, tempsJeu: 0 },
+      ...{ manager: { nom: 'Alex Test', age: 30, nationalite: 'FRA' }, donnees: { monde: JSON.parse(r.bilan) } },
+    },
+    s = await SourceCarriere.ouvrir(sauvegarde, { ...donnees, catalogue: await cataloguer(donnees.base) });
+  assert.equal(s.arret.type, 'saison');
+  assert.ok(s.joueur(s.bilanSaison.joueurId));
+  assert.ok(s.palmares.some((p) => p.comp === 'UCL' && p.saison === '2026-2027'));
+  assert.equal(s.classement('UCL').length, 36);
+  await assert.rejects(s.agir('avancer'), /bilan/);
+  await s.agir('saison');
+  assert.equal(s.saison, '2027-2028');
+  await assert.rejects(s.agir('saison'), /pas terminée/);
+  const j = s.effectif().find((x) => s.saisonsJoueur(x.id)[0]?.matchs);
+  assert.equal(s.saisonsJoueur(j.id)[0].saison, '2026-2027');
+  assert.equal(s.statsJoueur(j.id), null, 'les compteurs repartent de zéro');
+  assert.ok(s.evolution(j.id).saisons.length === 2);
+  assert.equal(s.manager.carriere.length, 1);
+});
 test('réservation, paiement en plusieurs fois et mois clos deux fois', () => {
   const f = creerFinances('X', { revenus: 1e10, budgetTransferts: 5e9, budgetSalarial: 6e9, tresorerie: 3e9 }, 5e9);
   const b = f.budget;

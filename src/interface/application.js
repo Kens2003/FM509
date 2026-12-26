@@ -2,6 +2,7 @@
 import { h, brut } from './noyau/html.js';
 import { icone } from './noyau/icones.js';
 import { appliquer, preferences, regler, mouvementReduit } from './noyau/preferences.js';
+import { preparerStockage, signalerEchec } from './noyau/stockage.js';
 import { creerRouteur, lien } from './noyau/routeur.js';
 import * as f from './noyau/fenetres.js';
 import { date, nombre, cle, euros, ans, pluriel } from './noyau/format.js';
@@ -54,9 +55,11 @@ let racine,
   jeton = 0,
   occupe = false;
 
-export function demarrer(el) {
+export async function demarrer(el) {
   racine = el;
   appliquer();
+  signalerEchec(() => f.avis('Sauvegarde impossible : exportez votre carrière avant de fermer la page.', 'mauvais'));
+  await preparerStockage();
   routeur = creerRouteur(afficher);
   brancher();
   if (!location.hash || location.hash === '#/') {

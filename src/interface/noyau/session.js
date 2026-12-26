@@ -30,7 +30,7 @@ export async function preparerBase() {
 }
 export async function ouvrirCarriere(id) {
   const s = sauvegardes.charger(id);
-  carriere = new SourceCarriere(s, await preparerBase());
+  carriere = await SourceCarriere.ouvrir(s, await preparerBase());
   noter(id);
   return carriere;
 }

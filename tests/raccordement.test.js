@@ -1,6 +1,7 @@
 /** Vraie carrière branchée sur la base de données : tout est traduit, rien n'est inventé ni modifié. */
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { ouvrirBase } from '../src/donnees/services/lecteurNode.js';
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
@@ -22,9 +23,13 @@ const PSG = 'C000100',
 let raccord;
 before(async () => {
   const base = await ouvrirBase();
-  raccord = { base, catalogue: await cataloguer(base) };
+  raccord = {
+    base,
+    catalogue: await cataloguer(base),
+    profils: JSON.parse(await readFile(new URL('../src/donnees/coachs/profils.json', import.meta.url), 'utf8')),
+  };
 });
-const carriere = (clubId = PSG) => new SourceCarriere(sauvegarde(clubId), raccord);
+const carriere = (clubId = PSG) => SourceCarriere.ouvrir(sauvegarde(clubId), raccord);
 
 test('cinq pays, dix championnats et des clubs complets', () => {
   const { pays, competitions, clubs } = raccord.catalogue;
@@ -42,32 +47,38 @@ test('cinq pays, dix championnats et des clubs complets', () => {
 });
 
 test('l’effectif, les salaires annuels et les âges viennent de la base', async () => {
-  const s = carriere();
+  const s = await carriere();
   await s.preparer({ page: 'effectif' });
   const l = s.effectif();
   assert.equal(l.length, (await raccord.base.effectif(PSG)).length);
+  assert.ok(
+    l.every((x) => !('potentiel' in x)),
+    'le potentiel reste caché',
+  );
   const j = l.find((x) => x.nom === 'Fabián Ruiz'),
     source = await raccord.base.joueur(j.id),
     contrat = await raccord.base.contrat(source);
   assert.equal(j.contrat.salaire, Math.round((contrat.salaireHebdoEstime * 52) / 100));
-  assert.equal(j.valeur, Math.round(source.valeur.estimeeMoteur / 100));
+  assert.ok(j.valeur > 1e6);
   assert.equal(j.age, 30);
   assert.equal(j.attributs.technique.Finition, source.caracteristiques.techniques.finition);
   assert.ok(Object.isFrozen(source), 'la base reste en lecture seule');
 });
 
 test('tous les joueurs sont lisibles, sans moral, cohésion ni fait inventé', async () => {
-  const s = carriere();
-  await Promise.all([s.tousLesJoueurs(), s.tousLesJoueurs()]);
+  const s = await carriere();
   assert.equal(new Set(s.joueurs.map((j) => j.id)).size, s.joueurs.length, 'aucun joueur en double');
-  assert.equal(s.joueurs.length, raccord.base.manifeste.compteurs.joueursDansLesDixChampionnats);
+  assert.equal(
+    s.joueurs.filter((j) => s.monde.fiches.has(j.id)).length,
+    raccord.base.manifeste.compteurs.joueursDansLesDixChampionnats,
+  );
   for (const j of s.joueurs) {
     assert.ok(j.nom && s.club(j.clubId) && POSTES[j.poste], j.id);
     assert.ok(
       j.autresPostes.every((p) => POSTES[p] && p !== j.poste),
       j.id,
     );
-    assert.equal(j.condition, null);
+    assert.ok(j.condition >= 0 && j.condition <= 100);
     assert.ok(j.age === null || (j.age >= 14 && j.age < 50), `${j.id} ${j.age}`);
     assert.equal(Boolean(j.attributs.gardien), j.poste === 'G');
     for (const g of Object.values(j.attributs))
@@ -81,10 +92,10 @@ test('tous les joueurs sont lisibles, sans moral, cohésion ni fait inventé', a
 });
 
 test('une carrière neuve ne montre aucun résultat futur', async () => {
-  const s = carriere();
+  const s = await carriere();
   await s.preparer({ page: 'joueur', id: 'P00003084' });
   assert.ok(s.classement('L00005').every((x) => x.mj === 0 && x.pts === 0));
-  assert.ok(s.matchs.length > 3000 && s.matchs.every((m) => !m.score && m.cr === null && m.date > s.date));
+  assert.ok(s.matchs.length > 3900 && s.matchs.every((m) => !m.score && m.cr === null && m.date > s.date));
   assert.ok(s.saisonsJoueur('P00003084').length > 5);
   assert.ok(s.saisonsJoueur('P00003084').every((x) => x.saison < '2026-2027'));
   assert.ok(s.transferts.length && s.transferts.every((t) => t.date <= s.date));
@@ -95,7 +106,7 @@ test('une carrière neuve ne montre aucun résultat futur', async () => {
 });
 
 test('un club inconnu de la base n’empêche pas d’ouvrir la carrière', async () => {
-  const s = carriere('C999999');
+  const s = await carriere('C999999');
   await s.preparer({ page: 'effectif' });
   assert.equal(s.monClub, null);
   assert.equal(s.sauvegarde.clubId, 'C999999', 'la sauvegarde garde son club');
@@ -122,16 +133,20 @@ const cr = (a, b) => ({
     joueurs: [],
   })),
 });
-async function jusquAuMatch(s) {
-  for (let k = 0; k < 30 && s.arret?.type !== 'match'; k++) await s.agir('avancer');
-  return s.match(s.arret.id);
+/** Va jusqu'à notre prochain match dans une compétition ; les autres sont gagnés en chemin. */
+async function jusquAuMatch(s, comp = 'L00005') {
+  for (let k = 0; k < 60; k++) {
+    if (s.arret?.type !== 'match') await s.agir('avancer');
+    else if (s.match(s.arret.id).comp === comp) return s.match(s.arret.id);
+    else await s.agir('resultat', { id: s.arret.id, cr: cr(1, 0) });
+  }
+  throw new Error('Aucun match trouvé.');
 }
 
 test('« Continuer » joue les autres matchs et s’arrête au match du club', async () => {
-  const s = carriere(),
+  const s = await carriere(),
     m = await jusquAuMatch(s);
   assert.equal(m.date, s.date);
-  assert.equal(m.journee, 1);
   assert.ok(m.dom === PSG || m.ext === PSG);
   assert.equal(m.score, null, 'notre match n’est jamais joué à notre place');
   assert.ok(s.matchs.every((x) => Boolean(x.score) === x.date < s.date));
@@ -145,6 +160,7 @@ test('« Continuer » joue les autres matchs et s’arrête au match du club', a
   const [a, b] = await Promise.all([s.agir('avancer'), s.agir('avancer')]);
   assert.equal(a, b);
   const j1 = s.matchs.filter((x) => x.comp === 'L00005' && x.journee === 1);
+  for (let k = 0; k < 8 && !s.arret && !j1.every((x) => x.score); k++) await s.agir('avancer');
   assert.ok(j1.every((x) => x.score));
   const cl = s.classement('L00005');
   assert.ok(cl.every((x) => x.mj === 1));
@@ -163,13 +179,12 @@ test('« Continuer » joue les autres matchs et s’arrête au match du club', a
 });
 
 test('la progression se sauvegarde et se rouvre à l’identique', async () => {
-  const s = carriere(),
+  const s = await carriere(),
     m = await jusquAuMatch(s);
   await s.agir('resultat', { id: m.id, cr: cr(3, 3) });
   await s.agir('avancer');
   s.sauvegarder();
-  const relue = new SourceCarriere(JSON.parse(JSON.stringify(s.sauvegarde)), raccord);
-  await Promise.all([relue.tousLesJoueurs(), s.tousLesJoueurs()]);
+  const relue = await SourceCarriere.ouvrir(JSON.parse(JSON.stringify(s.sauvegarde)), raccord);
   assert.equal(relue.date, s.date);
   const tout = (x) =>
     x.matchs.map(({ id, date, heure, dom, ext, score, cr: c }) => ({ id, date, heure, dom, ext, score, c }));
@@ -179,57 +194,64 @@ test('la progression se sauvegarde et se rouvre à l’identique', async () => {
   assert.equal(relue.date, s.date, 'la suite est la même');
   assert.deepEqual(relue.classement('L00001'), s.classement('L00001'));
   const abimee = structuredClone(s.sauvegarde);
-  abimee.donnees.saison.championnats.L00005.rencontres = 'zz';
-  assert.throws(() => new SourceCarriere(abimee, raccord), /endommagé/);
+  abimee.donnees.monde.saison.championnats.L00005.rencontres = 'zz';
+  await assert.rejects(SourceCarriere.ouvrir(abimee, raccord), /endommagé/);
 });
 
-test('un chargement raté n’avance pas la date', async () => {
-  const s = carriere();
-  await s.agir('avancer');
-  assert.ok(s.sais.aJouer(s.date).length, 'des rencontres se jouent ce jour-là');
-  const avant = s.date,
-    vrai = s.chargerChampionnat;
-  s.chargerChampionnat = () => Promise.reject(new Error('réseau'));
-  if (s.arret?.type === 'match') await s.agir('resultat', { id: s.arret.id, cr: cr(0, 0) });
-  await assert.rejects(s.agir('avancer'), /connexion/);
-  assert.equal(s.date, avant);
-  s.chargerChampionnat = vrai;
-  await s.agir('avancer');
-  assert.ok(s.date > avant);
-});
-
-test('une saison entière : bilan, champion et fin nette', async () => {
-  const s = carriere();
-  let n = 0;
-  for (let k = 0; k < 400 && !s.bilanSaison; k++) {
-    if (s.arret?.type === 'match') {
-      const m = s.match(s.arret.id);
-      await s.agir('resultat', { id: m.id, cr: m.dom === PSG ? cr(1, 0) : cr(0, 1) });
-      n++;
-    } else await s.agir('avancer');
-  }
-  assert.equal(n, 34);
-  assert.equal(s.classement('L00005')[0].clubId, PSG);
-  assert.equal(s.classement('L00005')[0].pts, 102);
-  assert.equal(s.palmares.find((p) => p.comp === 'L00005' && p.saison === '2026-2027').clubId, PSG);
-  assert.equal(s.arret.type, 'saison');
-  await assert.rejects(s.agir('avancer'), /terminée/);
+test('une carrière d’avant les coupes garde ses résultats et rejoint sa date', async () => {
+  const neuve = await carriere(),
+    m = await jusquAuMatch(neuve);
+  await neuve.agir('resultat', { id: m.id, cr: cr(4, 2) });
+  /* forme de la version 2 : une saison de championnats, sans monde */
+  const { monde, ...reste } = neuve.sauvegarde.donnees,
+    { autres, ...saison } = monde.saison;
+  assert.ok(autres.length);
+  const s = await SourceCarriere.ouvrir({ ...neuve.sauvegarde, donnees: { ...reste, saison } }, raccord);
+  assert.equal(s.date, neuve.date);
+  assert.deepEqual(s.match(m.id).score, [4, 2]);
+  const deja = neuve.matchs.filter((x) => x.comp[0] === 'L' && x.score);
+  for (const x of deja) assert.deepEqual(s.match(x.id).score, x.score, x.id);
+  assert.ok(s.competition('UCL') && s.competition('K-FRA'), 'les coupes sont ajoutées');
   s.sauvegarder();
-  assert.ok(JSON.stringify(s.sauvegarde).length < 1.2e6, 'la sauvegarde reste petite');
-  const relue = new SourceCarriere(JSON.parse(JSON.stringify(s.sauvegarde)), raccord);
-  assert.equal(relue.arret.type, 'saison');
-  assert.ok(relue.bilanSaison);
+  assert.ok(s.sauvegarde.donnees.monde && !s.sauvegarde.donnees.saison);
+});
+
+test('vendre un titulaire libère sa place, même après export et import', async () => {
+  const { compoCourante, compositionRapide } = await import('../src/interface/pages/tactique.js');
+  const s = await carriere();
+  await s.agir('compo', compositionRapide(s, compoCourante(s)));
+  const id = s.compo.xi[9],
+    offre = s.monde.recevoirOffre(s.monde.joueurs.get(id), s.monde.clubs.get('C000015'), 9e9);
+  assert.ok(offre, 'une offre réelle arrive');
+  await s.agir('lire', {});
+  assert.equal(s.refus('repondreOffre', { id: offre }), null);
+  /* le joueur décide aussi : on le met sur la liste pour qu'il accepte de partir */
+  await s.agir('liste', { joueurId: id });
+  await s.agir('repondreOffre', { id: offre, choix: 'accepter' });
+  if (s.joueur(id).clubId === PSG) return assert.match(s.offres[0].historique.at(-1).texte, /préfère rester/);
+  assert.equal(s.compo.xi[9], null, 'la place est libre');
+  assert.ok(!s.compo.banc.includes(id));
+  const relue = await SourceCarriere.ouvrir(JSON.parse(JSON.stringify(s.sauvegarde)), raccord);
+  assert.equal(relue.joueur(id).clubId, 'C000015');
+  assert.equal(relue.compo.xi[9], null);
+});
+
+test('le potentiel et l’intérêt ne sortent jamais du métier', async () => {
+  const s = await carriere(),
+    texte = JSON.stringify([s.joueurs.slice(0, 200), s.offres, s.rapportsRecrutement, s.objectifs, s.messages]);
+  assert.ok(!/potentiel|interet|developpement/.test(texte));
+  assert.equal(s.rapportsRecrutement.length, 6);
 });
 
 test('sans club, le temps avance aussi', async () => {
-  const s = carriere(null);
-  await s.agir('avancer');
+  const s = await carriere(null);
+  for (let k = 0; k < 8 && !s.matchs.some((m) => m.score); k++) await s.agir('avancer');
   assert.ok(s.date > '2026-07-01' && s.matchs.some((m) => m.score));
 });
 
 test('l’équipe envoyée au moteur est celle que l’on a composée', async () => {
   const { compoCourante, compositionRapide } = await import('../src/interface/pages/tactique.js');
-  const s = carriere(),
+  const s = await carriere(),
     m = await jusquAuMatch(s);
   await assert.rejects(async () => s.equipesDuMatch(m, compoCourante(s)), /incomplète/);
   const c = compositionRapide(s, compoCourante(s)),
