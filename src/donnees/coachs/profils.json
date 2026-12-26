@@ -1,0 +1,4122 @@
+[
+  {
+    "id": "E000001",
+    "nom": "Mikel Arteta",
+    "grade": "A",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000002",
+    "nom": "Unai Emery",
+    "grade": "A",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000003",
+    "nom": "Marco Rose",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000004",
+    "nom": "Keith Andrews",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000005",
+    "nom": "Fabian Hürzeler",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000006",
+    "nom": "Xabi Alonso",
+    "grade": "A",
+    "attaque": "position",
+    "defense": "reconquete",
+    "formation": "3-4-2-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000007",
+    "nom": "Frank Lampard",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000008",
+    "nom": "Thomas Frank",
+    "grade": "B+",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "3-5-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000009",
+    "nom": "David Moyes",
+    "grade": "B+",
+    "attaque": "ailes",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000010",
+    "nom": "Álvaro Arbeloa",
+    "grade": "C+",
+    "attaque": "combine",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000011",
+    "nom": "Sergej Jakirović",
+    "grade": "B",
+    "attaque": "direct",
+    "defense": "oriente",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000013",
+    "nom": "Daniel Farke",
+    "grade": "B",
+    "attaque": "patiente",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000014",
+    "nom": "Andoni Iraola",
+    "grade": "B+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000015",
+    "nom": "Enzo Maresca",
+    "grade": "B+",
+    "attaque": "passesCourtes",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000016",
+    "nom": "Mauricio Pochettino",
+    "grade": "B+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000017",
+    "nom": "Matthias Jaissle",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-4-2",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000018",
+    "nom": "Oliver Glasner",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "oriente",
+    "formation": "3-4-2-1",
+    "variante": "3-4-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000019",
+    "nom": "Régis Le Bris",
+    "grade": "B",
+    "attaque": "position",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000020",
+    "nom": "Roberto De Zerbi",
+    "grade": "B+",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000021",
+    "nom": "Chris Davies",
+    "grade": "C+",
+    "attaque": "patiente",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000023",
+    "nom": "Steven Schumacher",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "medianActif",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000025",
+    "nom": "Fabio Celestini",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000026",
+    "nom": "Brian Barry-Murphy",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000027",
+    "nom": "Nathan Jones",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "3-5-2",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000028",
+    "nom": "John Eustace",
+    "grade": "B",
+    "attaque": "contre",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000030",
+    "nom": "Kim Hellberg",
+    "grade": "B",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000031",
+    "nom": "Alex Neil",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000032",
+    "nom": "Jon Dahl Tomasson",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000033",
+    "nom": "John Mousinho",
+    "grade": "C+",
+    "attaque": "relance",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000034",
+    "nom": "Graham Alexander",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "3-5-2",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000035",
+    "nom": "Julien Stéphan",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000036",
+    "nom": "Chris Wilder",
+    "grade": "B+",
+    "attaque": "ailes",
+    "defense": "oriente",
+    "formation": "3-5-2",
+    "variante": "3-4-2-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000037",
+    "nom": "Tonda Eckert",
+    "grade": "C",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000038",
+    "nom": "Mark Robins",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "blocMedian",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000041",
+    "nom": "James Morrison",
+    "grade": "C",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000042",
+    "nom": "Scott Parker",
+    "grade": "B",
+    "attaque": "patiente",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000043",
+    "nom": "César Peixoto",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000044",
+    "nom": "Phil Parkinson",
+    "grade": "B",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000045",
+    "nom": "Quique Sánchez Flores",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "5-3-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000046",
+    "nom": "Edin Terzić",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000047",
+    "nom": "Diego Simeone",
+    "grade": "A+",
+    "attaque": "contre",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "3-5-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000048",
+    "nom": "Hansi Flick",
+    "grade": "A+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000049",
+    "nom": "Claudio Giráldez",
+    "grade": "B",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "3-4-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000050",
+    "nom": "Antonio Hidalgo",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000051",
+    "nom": "Eduardo Coudet",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-4-2 losange",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000052",
+    "nom": "Eder Sarabia",
+    "grade": "B",
+    "attaque": "passesCourtes",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000053",
+    "nom": "José Bordalás",
+    "grade": "B+",
+    "attaque": "direct",
+    "defense": "medianActif",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000054",
+    "nom": "Luís Castro",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000055",
+    "nom": "Paco López",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "blocMedian",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000056",
+    "nom": "Jagoba Arrasate",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "oriente",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000058",
+    "nom": "Beñat San José",
+    "grade": "C+",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000059",
+    "nom": "Manuel Pellegrini",
+    "grade": "A",
+    "attaque": "patiente",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000060",
+    "nom": "José Mourinho",
+    "grade": "A+",
+    "attaque": "contre",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000061",
+    "nom": "Pellegrino Matarazzo",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "3-5-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000062",
+    "nom": "Luis García",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000063",
+    "nom": "Javier Aguirre",
+    "grade": "B+",
+    "attaque": "contre",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "5-3-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000064",
+    "nom": "Iñigo Pérez",
+    "grade": "B",
+    "attaque": "combine",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000065",
+    "nom": "Joseba Etxeberria",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000066",
+    "nom": "García Pimienta",
+    "grade": "B",
+    "attaque": "passesCourtes",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000067",
+    "nom": "Carles Manso",
+    "grade": "D+",
+    "attaque": "patiente",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000068",
+    "nom": "Sergio Francisco",
+    "grade": "C",
+    "attaque": "ailes",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000069",
+    "nom": "Borja Jiménez",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000070",
+    "nom": "Pablo Hernández",
+    "grade": "C+",
+    "attaque": "combine",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000071",
+    "nom": "Fredi Álvarez",
+    "grade": "D+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000073",
+    "nom": "Iván Ania",
+    "grade": "C+",
+    "attaque": "patiente",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000074",
+    "nom": "Jokin Aranbarri",
+    "grade": "C",
+    "attaque": "relance",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000076",
+    "nom": "Quique Álvarez",
+    "grade": "C",
+    "attaque": "equilibre",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000077",
+    "nom": "Pacheta",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000078",
+    "nom": "Albert Sánchez",
+    "grade": "C",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000079",
+    "nom": "Luis Carrión",
+    "grade": "C+",
+    "attaque": "relance",
+    "defense": "oriente",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000081",
+    "nom": "Raúl González",
+    "grade": "C+",
+    "attaque": "combine",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000082",
+    "nom": "Ion Ansotegi",
+    "grade": "D+",
+    "attaque": "relance",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000083",
+    "nom": "Ferran Costa",
+    "grade": "C",
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000084",
+    "nom": "Nicolás Larcamón",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "3-4-2-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000085",
+    "nom": "Álvaro Cervera",
+    "grade": "B",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000086",
+    "nom": "Fran Escribá",
+    "grade": "C+",
+    "attaque": "ailes",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000087",
+    "nom": "Stéphane Gilli",
+    "grade": "C",
+    "attaque": "position",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000088",
+    "nom": "Will Still",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000089",
+    "nom": "Julien Lachuer",
+    "grade": "C",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000091",
+    "nom": "Patrick Videira",
+    "grade": "D+",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000092",
+    "nom": "Didier Digard",
+    "grade": "C",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000093",
+    "nom": "Davide Ancelotti",
+    "grade": "C+",
+    "attaque": "equilibre",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000094",
+    "nom": "Alexandre Dujeux",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000096",
+    "nom": "Bruno Génésio",
+    "grade": "B+",
+    "attaque": "combine",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000097",
+    "nom": "Filipe Luís",
+    "grade": "B+",
+    "attaque": "possessionVerticale",
+    "defense": "reconquete",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000098",
+    "nom": "Olivier Pantaloni",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000099",
+    "nom": "Liam Rosenior",
+    "grade": "B",
+    "attaque": "position",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000100",
+    "nom": "Luis Enrique",
+    "grade": "A+",
+    "attaque": "passesCourtes",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000101",
+    "nom": "Walid Regragui",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "4-1-4-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000102",
+    "nom": "Vítor Matos",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000103",
+    "nom": "Jens Berthel Askou",
+    "grade": "C+",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "3-4-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000104",
+    "nom": "Stéphane Dumont",
+    "grade": "C",
+    "attaque": "equilibre",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000105",
+    "nom": "Laurent Guyot",
+    "grade": "C",
+    "attaque": "equilibre",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000106",
+    "nom": "Fabien Dagneaux",
+    "grade": "D+",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "5-3-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000107",
+    "nom": "David Guion",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000108",
+    "nom": "Baptiste Ridira",
+    "grade": "D+",
+    "attaque": "relance",
+    "defense": "oriente",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000110",
+    "nom": "Olivier Frapolli",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000111",
+    "nom": "Sylvain Ripoll",
+    "grade": "C+",
+    "attaque": "ailes",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000112",
+    "nom": "David Vignes",
+    "grade": "D+",
+    "attaque": "ailes",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000113",
+    "nom": "Grégory Proment",
+    "grade": "C",
+    "attaque": "equilibre",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000114",
+    "nom": "Zoumana Camara",
+    "grade": "C+",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000115",
+    "nom": "Oswald Tanchot",
+    "grade": "C",
+    "attaque": "equilibre",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000116",
+    "nom": "Grégory Poirier",
+    "grade": "C",
+    "attaque": "vertical",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000117",
+    "nom": "Thierry Debès",
+    "grade": "D+",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000118",
+    "nom": "Damien Perrinelle",
+    "grade": "D+",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000119",
+    "nom": "Nicolas Usaï",
+    "grade": "C",
+    "attaque": "transitions",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000120",
+    "nom": "Didier Santini",
+    "grade": "C",
+    "attaque": "vertical",
+    "defense": "oriente",
+    "formation": "3-5-2",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000121",
+    "nom": "Ian Cathro",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000122",
+    "nom": "Vincent Hognon",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000123",
+    "nom": "Maurizio Sarri",
+    "grade": "A",
+    "attaque": "passesCourtes",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000124",
+    "nom": "Raffaele Palladino",
+    "grade": "B+",
+    "attaque": "possessionVerticale",
+    "defense": "oriente",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000125",
+    "nom": "Fabio Pisacane",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "3-5-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000126",
+    "nom": "Cesc Fàbregas",
+    "grade": "B+",
+    "attaque": "passesCourtes",
+    "defense": "reconquete",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000127",
+    "nom": "Paolo Vanoli",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000128",
+    "nom": "Massimiliano Alvini",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "3-5-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000129",
+    "nom": "Daniele De Rossi",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "3-4-2-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000130",
+    "nom": "Cristian Chivu",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "3-5-2",
+    "variante": "3-4-2-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000131",
+    "nom": "Luciano Spalletti",
+    "grade": "A",
+    "attaque": "position",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000132",
+    "nom": "Gennaro Gattuso",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000133",
+    "nom": "Eusebio Di Francesco",
+    "grade": "B",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000134",
+    "nom": "Ruben Amorim",
+    "grade": "B+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "3-4-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000135",
+    "nom": "Ivan Jurić",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "individuel",
+    "formation": "3-4-2-1",
+    "variante": "3-5-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000136",
+    "nom": "Massimiliano Allegri",
+    "grade": "A",
+    "attaque": "equilibre",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "3-5-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000137",
+    "nom": "Alberto Gilardino",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000138",
+    "nom": "Gian Piero Gasperini",
+    "grade": "A",
+    "attaque": "ailes",
+    "defense": "individuel",
+    "formation": "3-4-2-1",
+    "variante": "3-5-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000139",
+    "nom": "Roberto D'Aversa",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000140",
+    "nom": "Ignazio Abate",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000141",
+    "nom": "Paolo Zanetti",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "3-5-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000142",
+    "nom": "Davide Nicola",
+    "grade": "B",
+    "attaque": "contre",
+    "defense": "blocBas",
+    "formation": "3-5-2",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000144",
+    "nom": "Francesco Tomei",
+    "grade": "D+",
+    "attaque": "equilibre",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000145",
+    "nom": "Alessandro Nesta",
+    "grade": "C+",
+    "attaque": "relance",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "3-5-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000146",
+    "nom": "Antonio Floro Flores",
+    "grade": "C",
+    "attaque": "ailes",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000147",
+    "nom": "Guido Pagliuca",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "3-5-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000148",
+    "nom": "Michele Mignani",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "3-5-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000149",
+    "nom": "Alessandro Diamanti",
+    "grade": "C",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000150",
+    "nom": "Fabio Pecchia",
+    "grade": "B",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000152",
+    "nom": "Marco Baroni",
+    "grade": "B",
+    "attaque": "equilibre",
+    "defense": "oriente",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000154",
+    "nom": "Francesco Modesto",
+    "grade": "C",
+    "attaque": "transitions",
+    "defense": "blocMedian",
+    "formation": "3-5-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000155",
+    "nom": "Daniele Galloppa",
+    "grade": "C",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000157",
+    "nom": "Filippo Inzaghi",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000158",
+    "nom": "Paolo Bianco",
+    "grade": "C+",
+    "attaque": "relance",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000159",
+    "nom": "Luca D'Angelo",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "blocMedian",
+    "formation": "3-5-2",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000160",
+    "nom": "Davide Possanzini",
+    "grade": "C",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000163",
+    "nom": "Manuel Baum",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000165",
+    "nom": "Daniel Thioune",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "oriente",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000166",
+    "nom": "Niko Kovač",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "3-4-2-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000167",
+    "nom": "Vincent Wagner",
+    "grade": "C",
+    "attaque": "equilibre",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000168",
+    "nom": "Adi Hütter",
+    "grade": "B+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "3-4-2-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000169",
+    "nom": "Julian Schuster",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000170",
+    "nom": "Merlin Polzin",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000171",
+    "nom": "Christian Ilzer",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000172",
+    "nom": "René Wagner",
+    "grade": "C",
+    "attaque": "relance",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000173",
+    "nom": "Martín Demichelis",
+    "grade": "B",
+    "attaque": "possessionVerticale",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000174",
+    "nom": "Carles Martínez Novell",
+    "grade": "B",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000175",
+    "nom": "Urs Fischer",
+    "grade": "B+",
+    "attaque": "contre",
+    "defense": "blocBas",
+    "formation": "3-5-2",
+    "variante": "5-3-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000176",
+    "nom": "Alexander Blessin",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "3-5-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000177",
+    "nom": "Vincent Kompany",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000178",
+    "nom": "Ralf Kettemann",
+    "grade": "C",
+    "attaque": "ailes",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000179",
+    "nom": "Miron Muslić",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000180",
+    "nom": "Sebastian Hoeneß",
+    "grade": "B+",
+    "attaque": "combine",
+    "defense": "reconquete",
+    "formation": "4-2-3-1",
+    "variante": "3-4-2-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000181",
+    "nom": "Stefan Leitl",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "3-5-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000182",
+    "nom": "Oliver Kirch",
+    "grade": "C",
+    "attaque": "vertical",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000183",
+    "nom": "Uwe Rösler",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000184",
+    "nom": "Lars Kornetka",
+    "grade": "D+",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000185",
+    "nom": "Claus-Dieter Wollitz",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000186",
+    "nom": "Florian Kohfeldt",
+    "grade": "B",
+    "attaque": "patiente",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000187",
+    "nom": "Thomas Stamm",
+    "grade": "C+",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000188",
+    "nom": "Heiko Vogel",
+    "grade": "C",
+    "attaque": "patiente",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000189",
+    "nom": "Sandro Wagner",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000190",
+    "nom": "Frank Schmidt",
+    "grade": "B+",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000191",
+    "nom": "Torsten Lieberknecht",
+    "grade": "B",
+    "attaque": "direct",
+    "defense": "oriente",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000194",
+    "nom": "Petrik Sander",
+    "grade": "C",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "base"
+  },
+  {
+    "id": "E000195",
+    "nom": "Miroslav Klose",
+    "grade": "C+",
+    "attaque": "combine",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000196",
+    "nom": "Timo Schultz",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "E000197",
+    "nom": "Marcel Rapp",
+    "grade": "C+",
+    "attaque": "combine",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "4-3-3",
+    "origine": "base"
+  },
+  {
+    "id": "E000198",
+    "nom": "Tobias Strobl",
+    "grade": "C",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "base"
+  },
+  {
+    "id": "X00086535",
+    "nom": "Slaven Bilić",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "selection"
+  },
+  {
+    "id": "X00891819",
+    "nom": "Rafael Márquez",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X01414964",
+    "nom": "Carlos Queiroz",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "blocBas",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X01588144",
+    "nom": "Marcelo Bielsa",
+    "grade": "A",
+    "attaque": "vertical",
+    "defense": "individuel",
+    "formation": "4-1-4-1",
+    "variante": "3-4-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X01894894",
+    "nom": "Tim Walter",
+    "grade": "B",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X02534140",
+    "nom": "Steve Cooper",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X02958815",
+    "nom": "Pietro De Giorgio",
+    "grade": "D+",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "3-5-2",
+    "origine": "club"
+  },
+  {
+    "id": "X03502013",
+    "nom": "Néstor Lorenzo",
+    "grade": "B+",
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X03756763",
+    "nom": "Bruno Labbadia",
+    "grade": "B",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X05017850",
+    "nom": "Mark Bonner",
+    "grade": "D+",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X06288429",
+    "nom": "Brendan Rodgers",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X06987226",
+    "nom": "Marcelino García Toral",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X07350975",
+    "nom": "Leonardo Semplici",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X07678695",
+    "nom": "Giovanni Stroppa",
+    "grade": "C+",
+    "attaque": "relance",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "3-4-2-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X07699228",
+    "nom": "Ronald Koeman",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "3-4-2-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X08209505",
+    "nom": "Rafael Benítez",
+    "grade": "A",
+    "attaque": "contre",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X08503887",
+    "nom": "Andrea Sottil",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X08998961",
+    "nom": "Sébastien Desabre",
+    "grade": "B+",
+    "attaque": "vertical",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X09694452",
+    "nom": "Zinédine Zidane",
+    "grade": "A+",
+    "attaque": "combine",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "4-4-2 losange",
+    "origine": "selection"
+  },
+  {
+    "id": "X11030039",
+    "nom": "Gary O'Neil",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X11143136",
+    "nom": "Rubén Baraja",
+    "grade": "C+",
+    "attaque": "contre",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X11446012",
+    "nom": "Dean Smith",
+    "grade": "B",
+    "attaque": "ailes",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X11511222",
+    "nom": "Ståle Solbakken",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X11682133",
+    "nom": "Tom Hounsell",
+    "grade": "D+",
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X12039065",
+    "nom": "Javi Calleja",
+    "grade": "C+",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "externe"
+  },
+  {
+    "id": "X12669047",
+    "nom": "Frédéric Antonetti",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "oriente",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X13036118",
+    "nom": "Ralph Hasenhüttl",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X13129283",
+    "nom": "Darren Moore",
+    "grade": "C",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X13156808",
+    "nom": "Jean-Noël Cabezas",
+    "grade": "E",
+    "attaque": "equilibre",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X13328869",
+    "nom": "Grant McCann",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X14285352",
+    "nom": "Tony Mowbray",
+    "grade": "B",
+    "attaque": "ailes",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X14375936",
+    "nom": "Beppe Iachini",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "3-5-2",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X16449614",
+    "nom": "Carlos Cuesta",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X16943491",
+    "nom": "Zsolt Löw",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X17414974",
+    "nom": "Paul Warne",
+    "grade": "B",
+    "attaque": "ailes",
+    "defense": "chasse",
+    "formation": "3-5-2",
+    "variante": "4-4-2",
+    "origine": "externe"
+  },
+  {
+    "id": "X17739909",
+    "nom": "José Ramón Sandoval",
+    "grade": "C",
+    "attaque": "direct",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X17830945",
+    "nom": "Fabio Gallo",
+    "grade": "C+",
+    "attaque": "ailes",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "externe"
+  },
+  {
+    "id": "X18159640",
+    "nom": "Ange Postecoglou",
+    "grade": "B+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X18701229",
+    "nom": "Luiz Felipe Scolari",
+    "grade": "A",
+    "attaque": "contre",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X19301626",
+    "nom": "Cristian Bucchi",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "externe"
+  },
+  {
+    "id": "X19685735",
+    "nom": "Jesse Marsch",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-4-2",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X20000752",
+    "nom": "Tom Shaw",
+    "grade": null,
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X20822685",
+    "nom": "Alex Revell",
+    "grade": "C",
+    "attaque": "transitions",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X21420321",
+    "nom": "Eddie Howe",
+    "grade": "B+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X22268165",
+    "nom": "Diego Forlán",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "selection"
+  },
+  {
+    "id": "X22787299",
+    "nom": "José Alberto López",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X23483682",
+    "nom": "Pep Guardiola",
+    "grade": "A+",
+    "attaque": "passesCourtes",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "3-4-2-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X23930452",
+    "nom": "Sérgio Conceição",
+    "grade": "B+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X24067041",
+    "nom": "Míchel Sánchez",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X24120107",
+    "nom": "Vítor Pereira",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X24177611",
+    "nom": "Gustavo Alfaro",
+    "grade": "B",
+    "attaque": "contre",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X24936732",
+    "nom": "Julian Nagelsmann",
+    "grade": "A",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-4-2",
+    "variante": "3-4-2-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X25101649",
+    "nom": "Michael Carrick",
+    "grade": "B",
+    "attaque": "patiente",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X25406959",
+    "nom": "Michel Der Zakarian",
+    "grade": "B",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "5-3-2",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X25551915",
+    "nom": "Quique Setién",
+    "grade": "B",
+    "attaque": "passesCourtes",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X25588819",
+    "nom": "André Breitenreiter",
+    "grade": "C+",
+    "attaque": "ailes",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X26027442",
+    "nom": "Laurent Blanc",
+    "grade": "B+",
+    "attaque": "patiente",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X26748142",
+    "nom": "Paulo Pezzolano",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X27307138",
+    "nom": "Nigel Clough",
+    "grade": "B",
+    "attaque": "equilibre",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X27426152",
+    "nom": "Francisco Rodríguez",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X28699154",
+    "nom": "Martin Paterson",
+    "grade": "D+",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "externe"
+  },
+  {
+    "id": "X29289803",
+    "nom": "Zlatko Dalić",
+    "grade": "B+",
+    "attaque": "combine",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X29483802",
+    "nom": "Igor Tudor",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "individuel",
+    "formation": "3-4-2-1",
+    "variante": "3-5-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X29493053",
+    "nom": "Kim Björkegren",
+    "grade": "C",
+    "attaque": "ailes",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X29796023",
+    "nom": "Hervé Renard",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X29958741",
+    "nom": "Juan Ignacio Martínez",
+    "grade": "C",
+    "attaque": "ailes",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X30012049",
+    "nom": "Hugo Oliveira",
+    "grade": "C",
+    "attaque": "equilibre",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X30472889",
+    "nom": "Fabio Grosso",
+    "grade": "B",
+    "attaque": "ailes",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X31917042",
+    "nom": "Mohamed Ouahbi",
+    "grade": "C+",
+    "attaque": "combine",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X32163266",
+    "nom": "Luke Williams",
+    "grade": "C",
+    "attaque": "passesCourtes",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "3-4-2-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X33650335",
+    "nom": "Johnnie Jackson",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "3-5-2",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X34334311",
+    "nom": "Laurent Batlles",
+    "grade": "C+",
+    "attaque": "combine",
+    "defense": "oriente",
+    "formation": "3-4-2-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X34685131",
+    "nom": "Martín Anselmi",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X34862315",
+    "nom": "Tite",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "oriente",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X35381063",
+    "nom": "Rubi",
+    "grade": "B",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X36135762",
+    "nom": "Antonio Conte",
+    "grade": "A",
+    "attaque": "ailes",
+    "defense": "medianCompact",
+    "formation": "3-4-3",
+    "variante": "3-5-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X36770838",
+    "nom": "Tom Cleverley",
+    "grade": "C",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X36912568",
+    "nom": "Gareth Southgate",
+    "grade": "B+",
+    "attaque": "equilibre",
+    "defense": "medianCompact",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X37161734",
+    "nom": "Asier Garitano",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "5-3-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X37210476",
+    "nom": "Joachim Löw",
+    "grade": "A",
+    "attaque": "position",
+    "defense": "reconquete",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X37669049",
+    "nom": "Antonio Calabro",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X37669809",
+    "nom": "Alexander Zorniger",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X37721673",
+    "nom": "Gary Rowett",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X39212630",
+    "nom": "Juan Francisco Funes",
+    "grade": "C",
+    "attaque": "relance",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X39239307",
+    "nom": "Dino Toppmöller",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X39248376",
+    "nom": "Philippe Troussier",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "3-4-3",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X39517386",
+    "nom": "Russell Martin",
+    "grade": "B",
+    "attaque": "passesCourtes",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X39538312",
+    "nom": "Fernando Santos",
+    "grade": "B+",
+    "attaque": "contre",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X40858701",
+    "nom": "Daniel Stendel",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X42319424",
+    "nom": "Franck Haise",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "3-4-3",
+    "origine": "club"
+  },
+  {
+    "id": "X42408188",
+    "nom": "Walter Mazzarri",
+    "grade": "B+",
+    "attaque": "contre",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "3-4-2-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X42487457",
+    "nom": "Tony Popovic",
+    "grade": "B",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "3-4-2-1",
+    "variante": "4-4-2",
+    "origine": "selection"
+  },
+  {
+    "id": "X43724923",
+    "nom": "Byron Webster",
+    "grade": "E+",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "5-3-2",
+    "origine": "externe"
+  },
+  {
+    "id": "X44100395",
+    "nom": "Peter Bosz",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X44311839",
+    "nom": "Luis de la Fuente",
+    "grade": "A",
+    "attaque": "passesCourtes",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X44898681",
+    "nom": "Paul Heckingbottom",
+    "grade": "C+",
+    "attaque": "ailes",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X45697540",
+    "nom": "Mauro Lustrinelli",
+    "grade": "C+",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X45711047",
+    "nom": "David Pagou",
+    "grade": "C",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X45997563",
+    "nom": "José Ángel Ziganda",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X46810376",
+    "nom": "Sandro Schwarz",
+    "grade": "C+",
+    "attaque": "equilibre",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X47092111",
+    "nom": "Brian Riemer",
+    "grade": "C+",
+    "attaque": "equilibre",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X47216791",
+    "nom": "Michael Duff",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X47845185",
+    "nom": "Sergen Yalçın",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X47871975",
+    "nom": "Roger Machado",
+    "grade": "B",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X48008069",
+    "nom": "Mano Menezes",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X48124081",
+    "nom": "Paulo Fonseca",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X48465683",
+    "nom": "Carlo Ancelotti",
+    "grade": "A+",
+    "attaque": "combine",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "4-4-2 losange",
+    "origine": "selection"
+  },
+  {
+    "id": "X48524018",
+    "nom": "Javi Gracia",
+    "grade": "B",
+    "attaque": "equilibre",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X48810711",
+    "nom": "Robert Moreno",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X49134956",
+    "nom": "Andrea Maldera",
+    "grade": "C",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X49382135",
+    "nom": "Richie Wellens",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X49479296",
+    "nom": "Jan Urban",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "selection"
+  },
+  {
+    "id": "X49513411",
+    "nom": "Juanma Lillo",
+    "grade": "B",
+    "attaque": "passesCourtes",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X50146350",
+    "nom": "Joël Cloarec",
+    "grade": "E",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "5-3-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X50510485",
+    "nom": "Denis Zanko",
+    "grade": "D+",
+    "attaque": "ailes",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X50675249",
+    "nom": "Gerardo Martino",
+    "grade": "B+",
+    "attaque": "passesCourtes",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X50857502",
+    "nom": "Steve Clarke",
+    "grade": "B",
+    "attaque": "contre",
+    "defense": "blocBas",
+    "formation": "3-5-2",
+    "variante": "5-4-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X51675557",
+    "nom": "Steffen Baumgart",
+    "grade": "B",
+    "attaque": "direct",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X51741747",
+    "nom": "Andrea Chiappella",
+    "grade": "D+",
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X52059055",
+    "nom": "Michael Beale",
+    "grade": "C+",
+    "attaque": "relance",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X52333846",
+    "nom": "Rudi Garcia",
+    "grade": "B",
+    "attaque": "ailes",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X52373269",
+    "nom": "Gaizka Garitano",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X52577313",
+    "nom": "Paul Hurst",
+    "grade": "D+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X52922169",
+    "nom": "Graham Potter",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "oriente",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X53027752",
+    "nom": "Alberto Aquilani",
+    "grade": "C+",
+    "attaque": "patiente",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X53790886",
+    "nom": "David Badía",
+    "grade": "C",
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X54504225",
+    "nom": "Éric Chelle",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X55089813",
+    "nom": "Mark van Bommel",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X55585011",
+    "nom": "Andrea Mandorlini",
+    "grade": "C",
+    "attaque": "vertical",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X55828458",
+    "nom": "Xavi Hernández",
+    "grade": "B+",
+    "attaque": "passesCourtes",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X55982594",
+    "nom": "Ariel Holan",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X56661738",
+    "nom": "Ernesto Valverde",
+    "grade": "B+",
+    "attaque": "combine",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X56747034",
+    "nom": "Markus Gisdol",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X56906815",
+    "nom": "Imanol Alguacil",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X57510541",
+    "nom": "Pitso Mosimane",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "oriente",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X57558479",
+    "nom": "Jack Wilshere",
+    "grade": "C",
+    "attaque": "patiente",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X57758448",
+    "nom": "Bruno Irles",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X57772362",
+    "nom": "Mouin Chaâbani",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "selection"
+  },
+  {
+    "id": "X58109814",
+    "nom": "Gabriele Cioffi",
+    "grade": "C",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X60227484",
+    "nom": "Jorge Jesus",
+    "grade": "B+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X60486334",
+    "nom": "David Gallego",
+    "grade": "C",
+    "attaque": "transitions",
+    "defense": "oriente",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X61015732",
+    "nom": "Raymond Domenech",
+    "grade": "C+",
+    "attaque": "equilibre",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X61581756",
+    "nom": "Juan Pablo Vojvoda",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "oriente",
+    "formation": "3-5-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X61919312",
+    "nom": "Christian Streich",
+    "grade": "B+",
+    "attaque": "equilibre",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "3-4-2-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X62418043",
+    "nom": "Pierre Achille Webo",
+    "grade": "D+",
+    "attaque": "transitions",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X62500053",
+    "nom": "Georgios Donis",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X62864438",
+    "nom": "Marcelo Gallardo",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X63343481",
+    "nom": "Bo Svensson",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "3-5-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X64938894",
+    "nom": "Jean-Marc Furlan",
+    "grade": "B",
+    "attaque": "position",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X65705176",
+    "nom": "Roberto Martínez",
+    "grade": "B+",
+    "attaque": "patiente",
+    "defense": "medianActif",
+    "formation": "3-4-2-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X66450728",
+    "nom": "Roberto Donadoni",
+    "grade": "B+",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X66816846",
+    "nom": "Jürgen Klopp",
+    "grade": "A+",
+    "attaque": "transitions",
+    "defense": "reconquete",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X66955895",
+    "nom": "Jimmy McNulty",
+    "grade": "C",
+    "attaque": "equilibre",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X66978881",
+    "nom": "Jocelyn Gourvennec",
+    "grade": "B",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X67094432",
+    "nom": "Murat Yakin",
+    "grade": "B+",
+    "attaque": "contre",
+    "defense": "medianCompact",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X67754132",
+    "nom": "Maximilian Senft",
+    "grade": "C",
+    "attaque": "position",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X68450924",
+    "nom": "Matt Hamshaw",
+    "grade": "E+",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X69688384",
+    "nom": "Ramón Díaz",
+    "grade": "B+",
+    "attaque": "vertical",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X69711538",
+    "nom": "Neil Harris",
+    "grade": "B",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "3-5-2",
+    "origine": "externe"
+  },
+  {
+    "id": "X70130962",
+    "nom": "Gustavo Quinteros",
+    "grade": "B",
+    "attaque": "ailes",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X70445933",
+    "nom": "Yannick Cahuzac",
+    "grade": "C",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X70494024",
+    "nom": "Thomas Reis",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X70710031",
+    "nom": "Sébastien Pocognoli",
+    "grade": "B",
+    "attaque": "ailes",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "3-5-2",
+    "origine": "selection"
+  },
+  {
+    "id": "X71819860",
+    "nom": "Massimo Oddo",
+    "grade": "C",
+    "attaque": "patiente",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X71868021",
+    "nom": "Roberto Mancini",
+    "grade": "A",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X72106651",
+    "nom": "Veljko Paunović",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X72336680",
+    "nom": "Nicolás Córdova",
+    "grade": "C",
+    "attaque": "possessionVerticale",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X72440886",
+    "nom": "Pierre Sage",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X72549178",
+    "nom": "Robert Klauß",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X73225574",
+    "nom": "Hajime Moriyasu",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X74016829",
+    "nom": "Fabien Bossuet",
+    "grade": "E",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "5-3-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X74025157",
+    "nom": "Lionel Scaloni",
+    "grade": "A",
+    "attaque": "equilibre",
+    "defense": "oriente",
+    "formation": "4-3-3",
+    "variante": "4-4-2",
+    "origine": "selection"
+  },
+  {
+    "id": "X74152502",
+    "nom": "Kasper Hjulmand",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "oriente",
+    "formation": "3-4-2-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X74530228",
+    "nom": "Habib Beye",
+    "grade": "C",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X74662919",
+    "nom": "Jacky Bonnevay",
+    "grade": "C",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X75001606",
+    "nom": "Andrea Pirlo",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X75168617",
+    "nom": "Julen Lopetegui",
+    "grade": "B+",
+    "attaque": "patiente",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X75392404",
+    "nom": "Didier Deschamps",
+    "grade": "A",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X75508943",
+    "nom": "Diego Martínez",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X76460626",
+    "nom": "Philippe Clement",
+    "grade": "B+",
+    "attaque": "equilibre",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X76712320",
+    "nom": "Hossam Hassan",
+    "grade": "B",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X77122764",
+    "nom": "Marco Giampaolo",
+    "grade": "B",
+    "attaque": "patiente",
+    "defense": "oriente",
+    "formation": "4-4-2 losange",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X77227086",
+    "nom": "Graham Coughlan",
+    "grade": "D",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "5-3-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X77350943",
+    "nom": "Chris Hughton",
+    "grade": "B",
+    "attaque": "contre",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X77949380",
+    "nom": "Antoine Kombouaré",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X78935401",
+    "nom": "Luca Gotti",
+    "grade": "C+",
+    "attaque": "contre",
+    "defense": "blocBas",
+    "formation": "3-5-2",
+    "variante": "5-3-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X79687123",
+    "nom": "Aaron Ramsey",
+    "grade": "C",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X80315951",
+    "nom": "Pasquale Marino",
+    "grade": "C",
+    "attaque": "ailes",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X80550676",
+    "nom": "Martin Drury",
+    "grade": "D+",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X80823000",
+    "nom": "Brahim Hemdani",
+    "grade": "C",
+    "attaque": "equilibre",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X81171739",
+    "nom": "Michael Skubala",
+    "grade": "C+",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X81612530",
+    "nom": "Pedro Munitis",
+    "grade": "C",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X82026595",
+    "nom": "Sean Dyche",
+    "grade": "B",
+    "attaque": "direct",
+    "defense": "blocBas",
+    "formation": "4-4-2",
+    "variante": "4-5-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X82050220",
+    "nom": "Jon Pérez Bolo",
+    "grade": "C",
+    "attaque": "ailes",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X82368485",
+    "nom": "Wayne Rooney",
+    "grade": "D+",
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X82808075",
+    "nom": "Arne Slot",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "reconquete",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X82829087",
+    "nom": "Stefano Colantuono",
+    "grade": "C+",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X83098822",
+    "nom": "Thomas Christiansen",
+    "grade": "B",
+    "attaque": "position",
+    "defense": "oriente",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X83432338",
+    "nom": "Stefano Pioli",
+    "grade": "B+",
+    "attaque": "combine",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X83614462",
+    "nom": "Philippe Burgio",
+    "grade": "E",
+    "attaque": "ailes",
+    "defense": "blocMedian",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X83825840",
+    "nom": "Domenico Tedesco",
+    "grade": "B+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X84138945",
+    "nom": "Ralf Rangnick",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X85378046",
+    "nom": "Luis Zubeldía",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X85971428",
+    "nom": "Matteo Andreoletti",
+    "grade": "C",
+    "attaque": "direct",
+    "defense": "medianCompact",
+    "formation": "3-5-2",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X86217474",
+    "nom": "Amir Ghalenoei",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "selection"
+  },
+  {
+    "id": "X86706982",
+    "nom": "Juan Carlos Osorio",
+    "grade": "B",
+    "attaque": "possessionVerticale",
+    "defense": "oriente",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X87447072",
+    "nom": "Sergio González",
+    "grade": "C+",
+    "attaque": "ailes",
+    "defense": "medianCompact",
+    "formation": "4-4-2",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X89748259",
+    "nom": "Robbie Savage",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X89789080",
+    "nom": "Thiago Motta",
+    "grade": "B",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X90129279",
+    "nom": "Patrick Vieira",
+    "grade": "B",
+    "attaque": "possessionVerticale",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X90549746",
+    "nom": "Julián Calero",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "oriente",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X90616857",
+    "nom": "Francesco Calzona",
+    "grade": "B",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X90629338",
+    "nom": "Danny Röhl",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X90708943",
+    "nom": "Chris Cohen",
+    "grade": "C",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "club"
+  },
+  {
+    "id": "X90732109",
+    "nom": "Bryan Ruiz",
+    "grade": "E+",
+    "attaque": "combine",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "selection"
+  },
+  {
+    "id": "X90953011",
+    "nom": "Nuno Espírito Santo",
+    "grade": "B+",
+    "attaque": "contre",
+    "defense": "blocBas",
+    "formation": "3-4-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X91211862",
+    "nom": "Rob Edwards",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "oriente",
+    "formation": "3-4-2-1",
+    "variante": "3-5-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X91793493",
+    "nom": "Kosta Runjaić",
+    "grade": "B",
+    "attaque": "vertical",
+    "defense": "oriente",
+    "formation": "3-5-2",
+    "variante": "3-4-2-1",
+    "origine": "club"
+  },
+  {
+    "id": "X92524572",
+    "nom": "Adam Hinshelwood",
+    "grade": "D+",
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X92723058",
+    "nom": "Gary Caldwell",
+    "grade": "C+",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "3-5-2",
+    "origine": "club"
+  },
+  {
+    "id": "X93002268",
+    "nom": "Christophe Pélissier",
+    "grade": "B",
+    "attaque": "contre",
+    "defense": "blocBas",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X93043603",
+    "nom": "Ian Evatt",
+    "grade": "C+",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "3-5-2",
+    "origine": "club"
+  },
+  {
+    "id": "X93325968",
+    "nom": "Thomas Tuchel",
+    "grade": "A",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "4-2-3-1",
+    "origine": "selection"
+  },
+  {
+    "id": "X93599571",
+    "nom": "Leam Richardson",
+    "grade": "C+",
+    "attaque": "ailes",
+    "defense": "medianCompact",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X94311394",
+    "nom": "Alessio Dionisi",
+    "grade": "B",
+    "attaque": "position",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "club"
+  },
+  {
+    "id": "X94495705",
+    "nom": "Eusebio Sacristán",
+    "grade": "B",
+    "attaque": "passesCourtes",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X95282752",
+    "nom": "Neil Critchley",
+    "grade": "C",
+    "attaque": "relance",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X95404653",
+    "nom": "Steven Gerrard",
+    "grade": "C+",
+    "attaque": "vertical",
+    "defense": "medianActif",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X95810600",
+    "nom": "Jorge Sampaoli",
+    "grade": "B+",
+    "attaque": "possessionVerticale",
+    "defense": "chasse",
+    "formation": "3-4-2-1",
+    "variante": "4-3-3",
+    "origine": "libre"
+  },
+  {
+    "id": "X96498922",
+    "nom": "Fatih Terim",
+    "grade": "B+",
+    "attaque": "ailes",
+    "defense": "chasse",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X96662769",
+    "nom": "Michael Appleton",
+    "grade": "C",
+    "attaque": "patiente",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X97499104",
+    "nom": "José Juan Romero",
+    "grade": "C",
+    "attaque": "direct",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X97730599",
+    "nom": "Philippe Montanier",
+    "grade": "B",
+    "attaque": "patiente",
+    "defense": "blocMedian",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  },
+  {
+    "id": "X97744286",
+    "nom": "Gary Bowyer",
+    "grade": "C+",
+    "attaque": "transitions",
+    "defense": "blocMedian",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "club"
+  },
+  {
+    "id": "X98937682",
+    "nom": "Roger Schmidt",
+    "grade": "B+",
+    "attaque": "transitions",
+    "defense": "chasse",
+    "formation": "4-2-3-1",
+    "variante": "4-4-2",
+    "origine": "libre"
+  },
+  {
+    "id": "X99218977",
+    "nom": "Claude Puel",
+    "grade": "B",
+    "attaque": "transitions",
+    "defense": "medianCompact",
+    "formation": "4-3-3",
+    "variante": "4-2-3-1",
+    "origine": "libre"
+  }
+]
