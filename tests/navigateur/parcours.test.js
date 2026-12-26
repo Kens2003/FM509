@@ -354,6 +354,7 @@ describe('parcours', { concurrency: 4 }, () => {
 
   test('chiffres : le filtre de compétition change les totaux', () =>
     ouvrir('#/apercu/chiffres', {}, async (p) => {
+      assert.doesNotMatch((await p.locator('.trois-cartes').allInnerTexts()).join(), /[−-]\d/, 'aucun écart négatif');
       const bloc = p.locator('.vedettes'),
         avant = await bloc.innerText();
       const f = p.getByLabel('Compétition');

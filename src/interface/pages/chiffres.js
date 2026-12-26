@@ -2,7 +2,7 @@
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
-import { ajouterJours, date, nombre, signe } from '../noyau/format.js';
+import { ajouterJours, date, nombre, pluriel, signe } from '../noyau/format.js';
 import { ecusson, maillot, miniTerrain } from '../composants/dessins.js';
 import {
   bouton,
@@ -116,7 +116,7 @@ export function chiffres(ctx) {
     if (!t.length) return carte(nom, vide('faChartSimple', 'Rien à afficher.'), { ic });
     return carte(
       nom,
-      h`<div class="premier" data-joueur="${t[0].j.id}">${maillot(c.tenue, t[0].j.numero, { taille: 68 })}<div>${lienJoueur(t[0].j)}<small>${t[0].j.poste} · ${t[0].n} matchs</small></div><strong>${nombre(t[0].v, dec)}</strong></div><ol class="rang-liste" start="2">${t.slice(1).map((x, k) => h`<li><i>${k + 2}</i>${lienJoueur(x.j)}<small>${x.v === t[0].v ? '=' : `−${nombre(t[0].v - x.v, dec)}`}</small><b>${nombre(x.v, dec)}</b></li>`)}</ol>`,
+      h`<div class="premier" data-joueur="${t[0].j.id}">${maillot(c.tenue, t[0].j.numero, { taille: 68 })}<div>${lienJoueur(t[0].j)}<small>${t[0].j.poste} · ${pluriel(t[0].n, 'match', 'matchs')}</small></div><strong>${nombre(t[0].v, dec)}</strong></div><ol class="rang-liste" start="2">${t.slice(1).map((x, k) => h`<li><i>${k + 2}</i>${lienJoueur(x.j)}<small>${pluriel(x.n, 'match', 'matchs')}</small><b>${nombre(x.v, dec)}</b></li>`)}</ol>`,
       { ic },
     );
   };

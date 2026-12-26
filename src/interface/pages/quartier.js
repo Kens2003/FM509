@@ -113,7 +113,7 @@ export function quartier(ctx) {
 const carteDefi = (d) =>
   carte(
     d.nom,
-    h`<div class="suivi-defi"><p>${d.objectif}</p><ul class="simple">${d.etapes.map((e) => h`<li>${icone(e.fait ? 'faCheck' : e.rate ? 'faXmark' : 'faCircle')}<span>${e.nom}</span></li>`)}</ul><p>${
+    h`<div class="suivi-defi"><p>${d.objectif}</p><ul class="simple">${d.etapes.map((e) => h`<li class="${e.fait || e.rate ? '' : 'a-faire'}">${icone(e.fait ? 'faCheck' : e.rate ? 'faXmark' : 'faCircle')}<span>${e.nom}</span></li>`)}</ul><p>${
       { reussi: puce('Défi réussi', 'bon', 'faCheck'), manque: puce('Défi manqué', 'mauvais', 'faXmark') }[d.statut] ??
       puce(d.reste > 1 ? `${d.reste} saisons pour réussir` : 'Dernière saison pour réussir', 'accent')
     }${d.statut !== 'encours' && h` <span class="doux">Votre carrière continue librement.</span>`}</p></div>`,

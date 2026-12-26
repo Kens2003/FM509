@@ -2405,3 +2405,6 @@ section[id] {
 .alerte + .onglets {
   margin-top: 14px;
 }
+.suivi-defi .a-faire .ic {
+  color: var(--pale-2);
+}

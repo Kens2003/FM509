@@ -55,7 +55,7 @@ export const COLONNES = (s) => ({
     rendu: (j) =>
       s.statsJoueur(j.id)
         ? h`<b class="note">${nombre(s.statsJoueur(j.id).note, 2)}</b>`
-        : h`<span class="doux">–</span>`,
+        : h`<span class="doux" title="Non évalué">–</span>`,
   },
   contrat: {
     id: 'contrat',
