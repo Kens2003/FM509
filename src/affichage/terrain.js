@@ -87,8 +87,30 @@ export function creerTerrain(cv) {
       k.fillStyle = 'rgba(255,255,255,.25)';
       rect(k, s ? L : -2, 30.34, 2, 7.32, true);
       k.lineWidth = Math.max(1.5, S * 0.22);
+      /* filet : mailles fines, puis cadre et montants bien visibles */
+      k.strokeStyle = 'rgba(255,255,255,.45)';
+      k.lineWidth = Math.max(0.5, S * 0.05);
+      k.beginPath();
+      const maille = (a, b, c, d) => {
+        k.moveTo(X(x(a), b), Y(x(a), b));
+        k.lineTo(X(x(c), d), Y(x(c), d));
+      };
+      for (let i = 1; i < 4; i++) maille(-i * 0.5, 30.34, -i * 0.5, 37.66);
+      for (let i = 1; i < 12; i++) maille(0, 30.34 + i * 0.61, -2, 30.34 + i * 0.61);
+      k.stroke();
       k.strokeStyle = '#fff';
+      k.lineWidth = Math.max(1.5, S * 0.2);
       rect(k, s ? L : -2, 30.34, 2, 7.32);
+      k.lineWidth = Math.max(2.2, S * 0.34);
+      k.beginPath();
+      maille(0, 30.34, 0, 37.66);
+      k.stroke();
+      k.fillStyle = '#fff';
+      for (const y of [30.34, 37.66]) {
+        k.beginPath();
+        k.arc(X(x(0), y), Y(x(0), y), Math.max(2.4, S * 0.36), 0, 7);
+        k.fill();
+      }
       k.restore();
       for (const y of [0, W]) {
         const a0 = s ? (y ? Math.PI : Math.PI / 2) : y ? -Math.PI / 2 : 0;
@@ -150,6 +172,19 @@ export function creerTerrain(cv) {
     const R = Math.max(6.6, Math.min(15, S * 1.32)),
       b = m.b,
       own = b.owner;
+    if (m.arbitre && m.phase !== 'tab') {
+      /* l'arbitre : plus petit, sans numéro, pour ne jamais passer pour un joueur */
+      const a = m.arbitre,
+        x = a.px + (a.x - a.px) * k,
+        y = a.py + (a.y - a.py) * k;
+      g.fillStyle = '#111';
+      g.strokeStyle = '#ffd21f';
+      g.lineWidth = Math.max(1.4, R * 0.2);
+      g.beginPath();
+      g.arc(X(x, y), Y(x, y), R * 0.62, 0, 7);
+      g.fill();
+      g.stroke();
+    }
     for (const p of m.leavers) disc(p, k, R, 0.7);
     for (const p of m.pl) if (p !== own) disc(p, k, R, 1);
     if (own) disc(own, k, R, 1);

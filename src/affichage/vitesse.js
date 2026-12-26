@@ -2,9 +2,12 @@
 const VITESSES = [1, 1.5, 2, 3, 4, 5];
 
 export function creerVitesse(el) {
-  let valeur = 1;
+  let valeur = 1,
+    forts = false;
+  const bascule = document.createElement('button');
   const marquer = () => {
-    for (const b of el.children) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === valeur));
+    for (const b of el.children) b.setAttribute('aria-pressed', String(!forts && Number(b.dataset.v) === valeur));
+    bascule.setAttribute('aria-pressed', String(forts));
   };
   for (const v of VITESSES) {
     const b = document.createElement('button');
@@ -13,12 +16,31 @@ export function creerVitesse(el) {
     b.textContent = `${String(v).replace('.', ',')}×`;
     b.onclick = () => {
       valeur = v;
+      if (forts) api.basculer(false);
       marquer();
     };
     el.append(b);
   }
-  marquer();
-  return {
+  bascule.type = 'button';
+  bascule.className = 'forts';
+  bascule.textContent = 'Temps forts';
+  bascule.title = 'Tout le match en deux minutes et demie';
+  bascule.onclick = () => api.basculer(!forts);
+  el.append(bascule);
+  const api = {
+    /** Appelée quand le mode change. */
+    surTempsForts: null,
+    get tempsForts() {
+      return forts;
+    },
+    cocher(oui) {
+      forts = oui;
+      marquer();
+    },
+    basculer(oui) {
+      api.cocher(oui);
+      api.surTempsForts?.(oui);
+    },
     get valeur() {
       return valeur;
     },
@@ -26,4 +48,6 @@ export function creerVitesse(el) {
       el.hidden = !oui;
     },
   };
+  marquer();
+  return api;
 }

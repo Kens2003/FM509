@@ -2,11 +2,16 @@
 import { CONFIG as C } from './config.js';
 import { L, W, CY, clamp, lerp } from './outils.js';
 
+/** Fin de chaque période, en secondes : deux mi-temps, puis la prolongation. */
+export const FINS = [2700, 5400, 6300, 7200];
+
 export const Limites = (Base) =>
   class extends Base {
     bounds(x0, y0) {
       const b = this.b;
-      if (b.x >= 0 && b.x <= L && b.y >= 0 && b.y <= W) return;
+      /* la ligne appartient au terrain : le ballon doit la franchir entièrement */
+      const r = C.ball.rayon;
+      if (b.x >= 0 && b.x <= L && b.y >= -r && b.y <= W + r) return;
       const lt = b.last ? b.last.team : 0;
       if (b.owner && b.held) return;
       if (b.x < 0 || b.x > L) {
@@ -23,7 +28,10 @@ export const Limites = (Base) =>
           oy = (dy - 3.72) / pr,
           oz = (b.z - 2.5) / pr;
         let hit = false;
-        if (Math.abs(oy) < 1 && b.z < 2.6) {
+        const passe = (x0 - X) * s <= 0;
+        if (!passe) {
+          /* montant déjà dépassé : il ne peut plus être touché par l'avant */
+        } else if (Math.abs(oy) < 1 && b.z < 2.6) {
           const nx = -s * Math.sqrt(1 - oy * oy),
             ny = sy * oy,
             q = b.vx * nx + b.vy * ny;
@@ -56,6 +64,8 @@ export const Limites = (Base) =>
             return;
           }
         }
+        /* le centre a passé la ligne, pas tout le ballon : le jeu continue */
+        if ((b.x - X) * s < r) return;
         if (dy <= 3.72 && b.z <= 2.5) {
           this.goal(att);
           return;
@@ -112,7 +122,7 @@ export const Limites = (Base) =>
         team: t,
         name: sc.name,
         min: this.label().includes('+')
-          ? (this.half === 1 ? '45+' : '90+') + this.label().split('+')[1]
+          ? `${FINS[this.half - 1] / 60}+` + this.label().split('+')[1]
           : String(this.minute()),
         pen: !!(s && s.pen),
         own,

@@ -29,6 +29,7 @@ export const Bloc = (Base) =>
       for (const p of this.pl) this.steer(p);
     }
     readShape(T) {
+      if (T.cible) this.glisserPlan(T);
       const t = T.t,
         att = this.poss === t,
         o = this.T[1 - t],
@@ -77,12 +78,26 @@ export const Bloc = (Base) =>
       T.offl = ol;
       T.offS = T.offS === undefined ? ol : T.offS + (ol - T.offS) * 0.5;
     }
+    /** Un nouveau système s'installe en marchant : chaque repère glisse, aucun joueur n'est déplacé d'un coup. */
+    glisserPlan(T) {
+      let reste = 0;
+      for (const phase of ['off', 'def'])
+        for (const [k, c] of Object.entries(T.cible[phase])) {
+          const q = (T.plan[phase][k] ??= [...c]);
+          for (const i of [0, 1]) {
+            const e = c[i] - q[i];
+            q[i] += clamp(e, -0.5, 0.5);
+            reste += Math.abs(c[i] - q[i]);
+          }
+        }
+      if (reste < 0.01) T.cible = null;
+    }
     /* place dans le bloc, repère de l'équipe */
     place(p) {
       const T = this.T[p.team],
         S = p.slot,
-        o = T.plan.off[S],
-        d = T.plan.def[S],
+        o = T.plan.off[p.cle],
+        d = T.plan.def[p.cle],
         s = T.shape;
       if (p.gk) return this.keeperPlace(p, T);
       const po = p.pl.off || [0, 0],
@@ -120,11 +135,17 @@ export const Bloc = (Base) =>
           w = T.ny < CY ? -1 : 1;
         if (cr > 0) {
           let q = null;
-          if (S === 'ST') q = p.tr.near || Math.sin(this.t / 5) > 0 ? [98.5, CY + w * 3.5] : [96, CY - w * 1];
+          if (S === 'ST')
+            q = p.rang
+              ? [95.5, CY - w * 5.5]
+              : p.tr.near || Math.sin(this.t / 5) > 0
+                ? [98.5, CY + w * 3.5]
+                : [96, CY - w * 1];
           else if (p.kind === 'W' && side !== w) q = [97, CY - w * 6.5];
           else if (S === 'AM') q = [91.5, CY + w * 2];
           else if (S === 'CM') q = [86, CY - w * 3];
           if (q) {
+            if (p.rang && S !== 'ST') q = [q[0] - 4 * p.rang, q[1] - w * 4 * p.rang];
             xo = lerp(xo, q[0], cr);
             yo = lerp(yo, q[1], cr);
           }

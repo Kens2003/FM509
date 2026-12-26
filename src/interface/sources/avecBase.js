@@ -5,7 +5,8 @@
 import { SourceSaison } from './saison.js';
 import * as R from './raccordement.js';
 import { preparerMatch } from '../../donnees/adaptateurs/adaptateurMoteur.js';
-import { equipeChoisie } from '../match/adaptateur.js';
+import { equipeDuPlan, planDeCompo, vueDe } from '../match/adaptateur.js';
+import { creerCoach, preparer } from '../../tactique/coach.js';
 
 export class SourceBase extends SourceSaison {
   constructor(base) {
@@ -64,15 +65,43 @@ export class SourceBase extends SourceSaison {
   fichesDuClub(clubId) {
     return [...this.origines.values()].filter((j) => j.clubActuelId === clubId);
   }
-  /** Les deux équipes au format du moteur : la nôtre selon la composition choisie, l'autre selon ses qualités. */
+  /** Plan de l'adversaire : son entraîneur choisit avec les mêmes règles que dans tous les autres matchs. */
+  plansAdverses(m, cotes) {
+    return cotes.map((id) => {
+      const c = this.base.club(id),
+        coach = creerCoach(id, null, { formation: c.sportif?.formation, style: c.sportif?.style }),
+        l = this.fichesDuClub(id)
+          .filter((f) => f.caracteristiques && this.joueur(f.id) && !this.joueur(f.id).blessure)
+          .map((f) => ({ ...vueDe(f), moy: this.joueur(f.id).moy ?? 60, cond: this.joueur(f.id).condition ?? 95 }));
+      return { ...preparer(coach, l, { cle: [m.id] }), coach };
+    });
+  }
+  /** Les deux équipes au format du moteur : la nôtre selon la composition choisie, l'autre selon son entraîneur. */
   equipesDuMatch(m, compo) {
-    const nous = m.dom === this.clubId ? 0 : 1,
-      cotes = [m.dom, m.ext].map((id) => ({
-        club: this.base.club(id),
-        joueurs: this.fichesDuClub(id),
-      })),
-      equipes = preparerMatch(...cotes);
-    equipes[nous] = equipeChoisie(equipes[nous], compo, (id) => this.joueur(id), this.origines);
-    return equipes;
+    const clubs = [m.dom, m.ext],
+      nous = clubs.indexOf(this.clubId),
+      notre = nous < 0 ? null : planDeCompo(compo, (id) => this.joueur(id)),
+      autres = this.plansAdverses(m, clubs),
+      tenues = preparerMatch(...clubs.map((id) => ({ club: this.base.club(id), joueurs: this.fichesDuClub(id) }))),
+      fiche = (id) => this.origines.get(id),
+      etat = (id) => {
+        const j = this.joueur(id);
+        return { nom: j.nom, court: j.court, numero: j.numero, cond: j.condition ?? 100 };
+      };
+    return clubs.map((_, i) => {
+      const p = autres[i],
+        plan =
+          i === nous
+            ? notre
+            : {
+                ...{ formation: p.formation, consignes: p.consignes, coach: p.coach },
+                ...{ onze: p.onze.map((x) => ({ poste: x.poste, id: x.j.id })), banc: p.banc.map((j) => j.id) },
+              };
+      return equipeDuPlan(tenues[i], plan, fiche, etat);
+    });
+  }
+  /** Ce qu'il faut pour départager les deux équipes : prolongation, tirs au but, match aller. */
+  regleDuMatch() {
+    return {};
   }
 }

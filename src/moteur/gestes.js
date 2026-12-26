@@ -129,6 +129,7 @@ export const Gestes = (Base) =>
         : xgF(x, y) * Math.pow(0.8, m.fk ? 1 : cone) * (1 - 0.3 * p.press) * (m.head ? 0.55 : 1) * (m.back ? 0.6 : 1);
       p.s.shot++;
       T.s.shot++;
+      this.menaces[t].push(this.lastPass ? this.fy(1 - t, this.lastPass.from.y) : this.fy(1 - t, b.y));
       p.s.xg += xg;
       T.s.xg += xg;
       if (d > 17.5 && !m.pen) T.s.far++;

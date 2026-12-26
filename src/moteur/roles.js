@@ -98,7 +98,7 @@ export const Roles = (Base) =>
         (p.kind === 'ST' && cx < 42 ? 1.2 : 0) +
         (p.kind === 'W' && p.def < 9 ? 0.3 : 0) +
         (p.res < 0.25 ? 2.5 : 0);
-      const two = this.t < T.trig || this.t < T.cpress,
+      const two = this.t < T.trig || this.t < T.cpress || (T.plan.deux && !T.chaser && cx > 34 && cx < T.plan.pressH),
         L0 = T.ps
           .filter((p) => !p.gk && p !== T.chaser && this.t >= p.stun)
           .map((p) => ({ p, c: cost(p) }))

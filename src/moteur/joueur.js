@@ -20,12 +20,17 @@ let uid = 0;
 export function mkPlayer(d, team, slot, R) {
   const gk = d.a[0] === 'GK';
   const v = gk ? [13, 14, 16, +d.a[3], 13, 13, 9, 5, 5, 14, 13, d.a[4]] : d.a.map((x, i) => (i < 11 ? +x : x));
-  const [vit, acc, end, pas, vis, tec, dri, tir, loi, tet, def, pied] = v;
+  const [vit, acc, end, pas, vis, tec, dri, tir, loi, tet, def, pied] = v,
+    /* fraîcheur au coup d'envoi, pour un joueur de la carrière ; 100 par défaut */
+    st = d.cond === undefined ? 1 : clamp(0.55 + d.cond * 0.0045, 0.6, 1);
   return {
     id: uid++,
     team,
     slot,
-    kind: KIND[slot],
+    /* place dans la formation : deux joueurs peuvent avoir le même type de poste */
+    cle: d.cle ?? slot,
+    rang: d.rang ?? 0,
+    kind: d.genre ?? KIND[slot],
     num: d.num,
     name: d.name,
     tr: d.tr,
@@ -81,7 +86,7 @@ export function mkPlayer(d, team, slot, R) {
     adjT: -9,
     wake: false,
     res: 1,
-    st: 1,
+    st,
     stun: 0,
     noTouch: 0,
     tackCd: 0,

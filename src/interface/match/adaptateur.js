@@ -1,39 +1,13 @@
-/** Prépare un club de l'interface pour le moteur de match, sans rien changer au moteur. */
-import { FRANCE } from '../../donnees/equipes/france.js';
+/** Prépare une rencontre pour le moteur : deux onze, deux bancs, deux plans de jeu et leurs entraîneurs. */
 import { notesMoteur, traits } from '../../donnees/adaptateurs/adaptateurMoteur.js';
 import { VERS_MOTEUR } from '../../donnees/configuration/postes.js';
 import { replier, CLES_ATTRIBUTS } from '../../donnees/configuration/attributs.js';
 import { FORMATIONS } from '../tactique/formations.js';
-import { affecter, CONSIGNES } from '../tactique/composition.js';
+import { creerDirection, placer, rendement } from '../../tactique/direct.js';
+import { placesMoteur, planMoteur } from '../../tactique/terrain.js';
+import { Match } from '../../moteur/match.js';
 
-/** Places du moteur et postes équivalents dans l'interface. */
-const PLACES = [
-  ['GK', 'G'],
-  ['RB', 'DD'],
-  ['RCB', 'DC'],
-  ['LCB', 'DC'],
-  ['LB', 'DG'],
-  ['DM', 'MDC'],
-  ['CM', 'MC'],
-  ['RW', 'AD'],
-  ['AM', 'MOC'],
-  ['LW', 'AG'],
-  ['ST', 'BU'],
-];
-const entre = (v, a, b) => a + ((b - a) * v) / 100;
-/** Les consignes reprennent les réglages d'équipe que le moteur connaît déjà. */
-export function planDepuis(consignes = CONSIGNES) {
-  const c = { ...CONSIGNES, ...consignes },
-    p = structuredClone(FRANCE.plan),
-    l = entre(c.largeur, 0.86, 1.14);
-  p.vertical = entre(c.rythme, 0.95, 1.23);
-  p.counterPress = entre(c.pressing, 0, 4);
-  p.pressH = entre(c.hauteur, 50, 72);
-  p.maxLine = entre(c.hauteur, 37, 47);
-  p.keep = entre(c.risque, 0.023, 0.017);
-  for (const poste of Object.values(p.off)) poste[1] = Math.max(6, Math.min(62, 34 + (poste[1] - 34) * l));
-  return p;
-}
+const RANG = Object.fromEntries(CLES_ATTRIBUTS.map((c, i) => [c, i]));
 /** Douze remplaçants : un gardien, un joueur par poste, puis les meilleurs restants. */
 export function bancDeMatch(compo, joueurDe, n = 12) {
   const valeur = (j) => j.niveau ?? Math.log10(j.valeur || 1) * 10,
@@ -49,56 +23,99 @@ export function bancDeMatch(compo, joueurDe, n = 12) {
   for (const j of libres) if (r.length < n && j.poste !== 'G' && !r.includes(j)) r.push(j);
   return r.slice(0, n);
 }
+/** Joueur tel que les entraîneurs le lisent, depuis une fiche de la base. */
+export const vueDe = (f) => ({
+  id: f.id,
+  poste: f.profilSportif.postePrincipal,
+  secondaires: f.profilSportif.postesSecondaires ?? [],
+  notes: f.notes ?? replier(f.caracteristiques),
+});
 /**
- * Notre équipe avec les notes de la base : le onze, le banc et les consignes du joueur remplacent le choix automatique.
- * `base` est l'équipe préparée par l'adaptateur de la base ; `origines` : Map identifiant → fiche de la base.
+ * Équipe au format du moteur. `base` : nom, code et couleurs. `plan` : { formation, consignes, onze: [{ poste, id }],
+ * banc: [id], tireur?, coach? } ; sans `coach`, l'équipe est dirigée par un humain. `ficheDe(id)` : fiche de la base ;
+ * `etatDe(id)` : { nom, court, numero, cond }.
  */
-export function equipeChoisie(base, compo, joueurDe, origines) {
-  const tit = compo.xi.map(joueurDe);
-  if (tit.length !== 11 || tit.some((j) => !j)) throw new Error('La composition est incomplète.');
-  const parPlace = affecter(
-      tit,
-      PLACES.map(([, poste]) => ({ poste })),
-    ).map(joueurDe),
-    banc = bancDeMatch(compo, joueurDe),
-    feuille = [...parPlace, ...banc],
-    pris = new Set();
-  const nom = (j) => (feuille.filter((x) => x.court === j.court).length === 1 ? j.court : j.nom);
-  const numero = (j) => {
-    let n = j.numero;
-    if (!n || pris.has(n)) for (n = 30; pris.has(n) || feuille.some((x) => x.numero === n);) n++;
+export function equipeDuPlan(base, plan, ficheDe, etatDe) {
+  const { onze, banc, formation, consignes } = plan,
+    ids = [...onze.map((x) => x.id), ...banc],
+    vues = new Map(ids.map((id) => [id, vueDe(ficheDe(id))])),
+    etats = new Map(ids.map((id) => [id, etatDe(id)])),
+    courts = [...etats.values()].map((e) => e.court ?? e.nom),
+    libres = placesMoteur(formation),
+    pris = new Set(),
+    numeros = new Set([...etats.values()].map((e) => e.numero));
+  const nom = (id) => {
+    const e = etats.get(id),
+      c = e.court ?? e.nom;
+    return courts.filter((x) => x === c).length === 1 ? c : e.nom;
+  };
+  /* deux joueurs ne portent jamais le même numéro ; un numéro inconnu est comblé pour ce seul match */
+  const numero = (id) => {
+    let n = etats.get(id).numero;
+    if (!n || pris.has(n)) for (n = 30; pris.has(n) || numeros.has(n);) n++;
     pris.add(n);
     return n;
   };
-  const fiche = (j, slot, place, gardien) => {
-    const o = origines.get(j.id),
-      notes = replier(o.caracteristiques),
-      pied = o.identite.piedFort ?? (['DG', 'MG'].includes(j.poste) ? 'G' : 'D');
+  const fiche = (id, slot, poste, plus) => {
+    const v = vues.get(id),
+      gardien = v.poste === 'GK',
+      pied = ficheDe(id).identite.piedFort ?? (['LB', 'LWB', 'LM'].includes(v.poste) ? 'G' : 'D'),
+      /* hors de son poste, un joueur perd une petite part de ses moyens */
+      k = poste ? rendement(v, poste) : 1;
     return {
-      slot,
-      num: numero(j),
-      name: nom(j),
-      a: notesMoteur(notes, gardien ? 'GK' : 'CM', pied),
-      tr: traits(notes, place, j.id),
-      ref: j.id,
+      ...{ slot, num: numero(id), name: nom(id), cond: etats.get(id).cond ?? 100, ref: id },
+      a: notesMoteur(v.notes, gardien ? 'GK' : 'CM', pied).map((n) => (typeof n === 'number' ? n * k : n)),
+      tr: traits(v.notes, slot.split(' ')[0], id),
+      ...plus,
     };
   };
-  const tireur = joueurDe(compo.tireurs?.penalties?.[0]),
-    penalty = (j) => replier(origines.get(j.id).caracteristiques)[CLES_ATTRIBUTS.indexOf('penaltys')];
+  const places = libres.map((p, i) => ({ ...p, id: onze[i].id })),
+    qualite = (id, c) => vues.get(id).notes[RANG[c]],
+    frappe = (id) => qualite(id, 'penaltys') + qualite(id, 'sangFroid') / 4,
+    tireur = ids.slice(0, 11).includes(plan.tireur)
+      ? plan.tireur
+      : onze
+          .slice(1)
+          .map((x) => x.id)
+          .reduce((a, b) => (frappe(b) > frappe(a) ? b : a));
   return {
-    ...base,
-    tireur: nom(
-      tireur && tit.includes(tireur) ? tireur : parPlace.slice(1).reduce((a, b) => (penalty(b) > penalty(a) ? b : a)),
-    ),
-    plan: planDepuis(compo.consignes),
-    xi: parPlace.map((j, i) => fiche(j, PLACES[i][0], PLACES[i][0], !i)),
-    bench: banc.map((j) => {
-      const p = origines.get(j.id).profilSportif,
-        slots = [...new Set([p.postePrincipal, ...(p.postesSecondaires ?? [])].flatMap((x) => VERS_MOTEUR[x] ?? []))];
-      return fiche(j, slots.join(' '), slots[0], j.poste === 'G');
+    ...{ ...base, tireur: nom(tireur), formation, consignes, places, vues, coach: plan.coach ?? null },
+    plan: planMoteur(formation, consignes).plan,
+    xi: places.map((p) => fiche(p.id, p.slot, p.poste, { cle: p.cle, rang: p.rang, genre: p.genre })),
+    bench: banc.map((id) => {
+      const v = vues.get(id);
+      return fiche(id, [...new Set([v.poste, ...v.secondaires].flatMap((x) => VERS_MOTEUR[x] ?? []))].join(' '), null);
     }),
   };
 }
+/** Plan d'un humain : sa composition, telle qu'il l'a dessinée. */
+export function planDeCompo(compo, joueurDe) {
+  if (compo.xi.length !== 11 || compo.xi.some((id) => !joueurDe(id))) throw new Error('La composition est incomplète.');
+  const postes = FORMATIONS[compo.formation].postes;
+  return {
+    formation: compo.formation,
+    consignes: compo.consignes,
+    onze: compo.xi.map((id, i) => ({ poste: postes[i].poste, id })),
+    banc: bancDeMatch(compo, joueurDe).map((j) => j.id),
+    tireur: compo.tireurs?.penalties?.find((id) => compo.xi.includes(id)) ?? null,
+  };
+}
+/**
+ * Match prêt à jouer. `regle` : prolongation, tirs au but et cumul du match aller. Deux appels avec la même graine et
+ * les mêmes ordres rendent le même match : c'est ce qui permet les temps forts et la revanche.
+ */
+export function creerMatch(graine, equipes, { regle = {}, cle = [], ordres = [] } = {}) {
+  if (!equipes.every((e) => e.places)) return new Match(graine, equipes);
+  const m = new Match(graine, equipes, {
+    regle,
+    direction: creerDirection(equipes, {
+      ...{ cle: [graine, ...cle], enjeu: regle.prolongation ? 1 : 0, cumul: regle.cumul ?? null },
+    }),
+  });
+  m.aRejouer = [...ordres];
+  return m;
+}
+export { placer };
 export const formationConnue = (f) => Boolean(FORMATIONS[f]);
 
 /** Compte rendu lisible par les écrans, tiré du bilan du moteur sans recalcul. */
@@ -107,6 +124,10 @@ export function compteRendu(m, equipes) {
     refs = equipes.map((e) => new Map([...e.xi, ...e.bench].map((f) => [f.name, f.ref ?? f.tr?.cle ?? null])));
   return {
     score: [...s.score],
+    prolongation: s.prolongation,
+    tab: s.tab,
+    formations: s.formations.map((f) => f[0]?.formation ?? null),
+    systemes: s.formations,
     homme: s.best
       ? { camp: s.best.team, nom: s.best.name, id: refs[s.best.team].get(s.best.name) ?? null, note: s.best.rating }
       : null,
@@ -118,7 +139,9 @@ export function compteRendu(m, equipes) {
       pen: Boolean(g.pen),
       csc: Boolean(g.own),
     })),
-    faits: m.events.map((e) => ({ min: e.min, type: e.type, camp: e.team, texte: e.text })),
+    faits: m.events
+      .filter((e) => e.type !== 'refus')
+      .map((e) => ({ min: e.min, type: e.type, camp: e.team, texte: e.text })),
     equipes: s.teams.map((t, i) => ({
       nom: t.name,
       stats: {

@@ -27,7 +27,7 @@ export const Bilan = (Base) =>
     rate(p) {
       const s = p.s,
         T = this.T[p.team],
-        mn = Math.max(8, (s.min1 === null ? 90 : s.min1) - s.min0),
+        mn = Math.max(8, (s.min1 === null ? this.terme : s.min1) - s.min0),
         k = mn / 90;
       let r =
         6.1 +
@@ -60,6 +60,9 @@ export const Bilan = (Base) =>
       return {
         score: this.score,
         goals: this.goals,
+        prolongation: this.half > 2,
+        tab: this.tab ? this.tab.tirs.map((l) => l.filter(Boolean).length) : null,
+        formations: this.T.map((T) => T.formations),
         best: this.best,
         teams: this.T.map((T, i) => ({
           name: T.name,

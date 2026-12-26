@@ -5,13 +5,15 @@ import { creerTerrain } from './terrain.js';
 import { creerBandeau } from './bandeau.js';
 import { creerVitesse } from './vitesse.js';
 import { afficherBilan } from './bilan.js';
+import { DUREE, choisirMoments, eclairer, rythme } from './tempsForts.js';
 
 const $ = (id) => document.getElementById(id);
 const graine = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 /**
  * equipes : les deux équipes de départ. Rend `changer`, qui prépare un match entre deux autres équipes.
- * `suivi` est facultatif : { mitemps(), fin() }. Avec `mitemps`, le match attend `changer.reprendre()`.
+ * `suivi` est facultatif : { mitemps(), fin(), creer(graine, equipes, ordres), graine }. Avec `mitemps`, le match attend
+ * `changer.reprendre()` à chaque pause.
  * `changer` porte aussi de quoi lire le match et le suspendre, sans toucher à la simulation.
  */
 export function lancerEcranMatch(equipes, suivi = {}) {
@@ -19,7 +21,8 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     bandeau = creerBandeau($('bandeau')),
     vitesse = creerVitesse($('vitesse'));
   const { phys, sim } = CONFIG.time;
-  let m = new Match(graine(), equipes),
+  const creer = (g, ordres) => suivi.creer?.(g, equipes, ordres) ?? new Match(g, equipes);
+  let m = creer(suivi.graine ?? graine()),
     enCours = false,
     commence = false,
     reste = 0,
@@ -27,8 +30,11 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     fin = 0,
     aDessiner = true,
     entete = '',
-    mitemps = false,
-    prevenu = false;
+    pause = 0,
+    prevenu = 0,
+    /* temps forts : lecture d'avance en cours, puis moments choisis et temps déjà passé */
+    eclaireur = null,
+    resume = null;
 
   function nommer() {
     for (const [i, cote] of ['dom', 'ext'].entries()) {
@@ -40,7 +46,8 @@ export function lancerEcranMatch(equipes, suivi = {}) {
   nommer();
 
   function majEntete() {
-    const score = m.score.join(' – '),
+    const s = m.tab?.tirs?.map((l) => l.filter(Boolean).length),
+      score = m.score.join(' – ') + (s ? ` (${s.join(' – ')})` : ''),
       chrono = m.label();
     if (score + chrono === entete) return;
     entete = score + chrono;
@@ -48,10 +55,12 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     $('chrono').textContent = chrono;
   }
   function demarrer(nouveau) {
-    if (nouveau) m = new Match(graine(), equipes);
+    if (nouveau) m = creer(graine());
     reste = 0;
     fin = 0;
-    mitemps = prevenu = false;
+    pause = prevenu = 0;
+    eclaireur = resume = null;
+    vitesse.cocher(false);
     entete = '';
     bandeau.reset();
     terrain.reset();
@@ -79,29 +88,78 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     $('pause').textContent = enCours ? 'Pause' : 'Reprendre';
   }
   $('pause').onclick = () => basculer(!enCours);
+  const voile = $('voile');
+  function voiler(texte) {
+    voile.hidden = !texte;
+    if (texte && voile.lastElementChild.textContent !== texte) voile.lastElementChild.textContent = texte;
+  }
+  /** Lit le match d'avance avec les ordres donnés jusqu'ici, pour savoir où sont les occasions. */
+  function lireDavance() {
+    const { seed } = m,
+      ordres = [...(m.journalOrdres ?? [])];
+    resume = null;
+    eclaireur = Object.assign(
+      eclairer(() => creer(seed, ordres)),
+      { ordres: ordres.length },
+    );
+  }
+  vitesse.surTempsForts = (oui) => {
+    eclaireur = resume = null;
+    voiler(null);
+    if (oui) lireDavance();
+  };
+  /** Pas à jouer pour cette image en temps forts, ou null pendant la lecture d'avance. */
+  function pasTempsForts(dt) {
+    if (resume && resume.ordres !== m.journalOrdres.length) {
+      /* un ordre change la suite : on relit, sans remettre le temps écoulé à zéro */
+      const passe = resume.passe;
+      lireDavance();
+      eclaireur.passe = passe;
+    }
+    if (!resume) {
+      voiler('Repérage des temps forts…');
+      if (!eclaireur.avancer(28)) return null;
+      const { fin: terme, moments } = eclaireur.resultat,
+        total = eclaireur.passe === undefined ? DUREE * (1 - m.pas / terme) : Math.max(4, DUREE - eclaireur.passe);
+      resume = {
+        ...{ terme, total, moments: choisirMoments(moments, terme, m.pas, total) },
+        ...{ passe: eclaireur.passe === undefined ? DUREE - total : eclaireur.passe, ordres: eclaireur.ordres },
+      };
+    }
+    resume.passe += dt;
+    const r = rythme(m.pas, resume.moments, resume.terme, DUREE - resume.passe);
+    voiler(r.montre ? null : `${m.minute()}e minute`);
+    return r.pas * dt;
+  }
 
   function image(maintenant) {
-    const dt = Math.min(0.1, Math.max(0, (maintenant - dernier) / 1000));
+    const ecoule = Math.max(0, (maintenant - dernier) / 1000),
+      dt = Math.min(0.1, ecoule);
     dernier = maintenant;
     if (enCours) {
-      reste += dt * sim * vitesse.valeur;
-      while (reste >= phys) {
+      /* les temps forts suivent l'horloge réelle, une image lente comprise ; un onglet caché ne compte pas */
+      const forts = vitesse.tempsForts && m.pause === false ? pasTempsForts(Math.min(0.4, ecoule)) : undefined;
+      if (forts === undefined) voiler(null);
+      reste += forts === undefined ? dt * sim * vitesse.valeur : (forts ?? 0) * phys;
+      while (reste >= phys && m.phase !== 'end') {
         m.step();
         reste -= phys;
         /* la pause est vue dès son premier pas, même si une image lente en regroupe beaucoup */
-        if (suivi.mitemps && !mitemps && m.phase === 'half') {
+        if (suivi.mitemps && pause < m.half && m.phase === 'half') {
           reste = 0;
-          mitemps = true;
+          pause = m.half;
         }
       }
       bandeau.maj(m, dt);
       majEntete();
-      if (mitemps && !prevenu) {
-        prevenu = true;
+      if (pause > prevenu) {
+        prevenu = pause;
+        voiler(null);
         basculer(false);
-        suivi.mitemps();
+        suivi.mitemps(m.half);
       }
       if (m.phase === 'end') {
+        voiler(null);
         fin += dt;
         if (fin > 2.4) terminer();
       }
@@ -121,8 +179,11 @@ export function lancerEcranMatch(equipes, suivi = {}) {
   /** Remet le terrain au coup d'envoi avec deux nouvelles équipes ; le match attend « Lancer le match ». */
   function changer(nouvelles) {
     equipes = nouvelles;
-    m = new Match(graine(), equipes);
-    enCours = commence = mitemps = prevenu = false;
+    m = creer(graine());
+    enCours = commence = false;
+    pause = prevenu = 0;
+    eclaireur = resume = null;
+    voiler(null);
     entete = '';
     bandeau.reset();
     terrain.reset();
@@ -133,7 +194,11 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     $('lancer').hidden = false;
     $('lancer').focus({ preventScroll: true });
   }
-  Object.defineProperties(changer, { match: { get: () => m }, commence: { get: () => commence } });
+  Object.defineProperties(changer, {
+    match: { get: () => m },
+    commence: { get: () => commence },
+    enCours: { get: () => enCours },
+  });
   return Object.assign(changer, {
     suspendre: () => basculer(false),
     reprendre: () => basculer(true),

@@ -70,6 +70,30 @@ canvas {
   height: 100%;
   display: block;
 }
+#voile {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: #0f1d17d9;
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+#voile[hidden] {
+  display: none;
+}
+#voile i {
+  width: 120px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #ff4000 40%, #ffffff33 40%);
+}
+.vit .forts {
+  white-space: nowrap;
+}
 #bandeau {
   position: absolute;
   left: 50%;

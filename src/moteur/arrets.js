@@ -48,7 +48,8 @@ export const Arrets = (Base) =>
           this.T[p.team].need.push(p);
         }
       }
-      this.maybeSubs();
+      if (this.direction) this.arretUtile();
+      else this.maybeSubs();
       this.pickTaker();
     }
     giveCard(p, card) {
@@ -65,7 +66,7 @@ export const Arrets = (Base) =>
         p.red = true;
         this.ev('red', p.name + ' est exclu', p.team);
         this.removePlayer(p);
-        if (['CB', 'FB', 'DM', 'GK'].includes(p.kind)) {
+        if (!this.direction && ['CB', 'FB', 'DM', 'GK'].includes(p.kind)) {
           const r = T.ps.find((q) => q.slot === 'AM') || T.ps.find((q) => q.slot === 'LW');
           if (r) {
             r.slot = p.slot;
@@ -109,10 +110,17 @@ export const Arrets = (Base) =>
       let k = T.bench.findIndex((q) => q.role.split(' ').includes(p.slot));
       if (k < 0 && p.hurt) k = T.bench.findIndex((q) => !q.gk);
       if (k < 0) return false;
-      const n = T.bench.splice(k, 1)[0];
+      this.entrer(T, p, T.bench[k]);
+      return true;
+    }
+    /** `n` prend la place de `p`. Un sorti ne revient pas : il n'est plus sur le banc. */
+    entrer(T, p, n) {
+      T.bench.splice(T.bench.indexOf(n), 1);
       T.subs++;
       n.slot = p.slot;
       n.kind = p.kind;
+      n.cle = p.cle;
+      n.rang = p.rang;
       n.s.min0 = this.minute();
       T.all.push(n);
       this.removePlayer(p);
@@ -125,7 +133,7 @@ export const Arrets = (Base) =>
       T.ps.push(n);
       this.pl.push(n);
       this.ev('sub', n.name + ' remplace ' + p.name, T.t);
-      return true;
+      Object.assign(this.events.at(-1), { entre: n, sort: p });
     }
     pickTaker() {
       const r = this.rs,
@@ -239,7 +247,7 @@ export const Arrets = (Base) =>
               y = 25 + ((p.id * 5) % 11) * 1.8;
             }
           } else if (p.kind !== 'W' && p.kind !== 'ST') {
-            const i = ['DM', 'CM', 'AM'].indexOf(p.slot),
+            const i = ['DM', 'CM', 'AM'].indexOf(p.slot) + (p.rang ? 3 : 0),
               ds = hyp(L - this.fx(t, r.x), r.y - CY);
             if (i >= (ds > 32 ? 2 : 0) && !wide) {
               const gx = -this.fx(p.team, r.x),
@@ -323,7 +331,7 @@ export const Arrets = (Base) =>
           LB: [60, 27],
           DM: [66, 34],
         };
-        return p.gk ? { x: 12, y: CY } : { x: box[p.slot][0], y: box[p.slot][1] };
+        return p.gk ? { x: 12, y: CY } : { x: box[p.slot][0] - 3 * p.rang, y: box[p.slot][1] + cy * 2.5 * p.rang };
       }
       const c2 = -cy,
         box = {
@@ -338,7 +346,9 @@ export const Arrets = (Base) =>
           CM: [11.5, CY - c2 * 5],
           AM: [18, CY + c2 * 6],
         };
-      return p.gk ? { x: 1.3, y: CY + c2 * 0.4 } : { x: box[p.slot][0], y: box[p.slot][1] };
+      return p.gk
+        ? { x: 1.3, y: CY + c2 * 0.4 }
+        : { x: box[p.slot][0] + 1.5 * p.rang, y: box[p.slot][1] + c2 * 3 * p.rang };
     }
     restart(k) {
       const r = this.rs,

@@ -9,7 +9,7 @@ export const CONFIG = {
   pass: { sigma: 0.033, sigmaSkill: 0.08, arrive: 6.8, max: 25 },
   tackle: { base: 0.25, min: 0.26, cd: 1.5, foul: 0.27, boxFoul: 0.18 },
   keeper: { reach: 1.44, dive: 7.3, react: 0.16, base: 0.72, reflex: 0.022 },
-  ball: { k0: 0.8, k1: 0.25, bounce: 0.56, drag: 0.0075, post: 0.17, postE: 0.62 },
+  ball: { rayon: 0.11, k0: 0.8, k1: 0.25, bounce: 0.56, drag: 0.0075, post: 0.17, postE: 0.62 },
   sight: { base: 1.22, vis: 0.052, near: 2.6, memBase: 0.9, memVis: 0.1, foes: 1.5 }, // champ de vision (rad) et mémoire (s)
   body: { dist: 1.05 },
   flair: 0.011,

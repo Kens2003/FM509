@@ -211,7 +211,8 @@ export const Porteur = (Base) =>
         const fw = m.x - x;
         if (cnt && fw > 6) mul *= T.plan.vertical;
         if (risk > 0 && fw > 5) mul *= 1.06 * risk;
-        if (D < 14) mul *= p.n.short || 1;
+        if (D < 14) mul *= (p.n.short || 1) * (T.plan.court || 1);
+        if (fw > 5) mul *= T.plan.avant || 1;
         if (D < 14 && fw < 2 && this.lastPass && this.lastPass.to === p) mul *= p.n.lay || 1;
         const thr = p.n.through || 1;
         if (dead === 'throw') {
@@ -251,7 +252,7 @@ export const Porteur = (Base) =>
           const XX = clamp(m.x + 1.6 + m.vx * 0.45, 89, 99.5),
             YY = lerp(m.y + m.vy * 0.4, CY, 0.15),
             wd = ['W', 'FB'].includes(p.kind) ? 1.22 : 1.1;
-          tryP('cross', XX, YY, false, mul * (p.n.cross || 1) * wd * 1.08, 6); // centre tendu vers la tête
+          tryP('cross', XX, YY, false, mul * (p.n.cross || 1) * (T.plan.centres || 1) * wd * 1.08, 6); // centre tendu vers la tête
           if (x > 90) tryP('foot', clamp(m.x - 1, 84, 96), YY, false, mul * 1.18, 7); // centre en retrait
         }
       }

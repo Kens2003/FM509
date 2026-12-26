@@ -25,6 +25,10 @@ import { Deplacements } from './deplacements.js';
 import { Porteur } from './porteur.js';
 import { Gestes } from './gestes.js';
 import { Bilan } from './bilan.js';
+import { FINS } from './limites.js';
+import { Direction } from './direction.js';
+import { TirsAuBut } from './tirsAuBut.js';
+import { Arbitre } from './arbitre.js';
 
 const Complet = [
   Vision,
@@ -43,16 +47,26 @@ const Complet = [
   Porteur,
   Gestes,
   Bilan,
+  Direction,
+  TirsAuBut,
+  Arbitre,
 ].reduce((Base, ajouter) => ajouter(Base), class {});
 
 export class Match extends Complet {
-  constructor(seed, equipes = [FRANCE, BRESIL]) {
+  /**
+   * `options.regle` : { prolongation, tab, cumul: [but déjà marqués par le club qui reçoit, par l'autre] }.
+   * `options.direction` : qui décide pour les deux bancs, voir direction.js. Sans elle, le banc se gère seul.
+   */
+  constructor(seed, equipes = [FRANCE, BRESIL], { regle = {}, direction = null } = {}) {
     super();
+    this.regle = regle;
+    this.direction = direction;
     razIds();
     this.seed = seed >>> 0;
     const R = (this.R = mulberry(this.seed));
     this.t = 0;
     this.tick = 0;
+    this.pas = 0;
     this.clock = 0;
     this.half = 1;
     this.phase = 'play';
@@ -74,7 +88,11 @@ export class Match extends Complet {
       this.pl.push(...ps);
       return {
         t,
-        plan: d.plan,
+        /* avec une direction, le plan change en cours de match : l'équipe préparée reste intacte */
+        plan: direction ? structuredClone(d.plan) : d.plan,
+        cible: null,
+        fen: 0,
+        formations: d.formation ? [{ min: 0, formation: d.formation }] : [],
         name: d.name,
         ps,
         all: ps.slice(),
@@ -160,7 +178,9 @@ export class Match extends Complet {
       p.x = p.gk ? this.fx(p.team, 5) : this.fx(p.team, 35);
       p.y = 34;
     }
+    this.preparerDirection();
     this.setKickoff(this.kick1, true);
+    this.placerArbitre();
     for (const p of this.pl) for (let i = 0; i < 8; i++) p.h.push({ x: p.x, y: p.y, vx: 0, vy: 0 });
   }
   gauss() {
@@ -177,12 +197,15 @@ export class Match extends Complet {
   ev(type, text, team) {
     this.events.push({ t: this.t, type, text, team, min: this.minute() });
   }
+  /** Durée réglementaire du match en cours, en minutes. */
+  get terme() {
+    return this.half > 2 ? 120 : 90;
+  }
   minute() {
-    const m = Math.floor(this.clock / 60) + 1;
-    return this.half === 1 ? Math.min(45, m) : Math.min(90, m);
+    return Math.min(FINS[this.half - 1] / 60, Math.floor(this.clock / 60) + 1);
   }
   label() {
-    const lim = this.half === 1 ? 2700 : 5400,
+    const lim = FINS[this.half - 1],
       c = Math.min(this.clock, lim),
       f = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
     return this.clock > lim ? f(lim) + ' +' + (Math.floor((this.clock - lim) / 60) + 1) : f(c);
@@ -210,6 +233,8 @@ export class Match extends Complet {
   step() {
     const dt = C.time.phys;
     if (this.phase === 'end') return;
+    this.recevoir();
+    this.pas++;
     this.t += dt;
     const b = this.b;
     b.px = b.x;
@@ -223,12 +248,17 @@ export class Match extends Complet {
       this.stepHalf(dt);
       return;
     }
+    if (this.phase === 'tab') {
+      this.stepTab(dt);
+      return;
+    }
     this.fade = Math.max(0, this.fade - dt / 1.2);
     this.clock += (dt * C.time.chrono) / C.time.sim;
     if (this.tick % 5 === 0) this.ai();
     this.tick++;
     for (const p of this.pl) this.movePlayer(p, dt);
     this.separate();
+    this.suivreArbitre(dt);
     this.stepLeavers(dt);
     const x0 = b.x,
       y0 = b.y;
@@ -262,7 +292,7 @@ export class Match extends Complet {
       this.safe = { b: { x: b.x, y: b.y, z: 0, vx: 0, vy: 0, vz: 0 }, p: this.pl.map((p) => ({ p, x: p.x, y: p.y })) };
   }
   whistle() {
-    const lim = this.half === 1 ? 2700 + this.added[0] : 5400 + this.added[1];
+    const lim = FINS[this.half - 1] + this.added[this.half - 1];
     if (this.clock < lim) return;
     const b = this.b,
       hot =
@@ -271,27 +301,40 @@ export class Match extends Complet {
           : this.rs && (this.rs.type === 'penalty' || this.rs.type === 'corner');
     if (hot && this.clock < lim + 60) return;
     this.endSeq();
-    if (this.half === 1) {
+    const encore = this.half === 1 || this.half === 3 || (this.half === 2 && this.regle.prolongation && this.egalite());
+    if (encore) {
       this.phase = 'half';
       this.phaseT = 0;
-      this.ev('half', 'Mi-temps', -1);
-    } else {
-      this.phase = 'end';
-      for (const p of this.pl) p.s.min1 = 90;
-      this.finish();
-      this.ev('end', 'Fin du match', -1);
+      this.ev('half', ['Mi-temps', 'Fin du temps réglementaire', 'Mi-temps de la prolongation'][this.half - 1], -1);
+      if (this.half === 2) this.added.push(30 + this.R() * 60, 40 + this.R() * 80);
+      if (this.direction) this.arretUtile();
+      return;
     }
+    if (this.half !== 1 && this.regle.tab && this.egalite()) this.ouvrirTab();
+    else this.terminer();
+  }
+  /** Égalité sur l'ensemble : le match aller compte quand il y en a un. */
+  egalite() {
+    const [a, b] = this.regle.cumul ?? [0, 0];
+    return this.score[0] + a === this.score[1] + b;
+  }
+  terminer() {
+    this.phase = 'end';
+    for (const p of this.pl) p.s.min1 = this.terme;
+    this.finish();
+    this.ev('end', 'Fin du match', -1);
   }
   stepHalf(dt) {
     this.phaseT += dt;
     const k = this.phaseT;
     this.fade = clamp((k - 2.5) / 1.2, 0, 1);
     if (k > 4.6) {
-      this.half = 2;
-      this.clock = 2700;
-      this.dir = [-1, 1];
-      this.setKickoff(1 - this.kick1, true);
-      for (const p of this.pl) p.st = Math.min(1, p.st + 0.06);
+      this.clock = FINS[this.half - 1];
+      this.half++;
+      this.dir = [this.dir[1], this.dir[0]];
+      if (this.half === 3) this.kick1 = this.R() < 0.5 ? 0 : 1;
+      this.setKickoff(this.half === 3 ? this.kick1 : 1 - this.kick1, true);
+      for (const p of this.pl) p.st = Math.min(1, p.st + (this.half === 2 ? 0.06 : 0.03));
       this.phase = 'play';
     }
   }
