@@ -1,23 +1,30 @@
 /**
- * Monde fictif de l'aperçu. Il vit en mémoire : aucune lecture ni écriture de sauvegarde.
+ * Monde de l'aperçu : les vrais clubs et joueurs de la base, dans une saison simulée, à la tête de Barcelona.
+ * Il vit en mémoire : aucune lecture ni écriture de sauvegarde, et la base n'est jamais modifiée.
  * Les résultats sont joués jour après jour, donc classements, statistiques et articles concordent.
  */
-import { SourceSaison } from '../interface/sources/saison.js';
-import { ajouterJours } from '../interface/noyau/format.js';
+import { SourceBase } from '../interface/sources/avecBase.js';
+import * as R from '../interface/sources/raccordement.js';
+import { creerCalendrier } from '../saison/calendrier.js';
+import { ORGANISATION } from '../saison/saison.js';
+import { ajouterJours, ecartJours } from '../interface/noyau/format.js';
 import { normaliser, vierge } from '../interface/tactique/composition.js';
 import { hasard, grain } from './hasard.js';
-import { PAYS, CLUBS, COMPETITIONS } from './clubs.js';
-import { creerEffectif, niveauDe } from './joueurs.js';
-import { calendrier, formationClub, jouerRapide, onze } from './rencontres.js';
+import { creerJeunes } from './joueurs.js';
+import { jouerRapide, onze } from './rencontres.js';
 import * as vie from './vie.js';
 
 export const SCENARIOS = {
   saison: { nom: 'Milieu de saison', date: '2027-01-21' },
   debut: { nom: 'Saison non commencée', date: '2026-08-03' },
-  fin: { nom: 'Saison terminée', date: '2027-06-02' },
+  fin: { nom: 'Saison terminée', date: '2027-06-10' },
   sansclub: { nom: 'Manager sans club', date: '2027-01-21' },
 };
-export const MON_CLUB = 'OVA';
+/** Barcelona dans la base. */
+export const MON_CLUB = 'C000048';
+const GRAINE = 509,
+  COUPE = 'COPA';
+/** Dates visées ; chaque tour prend le premier jour libre pour tous les clubs du pays. */
 const TOURS = [
   ['Huitièmes de finale', '2026-10-14', 8],
   ['Quarts de finale', '2026-12-09', 4],
@@ -33,15 +40,58 @@ const BLESSURES = [
 ];
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export class SourceApercu extends SourceSaison {
-  constructor(scenario = 'saison') {
-    super();
+/** Effectifs, entraîneurs et arrivées de l'année, lus une fois pour toutes. */
+async function lireBase({ base, catalogue }) {
+  const [effectifs, entraineurs] = await Promise.all([
+    Promise.all(
+      catalogue.competitions.map(async (c) => {
+        const [fiches, contrats] = await Promise.all([base.chargerChampionnat(c.id), base.contratsDe(c.id)]);
+        return { fiches, contrats };
+      }),
+    ),
+    Promise.all(catalogue.clubs.map(async (c) => [c.id, (await base.entraineur(c.entraineurId))?.identite.nomUsuel])),
+  ]);
+  const fiches = effectifs.flatMap((x) => x.fiches),
+    arrivees = await Promise.all(
+      fiches
+        .filter(
+          (j) => catalogue.clubs.find((c) => c.id === MON_CLUB).comp === base.club(j.clubActuelId)?.championnatActuelId,
+        )
+        .map(async (j) =>
+          (await base.transferts(j.id))
+            .filter((t) => t.date?.startsWith('2026') && t.versClubId === j.clubActuelId && t.deClubId)
+            .map(R.transfert)
+            .at(-1),
+        ),
+    );
+  return {
+    base,
+    catalogue,
+    fiches,
+    contrats: new Map(effectifs.flatMap((x) => x.contrats.map((c) => [c.id, c]))),
+    entraineurs: new Map(entraineurs),
+    arrivees: arrivees.filter(Boolean),
+  };
+}
+
+export class SourceApercu extends SourceBase {
+  static async ouvrir(scenario, raccord) {
+    const donnees = await lireBase(raccord),
+      s = new SourceApercu(scenario, donnees);
+    await s.nommer(s.transferts.flatMap((t) => [t.de, t.vers]));
+    s.installer();
+    return s;
+  }
+  constructor(scenario, donnees) {
+    super(donnees.base);
     this.mode = 'apercu';
     this.scenario = SCENARIOS[scenario] ? scenario : 'saison';
     this.saison = '2026-2027';
     this.date = '2026-07-01';
-    this.H = hasard(509);
-    this.batir();
+    this.batir(donnees);
+  }
+  /** Joue la saison jusqu'à la date du scénario, puis prépare la vie du club. */
+  installer() {
     const but = SCENARIOS[this.scenario].date;
     while (this.date < but) this.jourSuivant(true);
     if (this.scenario === 'sansclub') this.clubId = null;
@@ -55,70 +105,95 @@ export class SourceApercu extends SourceSaison {
     }
     this.change();
   }
-  batir() {
-    this.pays = PAYS;
+  batir({ base, catalogue, fiches, contrats, entraineurs, arrivees }) {
+    this.pays = catalogue.pays;
     this.clubId = MON_CLUB;
-    const n = { n: 1, noms: new Set() };
-    for (const [comp, liste] of Object.entries(CLUBS)) {
-      const p = PAYS.find((x) => x.id === comp.slice(0, 3));
-      for (const [nom, court, code, ville, stade, a, b, motif, forme, partition, niveau] of liste) {
-        const H = hasard(grain(nom));
-        const club = {
-          id: code,
-          nom,
-          court,
-          code,
-          ville,
-          pays: p.id,
-          comp,
-          niveau,
-          stade: { nom: stade, capacite: H.entre(8, 46) * 1000 + niveau * 50 },
-          fondation: H.entre(1896, 1968),
-          tenue: { principale: a, seconde: b, motif },
-          exterieur: { principale: b, seconde: a, motif: 'uni' },
-          ecusson: { forme, partition, sigle: code.slice(0, 2) },
-          entraineur: null,
-          eligible: comp === 'FRA1' || comp === 'FRA2' || niveau < 78,
-        };
-        this.clubs.push(club);
-        this.joueurs.push(...creerEffectif(club, p.noms, n));
-        if (code === MON_CLUB) this.academie = creerEffectif(club, p.noms, n, { jeunes: true });
-      }
+    this.clubs = catalogue.clubs.map((c) => {
+      const { niveauEquipe, formation } = base.club(c.id).sportif;
+      return {
+        ...c,
+        niveau: niveauEquipe,
+        formation: c.id === MON_CLUB ? '4-3-3' : formation,
+        entraineur: entraineurs.get(c.id) ?? null,
+      };
+    });
+    this.parClub = new Map(this.clubs.map((c) => [c.id, []]));
+    for (const f of fiches) {
+      const j = {
+        ...R.joueur(f, contrats.get(f.contratActuelId) ?? null, SCENARIOS[this.scenario].date),
+        condition: hasard(grain(f.id)).entre(88, 100),
+      };
+      this.origines.set(f.id, f);
+      this.joueurs.push(j);
+      this.parClub.get(j.clubId)?.push(j);
     }
+    this.academie = creerJeunes(this.club(MON_CLUB), new Set(this.joueurs.map((j) => j.nom)));
     this.joueurs.push(...this.academie);
-    this.competitions = COMPETITIONS.map((c) => ({
-      ...c,
-      saison: this.saison,
-      clubs: c.type === 'coupe' ? [] : this.clubs.filter((x) => x.comp === c.id).map((x) => x.id),
-    }));
-    const coupe = this.competitions.find((c) => c.type === 'coupe');
-    const tri = (id) =>
-      this.clubs
-        .filter((c) => c.comp === id)
-        .sort((a, b) => b.niveau - a.niveau)
-        .map((c) => c.id);
-    coupe.clubs = [...tri('FRA1').slice(0, 10), ...tri('FRA2').slice(0, 6)];
+    this.transferts = arrivees.map((t) => ({ ...t, saison: this.saison }));
+    this.competitions = catalogue.competitions.map((c) => ({ ...c }));
     for (const c of this.competitions)
-      if (c.type === 'championnat')
-        this.matchs.push(
-          ...calendrier(
-            c.id,
-            c.clubs,
-            c.id === 'FRA1' ? '2026-08-15' : '2026-08-22',
-            hasard(grain(c.id)),
-            c.id === 'FRA1' ? 7 : 14,
-          ),
-        );
-    this.tirage(0, coupe.clubs);
+      for (const m of creerCalendrier(c, GRAINE, (id) => base.club(id).stadeId))
+        this.matchs.push({ ...m, tour: null, score: null, tab: null, statut: 'prevu' });
+    this.ouvrirCoupe();
+  }
+  /** Coupe simplifiée : seize clubs du pays, quatre tours. */
+  ouvrirCoupe() {
+    const { pays } = this.monClub,
+      ligues = this.competitions.filter((c) => c.pays === pays).sort((a, b) => a.niveau - b.niveau),
+      forts = (c, n) =>
+        this.clubs
+          .filter((x) => x.comp === c.id)
+          .sort((a, b) => b.niveau - a.niveau)
+          .slice(0, n)
+          .map((x) => x.id),
+      pris = this.matchs.filter((m) => ligues.some((c) => c.id === m.comp)).map((m) => m.date),
+      jours = [...new Set(pris)],
+      libre = (d, n) => jours.every((x) => Math.abs(ecartJours(x, d)) >= n);
+    this.tours = TOURS.map(([nom, vise, n]) => {
+      const proches = Array.from({ length: 21 }, (_, i) => ajouterJours(vise, i));
+      return { nom, n, date: proches.find((d) => libre(d, 2)) ?? proches.find((d) => libre(d, 1)) };
+    });
+    this.coupe = {
+      id: COUPE,
+      nom: 'Copa del Rey',
+      court: 'Copa del Rey',
+      pays,
+      type: 'coupe',
+      niveau: null,
+      zones: [],
+      saison: this.saison,
+      clubs: [...forts(ligues[0], 10), ...forts(ligues[1], 6)],
+    };
+    this.competitions.push(this.coupe);
+    this.titresCoupe = this.clubs
+      .flatMap((c) =>
+        (this.base.club(c.id).palmares?.[this.coupe.nom] ?? [])
+          .filter((x) => /^20[2-9]\d-/.test(x) && x < this.saison)
+          .map((saison) => ({ id: `${COUPE}-${saison}`, comp: COUPE, saison, clubId: c.id, finalisteId: null })),
+      )
+      .sort((a, b) => (a.saison < b.saison ? 1 : -1));
+    this.tirage(0, this.coupe.clubs);
+  }
+  /** Le transfert d'un joueur déplace sa fiche d'une liste à l'autre. */
+  effectif(clubId = this.clubId) {
+    return [...(this.parClub.get(clubId) ?? [])];
+  }
+  fichesDuClub(clubId) {
+    return this.effectif(clubId)
+      .filter((j) => !j.blessure && !j.suspendu)
+      .map((j) => this.origines.get(j.id));
+  }
+  async preparer({ page, id }) {
+    if (page === 'joueur' && this.origines.has(id)) await this.chargerFiche(id);
   }
   tirage(tour, qualifies) {
-    const [nom, date] = TOURS[tour],
+    const { nom, date } = this.tours[tour],
       H = hasard(77 + tour),
       l = [...qualifies].sort(() => H.R() - 0.5);
     for (let i = 0; i < l.length; i += 2)
       this.matchs.push({
-        id: `FRAC-${tour + 1}-${i / 2 + 1}`,
-        comp: 'FRAC',
+        id: `${COUPE}-${tour + 1}-${i / 2 + 1}`,
+        comp: COUPE,
         journee: tour + 1,
         tour: nom,
         date,
@@ -129,7 +204,6 @@ export class SourceApercu extends SourceSaison {
         score: null,
         statut: 'prevu',
       });
-    this.change();
   }
 
   /* ---------- Le temps ---------- */
@@ -148,15 +222,14 @@ export class SourceApercu extends SourceSaison {
         if (H.chance(0.012)) this.blesser(j, H.un(BLESSURES), H);
       }),
     );
-    if (m.comp === 'FRAC') {
-      const t = this.matchs.filter((x) => x.comp === 'FRAC' && x.journee === m.journee);
+    if (m.comp === COUPE) {
+      const t = this.matchs.filter((x) => x.comp === COUPE && x.journee === m.journee);
       if (t.every((x) => x.score) && t.length > 1)
         this.tirage(
           m.journee,
           t.map((x) => (this.issue(x, x.dom) === 'V' ? x.dom : x.ext)),
         );
     }
-    this.change();
   }
   blesser(j, [type, min, max, gravite], H) {
     j.blessure = {
@@ -176,23 +249,21 @@ export class SourceApercu extends SourceSaison {
       return {
         formation: o.formation,
         xi: o.xi.map((x) => this.joueur(x)),
-        banc: ef
-          .filter((j) => !o.xi.includes(j.id) && !j.blessure && !j.suspendu)
-          .sort((a, b) => niveauDe(b) - niveauDe(a)),
+        banc: ef.filter((j) => !o.xi.includes(j.id) && !j.blessure && !j.suspendu).sort((a, b) => b.niveau - a.niveau),
       };
     };
     for (const m of this.matchs.filter((x) => x.date === this.date && !x.score && x.statut !== 'reporte'))
       if (tout || (m.dom !== this.clubId && m.ext !== this.clubId))
         this.enregistrer(
           m,
-          jouerRapide(m, [this.club(m.dom), this.club(m.ext)], [compos(m.dom), compos(m.ext)], m.comp === 'FRAC'),
+          jouerRapide(m, [this.club(m.dom), this.club(m.ext)], [compos(m.dom), compos(m.ext)], m.comp === COUPE),
         );
     this.date = ajouterJours(this.date, 1);
     for (const j of this.joueurs) {
       if (j.condition < 100) j.condition = Math.min(100, j.condition + (j.blessure ? 1 : 4));
       if (j.blessure && j.blessure.fin <= this.date) j.blessure = null;
     }
-    this.version++;
+    this.change();
   }
   get matchDuJour() {
     return this.clubId
@@ -204,13 +275,13 @@ export class SourceApercu extends SourceSaison {
     const d = this.decisionBloquante;
     if (d) return { type: 'decision', id: d.id };
     if (this.matchDuJour) return { type: 'match', id: this.matchDuJour.id };
-    if (this.date >= '2027-06-01') return { type: 'saison' };
+    if (this.matchs.every((m) => m.score)) return { type: 'saison' };
     return null;
   }
 
   parcours(comp) {
     if (this.competition(comp)?.type !== 'coupe') return [];
-    return TOURS.map(([nom, date, n], t) => ({
+    return this.tours.map(({ nom, date, n }, t) => ({
       nom,
       date,
       matchs: Array.from(
@@ -222,16 +293,15 @@ export class SourceApercu extends SourceSaison {
   evolution(id) {
     return vie.evolution(this.joueur(id));
   }
-  saisonsJoueur(id) {
-    return vie.saisonsPassees(this, this.joueur(id));
-  }
 
   /* ---------- Actions ---------- */
   refus(action, x = {}) {
     const j = this.joueur(x.joueurId);
     if (['compo', 'tactique', 'lire', 'message'].includes(action)) return null;
     if (!this.clubId) return 'Vous n’avez pas de club.';
-    const mercato = this.date >= '2027-01-01' && this.date <= '2027-01-31';
+    const mercato = Object.values(this.competition(this.monClub.comp).marche).some(
+      ([a, b]) => this.date >= a && this.date <= b,
+    );
     if (action === 'offre') {
       if (!j || j.clubId === this.clubId) return 'Ce joueur est déjà dans votre club.';
       if (!mercato) return 'Le marché des transferts est fermé.';
@@ -330,7 +400,9 @@ export class SourceApercu extends SourceSaison {
   transferer(o, j, vers) {
     const de = j.clubId;
     o.statut = 'terminee';
+    this.parClub.get(de).splice(this.parClub.get(de).indexOf(j), 1);
     j.clubId = vers;
+    this.parClub.get(vers).push(j);
     j.surListe = false;
     if (vers === this.clubId) {
       const pris = new Set(
@@ -353,7 +425,7 @@ export class SourceApercu extends SourceSaison {
     if (this.finances) {
       if (vers === this.clubId) this.finances.transferts.utilise += o.montant;
       else this.finances.transferts.initial += Math.round(o.montant * 0.6);
-      this.finances.salaires.utilise = this.effectif().reduce((s, x) => s + x.contrat.salaire, 0);
+      this.finances.salaires.utilise = this.effectif().reduce((s, x) => s + (x.contrat?.salaire ?? 0), 0);
     }
     this.change();
     this.compo = normaliser(this.compo, this.effectif());
@@ -362,24 +434,22 @@ export class SourceApercu extends SourceSaison {
     const j = this.joueur(joueurId),
       attendu = vie.salaireAttendu(j);
     if (salaire < attendu * 0.92) return { accord: false, contre: { salaire: attendu, duree, prime } };
-    Object.assign(j.contrat, { salaire, prime, debut: this.date, fin: `${2027 + duree - 1}-06-30` });
+    j.contrat = { ...j.contrat, salaire, prime, debut: this.date, fin: `${2027 + duree - 1}-06-30` };
     if (offreId) {
       const o = this.offres.find((y) => y.id === offreId);
       this.transferer(o, j, this.clubId);
     } else if (this.finances)
-      this.finances.salaires.utilise = this.effectif().reduce((s, x) => s + x.contrat.salaire, 0);
+      this.finances.salaires.utilise = this.effectif().reduce((s, x) => s + (x.contrat?.salaire ?? 0), 0);
     return { accord: true };
   }
   faire_resultat({ id, cr }) {
     const m = this.match(id);
     if (m.score) return;
-    const f =
-      m.dom === this.clubId
-        ? [this.compo.formation, formationClub(this.club(m.ext))]
-        : [formationClub(this.club(m.dom)), this.compo.formation];
-    if (m.comp === 'FRAC' && cr.score[0] === cr.score[1])
+    const f = m.dom === this.clubId ? [this.compo.formation, ORGANISATION] : [ORGANISATION, this.compo.formation];
+    if (m.comp === COUPE && cr.score[0] === cr.score[1])
       cr.tab = hasard(grain(id + 'tab')).chance(0.5) ? [4, 3] : [2, 4];
     this.enregistrer(m, { ...cr, formations: f });
+    this.change();
     vie.messageMatch(this, m);
   }
   faire_avancer() {
@@ -389,11 +459,5 @@ export class SourceApercu extends SourceSaison {
       else if (o.sens === 'envoyee' && o.statut === 'attente') vie.reponseClub(this, o);
     }
     vie.actualiser(this);
-  }
-  /** Équipe adverse prête pour le moteur. */
-  compoAdverse(clubId) {
-    const ef = this.effectif(clubId),
-      o = onze(this.club(clubId), ef, this.date);
-    return normaliser({ ...vierge(o.formation), xi: o.xi }, ef);
   }
 }

@@ -5,7 +5,8 @@ import { ajouterPays } from '../composants/dessins.js';
 import * as sauvegardes from './sauvegardes.js';
 
 let carriere = null,
-  apercu = null;
+  apercu = null,
+  ouverture = null;
 const noter = (id) => {
   try {
     if (id) sessionStorage.setItem('fm509.carriere', id);
@@ -50,12 +51,12 @@ export async function sourceDe(espace) {
     }
     return carriere;
   }
-  return apercu || changerApercu('saison');
+  return apercu || (ouverture ??= changerApercu('saison').finally(() => (ouverture = null)));
 }
-/** L'aperçu est ouvert à tous ; son monde fictif n'est téléchargé que si on l'ouvre. */
+/** L'aperçu est ouvert à tous ; son code et les effectifs ne sont téléchargés que si on l'ouvre. */
 export async function changerApercu(scenario) {
-  const { SourceApercu } = await import('../../apercu/monde.js');
-  apercu = new SourceApercu(scenario);
+  const [{ SourceApercu }, raccord] = await Promise.all([import('../../apercu/monde.js'), preparerBase()]);
+  apercu = await SourceApercu.ouvrir(scenario, raccord);
   return apercu;
 }
 /** Clubs proposés à la création d'une carrière dans l'aperçu. */

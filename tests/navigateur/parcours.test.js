@@ -145,6 +145,7 @@ describe('parcours', { concurrency: 4 }, () => {
   test('aperçu : les douze rubriques, isolées des carrières', () =>
     ouvrir('#/apercu', {}, async (p) => {
       const liens = p.locator('.lateral nav a');
+      await liens.first().waitFor();
       assert.equal(await liens.count(), 12);
       for (const [i, r] of RUBRIQUES.entries()) {
         await liens.nth(i).click();
@@ -169,7 +170,7 @@ describe('parcours', { concurrency: 4 }, () => {
       assert.doesNotMatch(await p.locator('.menu-principal').innerText(), /développeur/i);
       await p.getByRole('link', { name: /Voir l’interface/ }).click();
       await p.locator('.ruban', { hasText: 'Aperçu' }).waitFor();
-      await p.getByRole('heading', { level: 1, name: 'Olympique Valmont' }).waitFor();
+      await p.getByRole('heading', { level: 1, name: 'Barcelona' }).waitFor();
       await p.context().close();
     } finally {
       await site?.close();
@@ -205,17 +206,18 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.locator('#trouves a').first().waitFor();
       await p.keyboard.press('Enter');
       await p.getByRole('heading', { level: 1, name: nom }).waitFor();
-      await p.locator('.tete-joueur').getByRole('link', { name: 'Olympique Valmont' }).click();
-      await p.getByRole('heading', { level: 1, name: 'Olympique Valmont' }).waitFor();
+      await p.locator('.tete-joueur').getByRole('link', { name: 'Barcelona' }).click();
+      await p.getByRole('heading', { level: 1, name: 'Barcelona' }).waitFor();
       await p.getByRole('button', { name: 'Page précédente' }).click();
       await p.getByRole('heading', { level: 1, name: nom }).waitFor();
       await p.getByRole('button', { name: 'Page suivante' }).click();
-      await p.getByRole('heading', { level: 1, name: 'Olympique Valmont' }).waitFor();
+      await p.getByRole('heading', { level: 1, name: 'Barcelona' }).waitFor();
     }));
 
   test('effectif : filtres, tri et menu contextuel', () =>
     ouvrir('#/apercu/effectif', {}, async (p) => {
       const lignes = p.locator('tbody tr');
+      await lignes.first().waitFor();
       const total = await lignes.count();
       await p.getByLabel('État').selectOption({ index: 1 });
       await p.waitForFunction((n) => document.querySelectorAll('tbody tr').length !== n || true, total);

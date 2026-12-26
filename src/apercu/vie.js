@@ -1,21 +1,29 @@
-/** Vie du club dans l'aperçu : messages, offres, finances, staff, articles, objectifs. Textes et chiffres fictifs. */
+/**
+ * Vie du club dans l'aperçu : messages, offres, finances, staff, articles, objectifs. Les clubs, les joueurs et leurs
+ * arrivées viennent de la base ; les offres, blessures, comptes mensuels et membres du staff sont simulés.
+ */
 import { ajouterJours, lundiDe, euros, date, pluriel, nombre, ecartJours } from '../interface/noyau/format.js';
-import { vierge, appliquerStyle, changerFormation } from '../interface/tactique/composition.js';
+import { appliquerStyle, changerFormation } from '../interface/tactique/composition.js';
 import { hasard, grain } from './hasard.js';
-import { NOMS } from './clubs.js';
-import { niveauDe } from './joueurs.js';
+import * as R from '../interface/sources/raccordement.js';
+import { NOMS } from './noms.js';
 
-const nomH = (H, l = 'fr') => `${H.un(NOMS[l][0])} ${H.un(NOMS[l][1])}`;
+const nomH = (H) => `${H.un(NOMS.es[0])} ${H.un(NOMS.es[1])}`;
 const arr = (v, p) => Math.round(v / p) * p;
-export const salaireAttendu = (j) => arr(j.contrat.salaire * (j.age < 25 ? 1.25 : j.age > 31 ? 0.95 : 1.1), 10000);
+export const salaireAttendu = (j) =>
+  arr((j.contrat?.salaire ?? 500000) * (j.age < 25 ? 1.25 : j.age > 31 ? 0.95 : 1.1), 10000);
+const parValeur = (a, b) => (b.valeur ?? 0) - (a.valeur ?? 0);
+/** Clubs d'un championnat, du plus fort au moins fort. */
+const rang = (s, comp) =>
+  s.clubs.filter((c) => c.comp === comp && c.id !== s.clubId).sort((a, b) => b.niveau - a.niveau);
 
 export function tireurs(ef, compo) {
   const xi = ef.filter((j) => compo.xi.includes(j.id) && j.poste !== 'G'),
     par = (k) => [...xi].sort((a, b) => b.attributs.technique[k] - a.attributs.technique[k]).map((j) => j.id);
   return {
-    penalties: par('Finition').slice(0, 4),
-    coupsFrancs: par('Tir de loin').slice(0, 4),
-    corners: par('Centre').slice(0, 4),
+    penalties: par('Penaltys').slice(0, 4),
+    coupsFrancs: par('Coups francs').slice(0, 4),
+    corners: par('Corners').slice(0, 4),
   };
 }
 export function tactiques(s) {
@@ -61,59 +69,13 @@ export function evolution(j) {
     mental: serie('mental'),
   };
 }
-export function saisonsPassees(s, j) {
-  if (!j || j.jeune) return [];
-  const H = hasard(grain(j.id + 'car')),
-    n = Math.min(6, Math.max(0, j.age - 18)),
-    ligue = s.clubs.filter((c) => c.pays === s.club(j.clubId).pays);
-  let club = +j.contrat.debut.slice(0, 4) >= 2026 ? H.un(ligue.filter((c) => c.id !== j.clubId)) : s.club(j.clubId);
-  return Array.from({ length: n }, (_, k) => {
-    const an = 2025 - k;
-    if (k && an < +j.contrat.debut.slice(0, 4) && H.chance(0.3)) club = H.un(ligue);
-    const m = H.entre(9, 34),
-      att = { BU: 0.42, AD: 0.24, AG: 0.24, MOC: 0.2 }[j.poste] ?? (j.poste === 'G' ? 0 : 0.05);
-    return {
-      saison: `${an}-${an + 1}`,
-      clubId: club.id,
-      matchs: m,
-      buts: H.poisson(m * att),
-      passes: H.poisson(m * att * 0.6),
-      note: H.entre(630, 725) / 100,
-    };
-  });
-}
-
 /* ---------- Installation ---------- */
 export function installer(s) {
   const H = hasard(2027);
   s.nMsg = 0;
   s.nOffre = 100;
-  for (const c of s.clubs)
-    c.entraineur = nomH(
-      hasard(grain(c.id + 'coach')),
-      { FRA: 'fr', ANG: 'en', ESP: 'es', ITA: 'it', ALL: 'de' }[c.pays],
-    );
-  s.manager = {
-    nom: 'Camille Dorval',
-    nationalite: 'FRA',
-    age: 41,
-    profil: 'confirme',
-    avatar: { coupe: 'courte', tenue: 'costume', couleur: '#ff4000' },
-    reputation: 'Nationale',
-    depuis: '2025-07-01',
-    carriere: [
-      { saison: '2025-2026', clubId: 'OVA', v: 15, n: 8, d: 11, resultat: '7e du championnat' },
-      { saison: '2024-2025', clubId: 'VAL', v: 16, n: 7, d: 7, resultat: '2e, montée' },
-      { saison: '2023-2024', clubId: 'VAL', v: 12, n: 9, d: 9, resultat: '5e' },
-    ],
-    contrats: [
-      { clubId: 'OVA', debut: '2025-07-01', fin: '2028-06-30', salaire: 1450000 },
-      { clubId: 'VAL', debut: '2023-07-01', fin: '2025-06-30', salaire: 380000 },
-    ],
-    distinctions: [{ saison: '2024-2025', nom: 'Entraîneur de l’année, Division Horizon' }],
-  };
+  s.manager = manager(s);
   if (s.clubId) s.monClub.entraineur = s.manager.nom;
-  transferts(s, H);
   palmares(s);
   articles(s);
   if (!s.clubId) {
@@ -124,9 +86,10 @@ export function installer(s) {
       objet: 'Votre situation',
       corps: ['Vous êtes libre de tout contrat. Les clubs intéressés vous écriront ici.'],
     });
-    s.opportunites = ['ORN', 'DRA', 'LUN'].map((id) => ({
-      clubId: id,
-      detail: id === 'LUN' ? 'Cherche à éviter la relégation' : 'Cherche un nouveau manager',
+    const [a, b] = [s.classement('L00003').at(-1), s.classement('L00004').at(-4)];
+    s.opportunites = [a, b, s.classement('L00003').at(-5)].map(({ clubId }, i) => ({
+      clubId,
+      detail: i ? 'Cherche un nouveau manager' : 'Cherche à éviter la relégation',
     }));
     return;
   }
@@ -156,17 +119,21 @@ export function installer(s) {
     // Une seule rencontre reportée, à une date qui laisse trois jours de repos aux deux équipes.
     const libre = (x) => {
       const d = ajouterJours(x.date, 3);
-      return !s.matchs.some(
-        (y) => y !== x && [y.dom, y.ext].some((c) => c === x.dom || c === x.ext) && Math.abs(ecartJours(y.date, d)) < 3,
+      return (
+        !s.matchs.some(
+          (y) =>
+            y !== x && [y.dom, y.ext].some((c) => c === x.dom || c === x.ext) && Math.abs(ecartJours(y.date, d)) < 3,
+        ) && !s.tours.some((t) => Math.abs(ecartJours(t.date, d)) < 2)
       );
     };
-    const r = proch.slice(2, 6).find(libre) || proch[4];
-    Object.assign(r, { dateInitiale: r.date, date: ajouterJours(r.date, 3), statut: 'reprogramme', heure: '20:30' });
-    Object.assign(proch[7], { statut: 'aconfirmer', heure: null });
+    const r = proch.slice(2, 7).find((x) => x.comp !== s.coupe.id && libre(x));
+    if (r)
+      Object.assign(r, { dateInitiale: r.date, date: ajouterJours(r.date, 3), statut: 'reprogramme', heure: '20:30' });
+    Object.assign(proch.at(-1), { statut: 'aconfirmer', heure: null });
   }
   s.evenements = [
     { id: 'e1', date: '2026-07-06', type: 'club', titre: 'Reprise de l’entraînement', ic: 'faPersonRunning' },
-    { id: 'e2', date: '2027-01-31', type: 'transfert', titre: 'Fermeture du marché des transferts', ic: 'faRightLeft' },
+    ...R.evenements(s.competition(s.monClub.comp)),
     { id: 'e3', date: '2027-02-09', type: 'club', titre: 'Assemblée du club', ic: 'faBuildingColumns' },
     { id: 'e4', date: '2026-08-01', type: 'club', titre: 'Présentation de l’équipe', ic: 'faBullhorn' },
   ];
@@ -179,48 +146,47 @@ export function installer(s) {
       type: 'club',
       de: 'Direction',
       objet: 'Bienvenue dans la nouvelle saison',
-      corps: ['Le championnat reprend le 15 août. Prenez le temps de préparer votre onze.'],
+      corps: [
+        `Le championnat reprend le ${date(s.competition(s.monClub.comp).debut)}. Prenez le temps de préparer votre onze.`,
+      ],
     });
   else finSaison(s);
   actualiser(s);
 }
 
-function transferts(s, H) {
-  const arrivees = s.joueurs.filter((j) => j.contrat.debut === '2026-07-01' && !j.jeune);
-  // Au plus trois recrues dans notre club, pour rester dans ses moyens.
-  let recrues = 0;
-  s.transferts = arrivees
-    .filter((j) => (j.clubId === s.clubId ? j.valeur < 9000000 && recrues++ < 3 : H.chance(0.3)))
-    .map((j, i) => {
-      const de = H.un(s.clubs.filter((c) => c.id !== j.clubId)),
-        type = H.poids(['Achat', 'Libre', 'Prêt'], (t) => ({ Achat: 6, Libre: 2, Prêt: 1.5 })[t]);
+/** Manager fictif, nommé au club cet été ; son passé suit les classements réels de son ancien club. */
+function manager(s) {
+  const ancien = rang(s, 'L00003').find((c) => c.precedentes.length > 1 && c.precedentes.every((x) => x.rang > 3)),
+    ordre = (n) => (n === 1 ? '1er' : `${n}e`);
+  return {
+    nom: 'Camille Dorval',
+    nationalite: 'FRA',
+    age: 41,
+    profil: 'confirme',
+    avatar: { coupe: 'courte', tenue: 'costume', couleur: '#ff4000' },
+    reputation: 'Internationale',
+    depuis: '2026-07-01',
+    carriere: ancien.precedentes.slice(0, 2).map((x) => {
+      const v = Math.floor((x.points - 6) / 3),
+        n = x.points - 3 * v;
       return {
-        id: `th${i}`,
-        joueurId: j.id,
-        de: de.id,
-        vers: j.clubId,
-        montant: type === 'Achat' ? arr(j.valeur * (0.8 + H.R() * 0.5), 50000) : 0,
-        date: `2026-0${H.entre(7, 8)}-${String(H.entre(1, 30)).padStart(2, '0')}`,
-        type,
-        saison: s.saison,
+        saison: x.saison,
+        clubId: ancien.id,
+        v,
+        n,
+        d: x.matchs - v - n,
+        resultat: `${ordre(x.rang)} du championnat`,
       };
-    })
-    .filter((t) => t.date <= s.date)
-    .sort((a, b) => (a.date < b.date ? 1 : -1));
+    }),
+    contrats: [
+      { clubId: s.clubId, debut: '2026-07-01', fin: '2029-06-30', salaire: 9000000 },
+      { clubId: ancien.id, debut: '2024-07-01', fin: '2026-06-30', salaire: 2400000 },
+    ].filter((x) => x.clubId),
+    distinctions: [],
+  };
 }
 function palmares(s) {
-  s.palmares = [];
-  for (const c of s.competitions)
-    for (let an = 2025; an >= 2020; an--) {
-      const H = hasard(grain(c.id + an)),
-        l = c.clubs.map((id) => s.club(id)),
-        g = H.poids(l, (x) => (x.niveau - 50) ** 4),
-        f = H.poids(
-          l.filter((x) => x !== g),
-          (x) => (x.niveau - 50) ** 4,
-        );
-      s.palmares.push({ id: `${c.id}-${an}`, comp: c.id, saison: `${an}-${an + 1}`, clubId: g.id, finalisteId: f.id });
-    }
+  s.palmares = [...R.palmares(s.clubs, s.competitions, s.saison), ...s.titresCoupe];
   if (s.scenario === 'fin')
     for (const c of s.competitions) {
       const fin = c.type === 'coupe' ? s.parcours(c.id)[3].matchs[0] : null,
@@ -235,24 +201,29 @@ function palmares(s) {
       });
     }
 }
+/** Budget annuel de la base, réparti mois par mois ; les salaires et les achats sont ceux de l'effectif. */
 function finances(s, H) {
-  const masse = s.effectif().reduce((t, j) => t + j.contrat.salaire, 0),
-    achats = s.transferts.filter((t) => t.vers === s.clubId).reduce((t, x) => t + x.montant, 0),
-    mois = [];
-  let treso = achats + 12000000;
+  const f = R.finances(s.base.club(s.clubId)),
+    masse = s.effectif().reduce((t, j) => t + (j.contrat?.salaire ?? 0), 0),
+    achats = s.transferts.filter((t) => t.vers === s.clubId).reduce((t, x) => t + (x.montant ?? 0), 0),
+    mois = [],
+    varier = (v) => arr(v * (H.entre(90, 110) / 100), 10000),
+    frais = Math.max(0, f.totalD - masse) / 12,
+    matchs = s.matchs.filter((x) => x.dom === s.clubId && x.comp === s.monClub.comp).length;
+  let treso = f.tresorerie + achats;
   for (let m = '2026-07-01'; m.slice(0, 7) <= s.date.slice(0, 7); m = ajouterJours(m, 32).slice(0, 8) + '01') {
     const dom = s.matchs.filter((x) => x.dom === s.clubId && x.date.slice(0, 7) === m.slice(0, 7)).length;
     const recettes = {
-      Billetterie: dom * arr(H.entre(410, 560) * 1000, 10000),
-      'Droits télévisés': m.slice(5, 7) === '07' ? 0 : 2450000,
-      Partenaires: arr(H.entre(1500, 1900) * 1000, 10000),
-      Boutique: arr(H.entre(190, 460) * 1000, 10000),
+      Billetterie: dom * varier(f.recettes.Billetterie / matchs),
+      'Droits télévisés': m.slice(5, 7) === '07' ? 0 : arr(f.recettes['Droits télévisés'] / 11, 10000),
+      Partenaires: varier(f.recettes.Sponsors / 12),
+      Boutique: varier(f.recettes.Commerce / 12),
     };
     const depenses = {
       Salaires: Math.round(masse / 12),
-      Fonctionnement: arr(H.entre(900, 1250) * 1000, 10000),
-      Académie: 340000,
-      Déplacements: arr(H.entre(90, 240) * 1000, 10000),
+      Fonctionnement: varier(frais * 0.9),
+      Académie: arr(frais * 0.06, 10000),
+      Déplacements: varier(frais * 0.04),
     };
     if (m === '2026-07-01' && achats) depenses.Transferts = achats;
     const r = Object.values(recettes).reduce((a, b) => a + b, 0),
@@ -261,8 +232,8 @@ function finances(s, H) {
     mois.push({ mois: m, recettes, depenses, totalR: r, totalD: d, tresorerie: treso });
   }
   s.finances = {
-    transferts: { initial: achats + 14500000, utilise: achats, engage: 0 },
-    salaires: { plafond: arr(masse * 1.09, 100000), utilise: masse, engage: 0 },
+    transferts: { initial: achats + f.transferts.initial, utilise: achats, engage: 0 },
+    salaires: { plafond: Math.max(f.salaires.plafond, arr(masse * 1.09, 100000)), utilise: masse, engage: 0 },
     tresorerie: treso,
     mois,
     responsable: s.staff.find((x) => x.fonction === 'Responsable financier').nom,
@@ -296,7 +267,7 @@ function staff(s, H) {
     fonction,
     clubId: s.clubId,
     age: H.entre(33, 61),
-    nationalite: H.chance(0.75) ? 'FRA' : H.un(['BEL', 'POR', 'ITA', 'ESP']),
+    nationalite: H.chance(0.75) ? 'ESP' : H.un(['ARG', 'POR', 'ITA', 'FRA']),
     competences,
     avatar: {
       coupe: H.un(['courte', 'longue', 'chignon', 'aucune', 'casquette']),
@@ -312,19 +283,19 @@ function staff(s, H) {
       {
         annees: '2017 – 2021',
         poste: fonction,
-        lieu: H.un(s.clubs.filter((c) => c.pays === 'FRA' && c.id !== s.clubId)).nom,
+        lieu: H.un(s.clubs.filter((c) => c.pays === s.monClub.pays && c.id !== s.clubId)).nom,
       },
     ],
   }));
 }
 function objectifs(s) {
-  const cl = s.classement('FRA1').find((x) => x.clubId === s.clubId),
-    encoreCoupe = s.prochains(s.clubId, 60).some((m) => m.comp === 'FRAC') || s.scenario === 'debut',
+  const cl = s.classement(s.monClub.comp).find((x) => x.clubId === s.clubId),
+    encoreCoupe = s.prochains(s.clubId, 60).some((m) => m.comp === s.coupe.id) || s.scenario === 'debut',
     tour = Math.max(
       0,
       ...s
         .resultats(s.clubId)
-        .filter((m) => m.comp === 'FRAC')
+        .filter((m) => m.comp === s.coupe.id)
         .map((m) => m.journee),
     ),
     fini = s.scenario === 'fin';
@@ -332,22 +303,24 @@ function objectifs(s) {
   s.objectifs = [
     {
       id: 'ob1',
-      nom: 'Terminer dans la première moitié du championnat',
+      nom: `Remporter ${s.competition(s.monClub.comp).nom}`,
       importance: 'Essentiel',
-      echeance: '2027-05-02',
-      comp: 'FRA1',
-      statut: !cl.mj ? null : cl.place <= 7 ? (fini ? 'atteint' : 'bonnevoie') : fini ? 'manque' : 'surveiller',
-      detail: cl.mj ? `Place actuelle : ${cl.place} sur 14.` : 'Le championnat n’a pas commencé.',
+      echeance: s.competition(s.monClub.comp).fin,
+      comp: s.monClub.comp,
+      statut: !cl.mj ? null : cl.place === 1 ? (fini ? 'atteint' : 'bonnevoie') : fini ? 'manque' : 'surveiller',
+      detail: cl.mj
+        ? `Place actuelle : ${cl.place} sur ${s.competition(s.monClub.comp).clubs.length}.`
+        : 'Le championnat n’a pas commencé.',
     },
     {
       id: 'ob2',
-      nom: 'Atteindre les quarts de finale de la Coupe des Provinces',
+      nom: 'Atteindre les quarts de finale de la Copa del Rey',
       importance: 'Important',
-      echeance: '2026-12-09',
-      comp: 'FRAC',
+      echeance: s.tours[1].date,
+      comp: s.coupe.id,
       statut: s.scenario === 'debut' ? null : quart,
       detail: tour
-        ? `Dernier tour joué : ${s.parcours('FRAC')[tour - 1].nom.toLowerCase()}.`
+        ? `Dernier tour joué : ${s.parcours(s.coupe.id)[tour - 1].nom.toLowerCase()}.`
         : 'La compétition n’a pas commencé.',
     },
     {
@@ -362,20 +335,27 @@ function objectifs(s) {
   ];
   s.decisionsDirection = [
     { date: '2026-07-08', texte: 'Les objectifs de la saison ont été fixés avec le manager.' },
-    { date: '2025-07-01', texte: 'Signature du manager pour trois saisons.' },
+    { date: '2026-07-01', texte: 'Signature du manager pour trois saisons.' },
   ].filter((x) => x.date <= s.date);
 }
 function offres(s) {
-  const mien = [...s.effectif()].filter((j) => !j.blessure).sort((a, b) => b.valeur - a.valeur)[1],
-    ext = (code, poste) =>
-      s
-        .effectif(code)
-        .filter((j) => j.poste === poste)
-        .sort((a, b) => b.valeur - a.valeur)[0],
-    j2 = ext('PON', 'AG'),
-    j3 = ext('SOT', 'DC'),
-    j4 = ext('BRN', 'MC'),
-    j5 = s.effectif().filter((j) => j.poste === 'DG')[1],
+  const mien = s
+      .effectif()
+      .filter((j) => !j.blessure)
+      .sort(parValeur),
+    ext = (club, poste) => {
+      const l = s.effectif(club.id).sort(parValeur);
+      return l.find((j) => j.poste === poste) ?? l[0];
+    },
+    [liga, premier, serieA, allemagne, france] = ['L00003', 'L00001', 'L00007', 'L00009', 'L00005'].map((c) =>
+      rang(s, c),
+    ),
+    [acheteur, second] = [premier[1], france[2]],
+    j1 = mien[1],
+    j2 = ext(liga[2], 'AG'),
+    j3 = ext(serieA[3], 'DC'),
+    j4 = ext(allemagne[2], 'MC'),
+    j5 = mien.at(-3),
     d = (n) => ajouterJours(s.date, n);
   const o = (id, sens, j, clubId, montant, bonus, dt, ech, statut, historique, plus = {}) => ({
     id,
@@ -393,12 +373,12 @@ function offres(s) {
   });
   const v = (j, k) => arr(j.valeur * k, 100000);
   s.offres = [
-    o('o1', 'recue', mien, 'THO', v(mien, 1.1), 500000, -1, 4, 'attente', [[-1, 'eux', v(mien, 1.1), 500000]]),
+    o('o1', 'recue', j1, acheteur.id, v(j1, 1.1), 500000, -1, 4, 'attente', [[-1, 'eux', v(j1, 1.1), 500000]]),
     o(
       'o2',
       'envoyee',
       j2,
-      'PON',
+      j2.clubId,
       v(j2, 0.9),
       0,
       -3,
@@ -410,12 +390,12 @@ function offres(s) {
       ],
       { contre: v(j2, 1.2) },
     ),
-    o('o3', 'envoyee', j3, 'SOT', v(j3, 0.75), 0, -16, -11, 'expiree', [[-16, 'nous', v(j3, 0.75), 0]]),
-    o('o4', 'envoyee', j4, 'BRN', v(j4, 0.6), 0, -12, -7, 'refusee', [
+    o('o3', 'envoyee', j3, j3.clubId, v(j3, 0.75), 0, -16, -11, 'expiree', [[-16, 'nous', v(j3, 0.75), 0]]),
+    o('o4', 'envoyee', j4, j4.clubId, v(j4, 0.6), 0, -12, -7, 'refusee', [
       [-12, 'nous', v(j4, 0.6), 0],
       [-11, 'eux', null, null, 'Offre jugée insuffisante'],
     ]),
-    o('o5', 'recue', j5, 'CAS', v(j5, 0.7), 0, -9, -4, 'refusee', [
+    o('o5', 'recue', j5, second.id, v(j5, 0.7), 0, -9, -4, 'refusee', [
       [-9, 'eux', v(j5, 0.7), 0],
       [-8, 'nous', null, null, 'Offre refusée'],
     ]),
@@ -423,11 +403,13 @@ function offres(s) {
 }
 function rapports(s) {
   const H = hasard(31),
-    l = s.joueurs.filter((j) => j.clubId !== s.clubId && j.age < 25 && niveauDe(j) > 66 && niveauDe(j) < 78);
+    l = s.joueurs.filter(
+      (j) => j.clubId !== s.clubId && j.age < 23 && j.niveau > s.monClub.niveau - 9 && j.niveau < s.monClub.niveau,
+    );
   s.rapportsRecrutement = [0, 1, 2, 3, 4, 5].map((i) => {
     const j = l[Math.floor(((i + 0.5) * l.length) / 6)],
       tous = Object.entries(Object.assign({}, ...Object.values(j.attributs)))
-        .filter(([k]) => j.poste === 'G' || !['Réflexes', 'Sorties', 'Prise de balle'].includes(k))
+        .filter(([, n]) => n !== null)
         .sort((a, b) => b[1] - a[1]);
     return {
       id: `r${i}`,
@@ -446,7 +428,7 @@ function messages(s) {
     d = (n) => ajouterJours(s.date, n),
     dern = s.resultats(s.clubId, 1)[0],
     blesse = s.effectif().filter((x) => x.blessure)[0],
-    fin = s.effectif().find((x) => x.contrat.fin === '2027-06-30' && !x.blessure);
+    fin = s.effectif().find((x) => x.contrat?.fin === '2027-06-30' && !x.blessure);
   const l = [
     dern && {
       date: dern.date,
@@ -503,9 +485,9 @@ function messages(s) {
     {
       date: d(-1),
       type: 'offre',
-      de: s.club('PON').nom,
+      de: s.club(s.offres[1].clubId).nom,
       objet: `Contre-offre pour ${s.joueur(s.offres[1].joueurId).court}`,
-      corps: [`[[c:PON]] demande ${euros(s.offres[1].contre)} pour [[j:${s.offres[1].joueurId}]].`],
+      corps: [`[[c:${s.offres[1].clubId}]] demande ${euros(s.offres[1].contre)} pour [[j:${s.offres[1].joueurId}]].`],
       lien: 'offre/o2',
     },
     {
@@ -605,10 +587,10 @@ export function actualiser(s) {
   const c = [],
     proch = s.prochains(s.clubId, 1)[0],
     fatigues = ef.filter((j) => j.condition < 72 && !j.blessure),
-    contrats = ef.filter((j) => j.contrat.fin === '2027-06-30');
+    contrats = ef.filter((j) => j.contrat?.fin === '2027-06-30');
   if (proch) {
     const adv = s.club(proch.dom === s.clubId ? proch.ext : proch.dom),
-      cl = s.classement('FRA1').find((x) => x.clubId === adv.id);
+      cl = s.classement(s.monClub.comp).find((x) => x.clubId === adv.id);
     if (cl?.mj && cl.place <= 4)
       c.push({
         id: 'c1',
@@ -700,28 +682,34 @@ function semaine(s) {
     ].map((x) => ({ ...x, date: d }))[i];
   });
 }
+/** Championnat suivi par les articles, avec ou sans club. */
+const COMP = 'L00003';
 function articles(s) {
+  const ligue = s.competition(COMP);
   if (s.scenario === 'debut') {
     s.articles = [
       {
         id: 'a0',
         date: '2026-08-01',
         categorie: 'Championnat',
-        titre: 'Championnat Azur : la reprise fixée au 15 août',
-        resume: 'Quatorze clubs au départ de la saison 2026-2027.',
-        corps: ['Le [[k:FRA1]] reprend le 15 août.', 'Les 14 clubs disputeront 26 journées.'],
-        clubs: ['OVA', 'MTC'],
+        titre: `${ligue.nom} : la reprise fixée au ${date(ligue.debut)}`,
+        resume: `${ligue.clubs.length} clubs au départ de la saison ${s.saison}.`,
+        corps: [
+          `[[k:${COMP}]] reprend le ${date(ligue.debut)}.`,
+          `Les ${ligue.clubs.length} clubs disputeront ${ligue.journees} journées.`,
+        ],
+        clubs: ligue.clubs.slice(0, 2),
       },
     ];
     return;
   }
-  const cl = s.classement('FRA1'),
+  const cl = s.classement(COMP),
     [a, b] = cl,
-    but = s.meilleurs('buts', { n: 3 }),
-    butF = s.meilleurs('buts', { comp: 'FRA1', n: 1 })[0],
-    pas = s.meilleurs('passes', { n: 1 })[0],
+    but = s.meilleurs('buts', { niveau: 1, n: 3 }),
+    butF = s.meilleurs('buts', { comp: COMP, n: 1 })[0],
+    pas = s.meilleurs('passes', { niveau: 1, n: 1 })[0],
     der = cl[cl.length - 1],
-    t = [...s.transferts].sort((x, y) => y.montant - x.montant)[0],
+    t = [...s.transferts].sort((x, y) => (y.montant ?? 0) - (x.montant ?? 0))[0],
     large = s.matchs
       .filter((m) => m.score)
       .sort(
@@ -734,10 +722,10 @@ function articles(s) {
       id: 'a1',
       date: d(-1),
       categorie: 'Championnat',
-      titre: `${N(a.clubId).nom} garde la tête du Championnat Azur`,
+      titre: `${N(a.clubId).nom} en tête de ${ligue.nom}`,
       resume: `${pluriel(a.pts, 'point')} après ${pluriel(a.mj, 'match', 'matchs')}, ${a.pts - b.pts ? `${pluriel(a.pts - b.pts, 'longueur')} devant ${N(b.clubId).court}` : `à égalité avec ${N(b.clubId).court}`}.`,
       corps: [
-        `Avec ${pluriel(a.v, 'victoire')} en ${pluriel(a.mj, 'match', 'matchs')}, [[c:${a.clubId}]] occupe la première place du [[k:FRA1]].`,
+        `Avec ${pluriel(a.v, 'victoire')} en ${pluriel(a.mj, 'match', 'matchs')}, [[c:${a.clubId}]] occupe la première place de [[k:${COMP}]].`,
         `[[c:${b.clubId}]] suit avec ${pluriel(b.pts, 'point')}. En bas du tableau, [[c:${der.clubId}]] compte ${pluriel(der.pts, 'point')}.`,
       ],
       clubs: [a.clubId, b.clubId],
@@ -746,12 +734,12 @@ function articles(s) {
       id: 'a2',
       date: d(-2),
       categorie: 'Buteurs',
-      titre: `${but[0].j.nom}, meilleur buteur d’Europe`,
+      titre: `${but[0].j.nom}, meilleur buteur des grands championnats`,
       resume: `${pluriel(but[0].v, 'but')} en ${pluriel(but[0].matchs, 'match', 'matchs')} avec ${N(but[0].j.clubId).nom}.`,
       corps: [
-        `[[j:${but[0].j.id}]] mène le classement européen avec ${pluriel(but[0].v, 'but')}.`,
+        `[[j:${but[0].j.id}]] mène le classement des premières divisions avec ${pluriel(but[0].v, 'but')}.`,
         `Suivent [[j:${but[1].j.id}]] (${but[1].v}) et [[j:${but[2].j.id}]] (${but[2].v}).`,
-        `Dans le [[k:FRA1]], le meilleur total appartient à [[j:${butF.j.id}]], avec ${pluriel(butF.v, 'but')}.`,
+        `En [[k:${COMP}]], le meilleur total appartient à [[j:${butF.j.id}]], avec ${pluriel(butF.v, 'but')}.`,
       ],
       joueurs: [but[0].j.id],
       clubs: [but[0].j.clubId],
@@ -760,14 +748,14 @@ function articles(s) {
       id: 'a3',
       date: d(-4),
       categorie: 'Transferts',
-      titre: `${s.joueur(t.joueurId).nom}, transfert le plus élevé de la saison`,
+      titre: `${s.joueur(t.joueurId).nom}, transfert marquant de l’année`,
       resume: `${N(t.vers).nom} a versé ${euros(t.montant)} à ${N(t.de).nom}.`,
       corps: [
-        `Arrivé de [[c:${t.de}]] le ${date(t.date)}, [[j:${t.joueurId}]] représente le montant le plus important enregistré cette saison.`,
+        `[[j:${t.joueurId}]] a quitté ${N(t.de).nom}. C’est le montant connu le plus élevé de l’année parmi les arrivées de ${ligue.nom}.`,
         `[[c:${t.vers}]] a déboursé ${euros(t.montant)}.`,
       ],
       joueurs: [t.joueurId],
-      clubs: [t.de, t.vers],
+      clubs: [t.vers],
     },
     {
       id: 'a4',

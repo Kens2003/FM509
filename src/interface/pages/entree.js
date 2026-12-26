@@ -148,7 +148,7 @@ export function menu() {
         ${entree('faPlay', 'Nouvelle carrière', 'Créez votre manager et lancez la saison 2026-2027.', '#/nouvelle', 'principale')}
         ${entree('faClockRotateLeft', 'Continuer une carrière', d ? h`${d.nom}<br />${d.clubNom || 'Sans club'} · ${date(d.date)}` : 'Aucune carrière enregistrée.', '#/continuer', 'seconde')}
         ${entree('faPalette', 'Personnaliser le jeu', 'Maillots, avatars, densité.', '#/personnaliser')}
-        ${entree('faEye', 'Voir l’interface', 'Aperçu de tous les écrans, données fictives.', '#/apercu')}
+        ${entree('faEye', 'Voir l’interface', 'Aperçu de tous les écrans, à la tête de Barcelona.', '#/apercu')}
         ${entree('faGear', 'Paramètres', 'Affichage, accessibilité, sauvegardes.', '#/parametres')}
         ${entree('faCopyright', 'Crédits', 'L’équipe de FM509.', '#/credits')}
       </nav>

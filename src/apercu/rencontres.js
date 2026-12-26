@@ -1,46 +1,10 @@
-/** Calendrier et résultats rapides de l'aperçu. Les matchs du club dirigé peuvent passer par le moteur 11 contre 11. */
+/** Résultats rapides de l'aperçu. Les matchs du club dirigé peuvent passer par le moteur 11 contre 11. */
 import { hasard, grain } from './hasard.js';
-import { niveauDe } from './joueurs.js';
 import { FORMATIONS } from '../interface/tactique/formations.js';
 import { affecter } from '../interface/tactique/composition.js';
-import { ajouterJours } from '../interface/noyau/format.js';
 
-/** Aller-retour complet, chaque club une fois par journée. */
-export function calendrier(comp, clubs, debut, H, ecart = 7) {
-  let l = [...clubs].sort(() => H.R() - 0.5);
-  const n = l.length,
-    tours = [];
-  for (let t = 0; t < n - 1; t++) {
-    tours.push(
-      Array.from({ length: n / 2 }, (_, i) => {
-        const a = l[i],
-          b = l[n - 1 - i];
-        return (i ? i % 2 : t % 2) ? [a, b] : [b, a];
-      }),
-    );
-    l = [l[0], l[n - 1], ...l.slice(1, n - 1)];
-  }
-  const toutes = [...tours, ...tours.map((r) => r.map(([a, b]) => [b, a]))];
-  let jour = debut;
-  return toutes.flatMap((r, k) => {
-    if (jour > '2026-12-20' && jour < '2027-01-08') jour = '2027-01-09';
-    const d = jour;
-    jour = ajouterJours(jour, ecart * ([1, 3].includes(k % 5) ? 2 : 1));
-    return r.map(([dom, ext], i) => ({
-      id: `${comp}-${k + 1}-${i + 1}`,
-      comp,
-      journee: k + 1,
-      date: i % 4 === 3 ? ajouterJours(d, 1) : d,
-      heure: ['17:00', '19:00', '21:00', '15:00'][i % 4],
-      dom,
-      ext,
-      score: null,
-      statut: 'prevu',
-    }));
-  });
-}
-const FORMES = ['4-3-3', '4-2-3-1', '4-4-2', '3-5-2', '4-2-3-1', '4-3-3'];
-export const formationClub = (club) => FORMES[grain(club.id) % FORMES.length];
+const niveauDe = (j) => j.niveau ?? 60;
+export const formationClub = (club) => (FORMATIONS[club.formation] ? club.formation : '4-3-3');
 
 export function onze(club, joueurs, date) {
   const f = formationClub(club),
@@ -105,7 +69,7 @@ export function jouerRapide(m, clubs, compos, coupe) {
     return entrants.map((j) => {
       const sort = H.poids(
           eq[camp].filter((x) => x.fin === 90 && x.j.poste !== 'G' && !buts.some((b) => b.id === x.j.id && b.min > 58)),
-          (x) => 1,
+          () => 1,
         ),
         min = H.entre(58, 84);
       if (!sort) return null;
@@ -136,7 +100,7 @@ export function jouerRapide(m, clubs, compos, coupe) {
         (def && !score[1 - camp] ? 0.45 : 0) -
         x.jaune * 0.15 +
         H.autour(0, 0.55) +
-        (niveauDe(x.j) - 72) * 0.012;
+        (niveauDe(x.j) - 78) * 0.012;
       return {
         id: x.j.id,
         nom: x.j.court,

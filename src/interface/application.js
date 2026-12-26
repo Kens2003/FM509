@@ -316,7 +316,7 @@ function majCoquille() {
   racine.querySelector('#ruban').innerHTML = s.mode === 'apercu' ? rubanApercu() : '';
 }
 const rubanApercu = () =>
-  h`<div class="ruban">${icone('faFlask')}<b>Aperçu</b><span>Clubs, joueurs et résultats fictifs. Aucune carrière n’est touchée.</span><label>Situation <select data-a-change="scenario">${[
+  h`<div class="ruban">${icone('faFlask')}<b>Aperçu</b><span>Vrais clubs et vrais joueurs. Résultats, blessures, offres et personnel simulés. Aucune carrière n’est touchée.</span><label>Situation <select data-a-change="scenario">${[
     ['saison', 'Milieu de saison'],
     ['debut', 'Saison non commencée'],
     ['fin', 'Saison terminée'],

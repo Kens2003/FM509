@@ -170,6 +170,7 @@ export function transferts(ctx) {
       if (!s.transferts.length) return vide('faClockRotateLeft', 'Aucun transfert enregistré.');
       const clubs = [...new Set(s.transferts.flatMap((t) => [t.de, t.vers]))]
         .map((id) => s.club(id))
+        .filter(Boolean)
         .sort((a, b) => a.nom.localeCompare(b.nom));
       return h`${filtres(choix('club', [['', 'Tous'], ...clubs.map((c) => [c.id, c.nom])], q.club, 'Club'), choix('type', [['', 'Tous'], ...[...new Set(s.transferts.map((t) => t.type))].map((t) => [t, t])], q.type, 'Type'))}${tableau(
         ctx,
@@ -184,13 +185,13 @@ export function transferts(ctx) {
           {
             id: 'de',
             nom: 'Ancien club',
-            val: (t) => s.club(t.de).court,
+            val: (t) => s.club(t.de)?.court ?? '',
             rendu: (t) => nomClub(s.club(t.de), { court: true }),
           },
           {
             id: 'vers',
             nom: 'Nouveau club',
-            val: (t) => s.club(t.vers).court,
+            val: (t) => s.club(t.vers)?.court ?? '',
             rendu: (t) => nomClub(s.club(t.vers), { court: true }),
           },
           { id: 'type', nom: 'Type', val: (t) => t.type, rendu: (t) => t.type },

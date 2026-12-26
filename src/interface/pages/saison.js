@@ -125,7 +125,9 @@ export function bilan(ctx) {
     star = s.joueur(b.joueurId),
     ss = star && s.statsJoueur(star.id),
     f = s.finances,
-    tr = s.transferts.filter((t) => (t.de === c.id || t.vers === c.id) && t.date >= `${s.saison.slice(0, 4)}-07-01`),
+    tr = s.transferts.filter(
+      (t) => (t.de === c.id || t.vers === c.id) && (t.saison === s.saison || t.date >= `${s.saison.slice(0, 4)}-07-01`),
+    ),
     titres = s.palmares.filter((p) => p.saison === s.saison && p.clubId === c.id),
     formes = Object.entries(st.formations).sort((x, y) => y[1] - x[1]),
     /* sans comptes mensuels, seul le budget annuel est connu */
@@ -170,7 +172,7 @@ export function bilan(ctx) {
         [f?.mois ? 'Trésorerie finale' : 'Trésorerie', euros(f?.tresorerie ?? null)],
         ['Marge transferts', f ? euros(f.transferts.initial - f.transferts.utilise) : null],
       ])}`,
-    )}</div><div class="c6">${carte('Mouvements', tr.length ? h`<ul class="simple">${tr.map((t) => h`<li>${icone(t.vers === c.id ? 'faArrowRight' : 'faArrowLeft')}${lienJoueur(s.joueur(t.joueurId))}<small>${s.club(t.vers === c.id ? t.de : t.vers).nom}</small><b>${t.montant ? euros(t.montant) : t.type}</b></li>`)}</ul>` : vide('faRightLeft', 'Aucun mouvement.'))}</div></div></section>
+    )}</div><div class="c6">${carte('Mouvements', tr.length ? h`<ul class="simple">${tr.map((t) => h`<li>${icone(t.vers === c.id ? 'faArrowRight' : 'faArrowLeft')}${lienJoueur(s.joueur(t.joueurId))}<small>${s.club(t.vers === c.id ? t.de : t.vers)?.nom ?? 'Non connu'}</small><b>${t.montant ? euros(t.montant) : t.type}</b></li>`)}</ul>` : vide('faRightLeft', 'Aucun mouvement.'))}</div></div></section>
     <section id="objectifs"><h2 class="titre-groupe">Objectifs</h2>${objectifs(s)}</section>
     <footer class="fin-bilan">${bouton('Saison suivante', { href: lien('saison-suivante'), genre: 'fort grand', icone: 'faForward' })}</footer>`,
     actions: {

@@ -25,7 +25,7 @@ import {
   tableau,
   puce,
 } from '../composants/elements.js';
-import { bancDeMatch, versMoteur, compteRendu } from '../match/adaptateur.js';
+import { bancDeMatch, compteRendu } from '../match/adaptateur.js';
 import { controler, postesDe, inhabituel, STYLES } from '../tactique/composition.js';
 import { compoCourante, compositionRapide, pointsFormation } from './tactique.js';
 import { FRANCE } from '../../donnees/equipes/france.js';
@@ -93,22 +93,7 @@ function dossier(ctx, id) {
     lieu: m.neutre ? 'Terrain neutre' : clubs[0].stade ? `${clubs[0].stade.nom}, ${clubs[0].ville}` : null,
     cr: m.cr,
     tab: m.tab,
-    equipes: () => {
-      const de = (x) => s.joueur(x),
-        n = compoCourante(s);
-      if (s.equipesDuMatch) return s.equipesDuMatch(m, n);
-      const a = s.compoAdverse(clubs[1 - nous].id),
-        pareil = clubs[0].tenue.principale === clubs[1].tenue.principale;
-      return [0, 1].map((i) =>
-        versMoteur(
-          clubs[i],
-          i === nous ? n : a,
-          de,
-          i === nous ? n.consignes : undefined,
-          i && pareil ? clubs[1].exterieur : null,
-        ),
-      );
-    },
+    equipes: () => s.equipesDuMatch(m, compoCourante(s)),
   };
 }
 const lienDe = (d, etape) =>

@@ -20,20 +20,6 @@ const PLACES = [
   ['LW', 'AG'],
   ['ST', 'BU'],
 ];
-const REMPLACE = {
-  G: 'GK',
-  DD: 'RB',
-  DC: 'RCB LCB',
-  DG: 'LB',
-  MDC: 'DM CM',
-  MC: 'CM DM',
-  MD: 'RW',
-  MG: 'LW',
-  MOC: 'AM CM',
-  AD: 'RW LW',
-  AG: 'LW RW',
-  BU: 'ST',
-};
 const entre = (v, a, b) => a + ((b - a) * v) / 100;
 /** Les consignes reprennent les réglages d'équipe que le moteur connaît déjà. */
 export function planDepuis(consignes = CONSIGNES) {
@@ -47,30 +33,6 @@ export function planDepuis(consignes = CONSIGNES) {
   p.keep = entre(c.risque, 0.023, 0.017);
   for (const poste of Object.values(p.off)) poste[1] = Math.max(6, Math.min(62, 34 + (poste[1] - 34) * l));
   return p;
-}
-const sur20 = (v) => String(Math.max(5, Math.min(20, Math.round(v / 5))));
-function fiche(j, slot) {
-  const a = j.attributs,
-    v = (g, k) => sur20(a[g][k]);
-  const pied = { Droit: 'D', Gauche: 'G', 'Les deux': 'B' }[j.pied] || 'D';
-  const t =
-    j.poste === 'G'
-      ? ['GK', v('technique', 'Réflexes'), v('mental', 'Placement'), v('technique', 'Passe'), pied]
-      : [
-          v('physique', 'Vitesse'),
-          v('physique', 'Accélération'),
-          v('physique', 'Endurance'),
-          v('technique', 'Passe'),
-          v('mental', 'Vision'),
-          v('technique', 'Contrôle'),
-          v('technique', 'Dribble'),
-          v('technique', 'Finition'),
-          v('technique', 'Tir de loin'),
-          v('technique', 'Tête'),
-          v('technique', 'Tacle'),
-          pied,
-        ];
-  return { slot, num: j.numero, name: j.court, a: t, tr: {}, ref: j.id };
 }
 /** Douze remplaçants : un gardien, un joueur par poste, puis les meilleurs restants. */
 export function bancDeMatch(compo, joueurDe, n = 12) {
@@ -135,33 +97,6 @@ export function equipeChoisie(base, compo, joueurDe, origines) {
         slots = [...new Set([p.postePrincipal, ...(p.postesSecondaires ?? [])].flatMap((x) => VERS_MOTEUR[x] ?? []))];
       return fiche(j, slots.join(' '), slots[0], j.poste === 'G');
     }),
-  };
-}
-export function versMoteur(club, compo, joueurDe, consignes, tenue) {
-  const tit = compo.xi.map(joueurDe),
-    places = PLACES.map(([, poste]) => ({ poste }));
-  if (tit.some((j) => !j) || tit.length !== 11) throw new Error('La composition est incomplète.');
-  const parPlace = affecter(tit, places).map(joueurDe);
-  const banc = bancDeMatch(compo, joueurDe);
-  const tireur = joueurDe(compo.tireurs?.penalties?.[0]);
-  const t = tenue || club.tenue;
-  const libre = [...tit]
-    .filter((j) => j.poste !== 'G')
-    .sort((a, b) => b.attributs.technique.Finition - a.attributs.technique.Finition)[0];
-  return {
-    name: club.nom,
-    code: club.code,
-    article: club.nom,
-    tireur: (tireur && tit.includes(tireur) ? tireur : libre || tit[0]).court,
-    couleurs: {
-      maillot: t.principale,
-      numero: t.numero || (t.principale === '#ffffff' ? '#111111' : '#ffffff'),
-      gardien: '#3f4a5a',
-      numeroGardien: '#ffffff',
-    },
-    plan: planDepuis(consignes),
-    xi: parPlace.map((j, i) => fiche(j, PLACES[i][0])),
-    bench: banc.map((j) => fiche(j, REMPLACE[j.poste])),
   };
 }
 export const formationConnue = (f) => Boolean(FORMATIONS[f]);

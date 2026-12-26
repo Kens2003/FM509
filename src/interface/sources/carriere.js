@@ -1,31 +1,25 @@
 /** Carrière réelle : la sauvegarde, plus la base de données du jeu, chargée au fur et à mesure des écrans. */
 import { NON_INTEGRE } from './source.js';
-import { SourceSaison } from './saison.js';
+import { SourceBase } from './avecBase.js';
 import * as R from './raccordement.js';
 import * as sauvegardes from '../noyau/sauvegardes.js';
 import { preferences } from '../noyau/preferences.js';
 import { ajouterJours, jourSemaine } from '../noyau/format.js';
 import { calculerAge } from '../../donnees/services/calculAge.js';
 import { empreinte } from '../../donnees/services/hasard.js';
-import { preparerMatch } from '../../donnees/adaptateurs/adaptateurMoteur.js';
 import { ORGANISATION, Saison } from '../../saison/saison.js';
-import { equipeChoisie } from '../match/adaptateur.js';
 
 const PERMISES = ['tactique', 'compo', 'avancer', 'resultat'];
 const FIN = 'La saison est terminée. La saison suivante n’est pas encore disponible.';
 
-export class SourceCarriere extends SourceSaison {
+export class SourceCarriere extends SourceBase {
   /** `raccord` : { base, catalogue }, voir base.js. Sans lui, la carrière s'ouvre sans clubs ni joueurs. */
   constructor(sauvegarde, raccord = null) {
-    super();
+    super(raccord?.base ?? null);
     this.sauvegarde = sauvegarde;
     this.modifie = false;
-    this.base = raccord?.base ?? null;
     this.charges = new Map();
-    this.fiches = new Map();
-    this.references = new Map();
-    /* fiches de la base, pour le moteur, et comptes rendus déjà relus */
-    this.origines = new Map();
+    /* comptes rendus déjà relus */
     this.relus = new Map();
     this.sais = null;
     this.echecSauvegarde = null;
@@ -127,43 +121,7 @@ export class SourceCarriere extends SourceSaison {
       if (!l || !this.competition(l[2])) return;
       await this.chargerChampionnat(l[2]);
     }
-    if (!fiche || this.fiches.has(id)) return;
-    const [stats, transferts, histoire] = await Promise.all([
-      this.base.statistiques(id),
-      this.base.transferts(id),
-      this.base.historique(id),
-    ]);
-    const f = {
-      saisons: R.saisons(stats, this.saison),
-      transferts: transferts.map(R.transfert).filter((t) => !t.date || t.date <= this.date),
-    };
-    await this.nommer([...f.saisons.map((x) => x.clubId), ...f.transferts.flatMap((t) => [t.de, t.vers])]);
-    this.fiches.set(id, f);
-    this.transferts = [...this.transferts, ...f.transferts];
-    this.joueur(id).distinctions = Object.entries(histoire?.recompenses ?? {})
-      .flatMap(([nom, saisons]) => saisons.map((saison) => ({ nom, saison })))
-      .filter((d) => d.saison < this.saison.slice(0, 4))
-      .sort((a, b) => (a.saison < b.saison ? 1 : -1));
-    this.change();
-  }
-  /** Clubs cités dans une histoire mais hors des dix championnats : un nom, sans fiche à ouvrir. */
-  async nommer(ids) {
-    for (const id of new Set(ids)) {
-      if (!id || this.club(id)) continue;
-      const c = await this.base.clubReference(id);
-      if (c)
-        this.references.set(id, {
-          id,
-          nom: c.nom,
-          court: c.nom,
-          pays: R.codePays(c.pays),
-          tenue: null,
-          reference: true,
-        });
-    }
-  }
-  club(id) {
-    return super.club(id) ?? this.references.get(id) ?? null;
+    if (fiche) await this.chargerFiche(id);
   }
   /** Ce qu'un écran doit avoir en mémoire avant de s'afficher. */
   async preparer({ page, id, sous }) {
@@ -202,9 +160,6 @@ export class SourceCarriere extends SourceSaison {
   competitionsDuJoueur(id) {
     const j = this.joueur(id);
     return j ? this.competitionsDe(j.clubId) : [];
-  }
-  saisonsJoueur(id) {
-    return this.fiches.get(id)?.saisons ?? [];
   }
 
   /* ---------- Le temps ---------- */
@@ -286,17 +241,6 @@ export class SourceCarriere extends SourceSaison {
   }
 
   /* ---------- Le match ---------- */
-  /** Les deux équipes au format du moteur : la nôtre selon la composition choisie, l'autre selon ses qualités. */
-  equipesDuMatch(m, compo) {
-    const nous = m.dom === this.clubId ? 0 : 1,
-      cotes = [m.dom, m.ext].map((id) => ({
-        club: this.base.club(id),
-        joueurs: [...this.origines.values()].filter((j) => j.clubActuelId === id),
-      })),
-      equipes = preparerMatch(...cotes);
-    equipes[nous] = equipeChoisie(equipes[nous], compo, (id) => this.joueur(id), this.origines);
-    return equipes;
-  }
   noterResultat({ id, cr }) {
     const m = this.match(id);
     if (!m || (m.dom !== this.clubId && m.ext !== this.clubId)) throw new Error('Cette rencontre n’est pas la vôtre.');
