@@ -17,6 +17,7 @@ Jeu de gestion de football dans le navigateur, développé par deux personnes ay
 ## Architecture
 
 - `src/moteur/` n'accède jamais à la page (`window`, `document`) : il doit tourner sous Node.
+- `src/carriere/`, `src/competitions/`, `src/saison/` et `src/tactique/` n'accèdent jamais à la page non plus. Toute opération sur un joueur passe par `Monde.appliquer()`.
 - `src/affichage/` lit l'état du match et ne le modifie jamais.
 - Les réglages du moteur sont dans `src/moteur/config.js`, les équipes dans `src/donnees/equipes/`.
 - `src/moteur/match.js` assemble la classe `Match` ; chaque autre fichier lui ajoute un groupe de méthodes.
@@ -28,9 +29,12 @@ Jeu de gestion de football dans le navigateur, développé par deux personnes ay
 - Un joueur a une seule intention à la fois. En cas de doute, protéger le calme des déplacements.
 - Aucun but décidé à l'avance, aucune téléportation en jeu, aucune équipe avantagée dans le code.
 
+- `direction` (formation, consignes, changements) est facultative : sans elle, France – Brésil garde son comportement validé.
+- Le potentiel d'un joueur n'est jamais montré, ni directement ni par un indice.
+
 ## Avant d'envoyer
 
-`npm run format && npm test && npm run build`. Après une modification du moteur, lancer aussi `npm run simuler -- 10` et comparer aux repères : 2 à 3 buts, 14 à 22 tirs, 330 à 500 passes, 76 à 90 % de réussite, 9 à 17 fautes.
+`npm run format && npm test && npm run build`. Après une modification du moteur, lancer aussi `npm run simuler -- 10` et comparer aux repères : 2 à 3 buts, 14 à 22 tirs, 330 à 500 passes, 76 à 90 % de réussite, 9 à 17 fautes. Après une modification de la carrière ou des compétitions, lancer `npm run saison`.
 
 - Si une vérification échoue, corriger avant de pousser, sans la contourner ni l'affaiblir.
 - Pour chaque fonctionnalité ou bug corrigé, ajouter ou mettre à jour un test qui échouerait sans la modification.

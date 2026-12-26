@@ -1,41 +1,110 @@
-# La saison et le bouton « Continuer »
+# La saison, le marché et le bouton « Continuer »
 
-Le code est dans `src/saison/`, sans aucun accès à la page. `SourceCarriere` le relie aux écrans.
+Tout ce qui suit tourne sans page, donc sous Node. `SourceCarriere` le relie aux écrans.
 
-| Fichier          | Rôle                                                               |
-| ---------------- | ------------------------------------------------------------------ |
-| `calendrier.js`  | Rencontres aller-retour d'un championnat                           |
-| `matchRapide.js` | Résultat des matchs que le joueur ne dirige pas                    |
-| `classement.js`  | Points et critères de départage du règlement de chaque championnat |
-| `codage.js`      | Écriture serrée d'un match, environ 170 caractères                 |
-| `saison.js`      | Réunit le tout, enregistre et relit                                |
+| Dossier             | Rôle                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `src/saison/`       | Calendrier des championnats, résultat rapide, classement, écriture serrée d'un match   |
+| `src/competitions/` | Coupes nationales, compétitions européennes, tirages, repos entre les matchs           |
+| `src/carriere/`     | Le monde : joueurs, clubs, contrôle des opérations, négociations, vie du club, saisons |
+| `src/tactique/`     | Formations, styles, consignes et décisions des entraîneurs                             |
+
+`src/carriere/monde.js` est la seule porte d'entrée. Même graine et mêmes décisions donnent la même saison.
 
 ## Ce que fait « Continuer »
 
-1. Il joue les autres rencontres du jour, puis passe au lendemain, jusqu'à la prochaine étape.
-2. Une étape est un match du club, une date importante (marché des transferts, début ou fin de saison) ou la fin d'une journée du championnat du club.
-3. Un jour de match, il ouvre la rencontre. Le temps n'avance pas tant qu'elle n'est pas jouée, en direct ou en résultat rapide. Il faut onze titulaires.
-4. Après la dernière rencontre des dix championnats, il ouvre le bilan. La saison suivante n'existe pas encore.
+1. Il joue les autres rencontres du jour, fait vivre le marché et le club, puis passe au lendemain, jusqu'à la prochaine étape.
+2. Une étape est un match du club, une date importante du marché, une décision obligatoire ou la fin d'une journée.
+3. Un jour de match, il ouvre la rencontre. Le temps n'avance pas tant qu'elle n'est pas jouée. Le contrôle est dans le service, pas seulement dans le bouton : un match ne peut être joué ni en avance ni deux fois.
+4. Quand toutes les compétitions sont finies, il ouvre le bilan. « Commencer la saison suivante » archive, applique les montées, les relégations, les fins de contrat, les retours de prêt, les retraites et l'arrivée des jeunes, une seule fois même après un rechargement.
 
-Sans club, il avance de semaine en semaine.
+## Les compétitions
 
-## Calendrier
+Les affiches ne sont pas celles du vrai calendrier : elles sont tirées avec la graine. Les championnats gardent leurs dates, leurs trêves et leurs critères de classement. La dernière journée d'un championnat se joue partout à la même heure.
 
-Ce n'est pas le vrai calendrier. Le jeu prend dans la base les clubs, le nombre de journées, les dates de début et de fin, puis tire les affiches avec la graine de la carrière. Il respecte des trêves internationales, un repos d'hiver quand la place le permet, trois jours au moins entre deux matchs, et l'alternance de deux clubs qui partagent un stade.
+- **Europe** : 36 clubs par compétition, phase de ligue, barrages, puis tableau. Les clubs qui ne viennent pas des cinq pays du jeu ont un effectif simplifié et ne participent pas au marché.
+- **Élimination directe** : prolongation puis tirs au but. Les tirs au but ne comptent ni dans le score ni dans les buteurs.
+- **Remplacements** : douze remplaçants, cinq changements en trois arrêts, la mi-temps ne coûtant aucun arrêt ; un changement et un arrêt de plus en prolongation.
+
+### Repos entre deux matchs
+
+Un même calendrier contient toutes les compétitions. On vise 72 heures entre deux coups d'envoi d'un club. Le solveur ne déplace que les matchs en conflit, dans leur semaine. En dessous de 60 heures, le cas est signalé dans le compte rendu de `npm run saison`.
+
+**Exceptions sous 60 heures avec la graine 509 : aucune.** Entre 60 et 72 heures : 45 cas sur 4 574 matchs, le plus court à 68 heures.
+
+### Trois clubs suivis pendant la saison de contrôle
+
+| Club                | Matchs | Championnat | Coupes nationales     | Europe                                  | Premier et dernier match  | Repos le plus court |
+| ------------------- | ------ | ----------- | --------------------- | --------------------------------------- | ------------------------- | ------------------- |
+| Paris Saint-Germain | 55     | 34          | 2, et 1 supercoupe    | 17 en Ligue des champions, 1 supercoupe | 8 août 2026, 5 juin 2027  | 72 h                |
+| Barcelona           | 56     | 38          | 6, et 2 de supercoupe | 10 en Ligue des champions               | 15 août 2026, 30 mai 2027 | 71 h 45             |
+| Liverpool           | 52     | 38          | 1 et 1                | 12 en Ligue des champions               | 22 août 2026, 30 mai 2027 | 72 h                |
+
+### Deux semaines dans quatre compétitions : Manchester United
+
+| Date et heure           | Compétition                | Rencontre                                  |
+| ----------------------- | -------------------------- | ------------------------------------------ |
+| 19 novembre 2026, 18:45 | Coupe de la Ligue anglaise | Tottenham Hotspur – Manchester United, 3–1 |
+| 22 novembre, 20:45      | Championnat                | Manchester United – Newcastle United, 4–0  |
+| 25 novembre, 21:00      | Ligue des champions        | Manchester United – Lille, 0–1             |
+| 28 novembre, 21:00      | Championnat                | Nottingham Forest – Manchester United, 2–1 |
+| 2 décembre, 21:00       | FA Cup                     | Manchester United – Coventry City, 3–2     |
+
+Les tours des coupes suivent les créneaux du jeu, pas les dates réelles de chaque coupe.
+
+## Le contrôle des opérations
+
+Achat, prêt, contrat, départ : tout passe par `Monde.appliquer()`, pour le joueur comme pour les clubs dirigés par le jeu. L'opération est appliquée en une fois ou refusée avec ses raisons (`RAISONS` dans `regles.js`), sans effet partiel.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Proposé
+  Proposé --> Refusé : une règle s'y oppose
+  Proposé --> Validé : toutes les règles sont respectées
+  Validé --> Appliqué : marché ouvert, ou date d'arrivée atteinte
+  Validé --> Refusé : la situation a changé avant l'arrivée
+  Appliqué --> [*]
+  Refusé --> [*]
+```
+
+Le même identifiant présenté deux fois ne change rien la seconde fois. Un double clic, un rechargement ou une reprise ne peut donc pas payer deux fois.
+
+Une offre du joueur suit son propre chemin avant d'arriver là :
+
+```mermaid
+stateDiagram-v2
+  [*] --> attente : offre envoyée, argent réservé
+  attente --> contre : le club demande autre chose
+  contre --> attente : nouvelle proposition, trois au plus
+  attente --> acceptee : accord du club
+  acceptee --> terminee : contrat signé et opération validée
+  attente --> refusee
+  contre --> refusee
+  acceptee --> refusee : le joueur refuse
+  attente --> expiree
+  attente --> retiree
+```
+
+Un refus, un retrait ou une expiration rend l'argent réservé.
+
+Ces règles n'ont pas de nom à l'écran : le joueur lit seulement la raison d'un refus.
+
+### Ce que savent les recruteurs
+
+L'intérêt d'un joueur est « inconnu » tant que personne ne l'a observé : ce n'est pas un refus. Suivre un joueur (quinze au plus) compte les matchs de son club ; à 1, 3 puis 6 matchs, l'estimation du prix se resserre, chaque intervalle restant dans le précédent. Le potentiel n'apparaît nulle part.
 
 ## Résultats
 
-- Le match du joueur passe par le vrai moteur, avec sa composition, ses consignes et les notes de la base. L'adversaire est composé par l'adaptateur de la base.
-- Les autres passent par un calcul rapide : le moteur complet demande plus de deux secondes par match, et une saison en compte 3 764. Le score dépend du niveau des onze alignés, du terrain et du hasard, avec la même formule pour tous.
-- Moyennes du calcul rapide : 2,7 buts et 19 tirs par match, 44 % de victoires à domicile, 25 % de nuls. Les réglages sont dans `REGLAGES`.
-- Le classement suit les critères du règlement. Les confrontations directes comptent une fois toutes jouées. Fair-play, tirage au sort et match d'appui ne sont pas simulés ; l'ordre alphabétique départage alors.
+- Le match du joueur passe par le vrai moteur, avec sa composition et ses consignes.
+- Les autres passent par un calcul rapide : le niveau des onze alignés, la fatigue, le style, le terrain et le hasard, avec la même formule pour tous. Une saison entière se joue en une quinzaine de secondes.
+- Les confrontations directes comptent une fois toutes jouées. Fair-play, tirage au sort et match d'appui ne sont pas simulés ; l'ordre alphabétique départage alors.
+
+## Vérifier
+
+`npm run saison` joue la saison 2026-2027 avec la graine 509 et raconte les mouvements, les refus et leurs raisons, le budget, les vainqueurs, les repos courts et les incidents. `tests/monde.test.js` fait la même saison et contrôle les règles.
 
 ## Sauvegarde
 
-`donnees.saison` contient la graine, les calendriers, la liste des joueurs de chaque club et tous les résultats. Une mise à jour de la base ou du calcul rapide ne change donc jamais un résultat passé. Une saison complète pèse environ 0,9 Mo ; le navigateur en garde environ 5 au total. S'il est plein, le jeu le dit et la partie continue : il faut alors exporter ou supprimer une carrière.
+`donnees.monde` contient la saison en cours, l'état des joueurs et des clubs, les négociations, les messages et les archives. Une saison passée est réduite à ses classements, ses finales et ses statistiques, avec les noms du jour : une finale ne change pas quand un joueur part. Compter 2 à 3,5 Mo par carrière. Si le navigateur est plein, le jeu le dit et la partie continue : il faut alors exporter ou supprimer une carrière.
 
 Le format de `codage.js` est figé. Pour le changer, augmenter `VERSION` dans `src/interface/noyau/sauvegardes.js` et écrire la migration.
-
-## Pas encore simulé
-
-Coupes, barrages, montées et relégations, passage à la saison suivante, transferts, fatigue, blessures, suspensions.

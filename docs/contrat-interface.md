@@ -4,7 +4,7 @@ L'interface ne lit jamais la base ni le moteur directement depuis un écran. Tou
 
 | Source           | Fichier                             | Contenu                                                                                    |
 | ---------------- | ----------------------------------- | ------------------------------------------------------------------------------------------ |
-| `SourceCarriere` | `src/interface/sources/carriere.js` | La sauvegarde du joueur et la base `src/donnees/`, en lecture seule                        |
+| `SourceCarriere` | `src/interface/sources/carriere.js` | La sauvegarde du joueur, le monde `src/carriere/` et la base, qui n'est jamais modifiée    |
 | `SourceApercu`   | `src/apercu/monde.js`               | Barcelona et les vrais clubs, saison simulée en mémoire, jamais enregistrée, ouvert à tous |
 
 `src/interface/sources/raccordement.js` traduit les fiches de la base : postes, codes de pays, centimes en euros, salaire hebdomadaire en salaire annuel. C'est le seul fichier à changer si le format de la base évolue.
@@ -13,33 +13,39 @@ L'interface ne lit jamais la base ni le moteur directement depuis un écran. Tou
 
 Pays, championnats, clubs, règlements (montées, relégations, places européennes), effectifs, attributs sur 100, valeurs, contrats, prêts, entraîneurs, stades, palmarès, saisons passées, transferts passés, recherche dans toute la base, budget annuel simulé, dates du championnat et du marché.
 
-La saison vit aussi : calendrier, « Continuer », matchs du club, résultats des dix championnats, classements, statistiques, chiffres et bilan. Voir [la saison](saison.md).
+La saison, le marché, les contrats, la condition, les blessures, les suspensions, la messagerie, les jeunes, les archives et le musée viennent de `src/carriere/monde.js`. `src/interface/sources/traduction.js` met leurs données au format des écrans. Voir [la saison](saison.md).
 
-La carrière commence le 1er juillet 2026. Les résultats et le classement relevés après cette date dans la base ne sont donc pas montrés. Les effectifs, eux, sont ceux de la date de référence de la base.
+La carrière commence le 1er juillet 2026. Les résultats relevés après cette date dans la base ne sont pas montrés. Les effectifs, eux, sont ceux de la date de référence de la base.
+
+## Actions de la vraie carrière
+
+Un écran appelle `agir(action, donnees)`. `refus(action, donnees)` rend la raison en clair, ou `null`. Le contrôle se fait dans le monde : un bouton masqué ne suffit jamais.
+
+| Action                              | Effet                                                              |
+| ----------------------------------- | ------------------------------------------------------------------ |
+| `avancer`, `resultat`, `saison`     | Passer au jour suivant, enregistrer un match, ouvrir une saison    |
+| `compo`, `planMatch`, `tactique`    | Onze de la saison, plan pour un seul match, tactiques enregistrées |
+| `offre`, `repondreOffre`, `contrat` | Négocier avec un club, puis avec le joueur                         |
+| `liste`, `pret`, `rappel`, `suivre` | Mettre en vente, prêter, rappeler un prêt, observer                |
+| `lire`, `message`                   | Messagerie et décisions                                            |
+
+`interet(id)` rend `{ etat, motif }` avec `inconnu`, `interesse`, `hesite` ou `refuse`. « Inconnu » n'est jamais présenté comme un refus. Aucune méthode ne rend le potentiel.
 
 ## À raccorder
 
-Pour rendre un écran vivant, remplir le champ correspondant dans `SourceCarriere`, puis autoriser l'action dans `refus()` et la traiter dans `agir()`.
-
-| Champ ou méthode                           | Attendu                                                                         | Écrans concernés               |
-| ------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------ |
-| `classement`, `statsClub`, `statsJoueur`   | Calculs faits à partir des matchs joués                                         | Compétitions, chiffres, fiches |
-| `joueur.condition`, `blessure`, `suspendu` | 0 à 100 ; `{ type, debut, retourMin, retourMax, gravite }`                      | Effectif, préparation, santé   |
-| `offres`, `rapportsRecrutement`            | Voir `src/apercu/vie.js`                                                        | Transferts                     |
-| `messages`, `conseils`, `articles`         | Voir `src/apercu/vie.js`                                                        | Messagerie, quartier, monde    |
-| `staff`, `academie`, `semaine`, `medical`  | Voir `src/apercu/vie.js`                                                        | Personnel, préparation         |
-| `finances.mois`                            | Un relevé par mois : `{ mois, recettes, depenses, totalR, totalD, tresorerie }` | Finances                       |
-| `evolution(id)`                            | `{ saisons, technique, physique, mental }`                                      | Progression, fiche joueur      |
-| Actions `offre`, `contrat`…                | Une action refusée renvoie sa raison en clair                                   | Tous                           |
-
-Dès qu'un transfert pourra être conclu, la carrière devra cesser de lire les effectifs dans la base et utiliser la copie faite par `creerCarriere` (`src/donnees/services/carriere.js`). La sauvegarde note déjà `donnees.versionDonnees`.
+| Champ ou méthode | Attendu                                                                         | Écran       |
+| ---------------- | ------------------------------------------------------------------------------- | ----------- |
+| `semaine`        | Voir `src/apercu/vie.js`                                                        | Préparation |
+| `staff`          | Embauches et contrats, voir `src/apercu/vie.js`                                 | Personnel   |
+| `finances.mois`  | Un relevé par mois : `{ mois, recettes, depenses, totalR, totalD, tresorerie }` | Finances    |
 
 ## Règles d'affichage
 
 - Jamais de moral ni de cohésion, même si la base les contient.
 - Salaires toujours par an et en euros. Attributs toujours sur 100.
 - Dates du monde du jeu uniquement ; l'horloge de l'ordinateur ne sert qu'à dater les sauvegardes.
-- La formation choisie est enregistrée, mais le moteur garde son organisation : l'écran de tactique le dit.
+- Le onze entier, gardien compris, se voit sans défiler dans l'écran de tactique, avec le poste et la note de chacun.
+- Une statistique absente se voit comme telle (tiret « Non évalué » ou texte), jamais 0.
 
 ## Le match
 
@@ -49,11 +55,11 @@ Dès qu'un transfert pourra être conclu, la carrière devra cesser de lire les 
 {
   equipes,   // deux équipes au format du moteur
   choisies,  // facultatif : reçoit les équipes choisies ; sans lui, le choix est masqué
-  suivi: { mitemps, fin },
+  suivi: { mitemps, fin, graine, creer }, // creer : match avec règlement et consignes
   pret(ecran), // ecran.match, ecran.commence, ecran.suspendre(), ecran.reprendre()
 }
 ```
 
 ## Sauvegardes
 
-`src/interface/noyau/sauvegardes.js` : format `fm509-carriere`, version 2, dans le stockage du navigateur. La version 2 ajoute `donnees.saison` ; une sauvegarde de la version 1 s'ouvre toujours et reçoit un calendrier. Toute évolution du format ajoute une entrée à `MIGRATIONS`. Une sauvegarde illisible ou plus récente est signalée et jamais effacée.
+`src/interface/noyau/sauvegardes.js` : format `fm509-carriere`, version 3, dans le stockage du navigateur. La version 2 a ajouté `donnees.saison`, la version 3 `donnees.monde`. Les versions 1 et 2 s'ouvrent toujours : le monde est reconstruit à partir de leur saison. Toute évolution du format ajoute une entrée à `MIGRATIONS`. Une sauvegarde illisible ou plus récente est signalée et jamais effacée.
