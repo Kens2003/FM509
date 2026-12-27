@@ -90,7 +90,7 @@ export const Gestes = (Base) =>
         p.res > 0.35 &&
         !T.tok.some((q) => q.type === 'depth') &&
         this.fx(p.team, o.tx) > x - 3 &&
-        this.R() < 0.2 * (p.k.give || 0.55 + p.tec * 0.02)
+        this.R() < 0.2 * this.envie(p, 'give', 0.55 + p.tec * 0.02)
       ) {
         T.tok.push({
           p,

@@ -4,7 +4,7 @@
  */
 import { FORMATIONS } from './formations.js';
 import { placesPour } from './onze.js';
-import { consignesDe } from './styles.js';
+import { NEUTRES, consignesDe } from './styles.js';
 
 const TYPES = {
   G: ['GK', 'GK'],
@@ -59,8 +59,11 @@ export function placesMoteur(formation, n = 11) {
     centres = l.filter((p) => p.poste === 'MC');
   return l.map((p) => {
     let [slot, genre] = TYPES[p.poste] ?? [p.x >= 50 ? 'RCB' : 'LCB', 'CB'];
+    /* métier décrit par la formation : un faux neuf se comporte en meneur, pas en buteur */
+    const metier = FORMATIONS[formation].metiers?.[p.rang];
+    if (metier) [slot, genre] = metier;
     /* sans milieu défensif, le plus reculé des milieux centraux couvre les montées */
-    if (sansSentinelle && centres.length > 1 && p === centres.reduce((a, b) => (b.y > a.y ? b : a)))
+    else if (sansSentinelle && centres.length > 1 && p === centres.reduce((a, b) => (b.y > a.y ? b : a)))
       [slot, genre] = ['DM', 'DM'];
     /* deux milieux défensifs : l'un tient sa place, l'autre accompagne */
     if (slot === 'DM' && vus.DM !== undefined) [slot, genre] = ['CM', 'CM'];
@@ -70,10 +73,25 @@ export function placesMoteur(formation, n = 11) {
 }
 const entre = (v, a, b) => a + ((b - a) * v) / 100;
 
-/** Repères et réglages d'équipe. `consignes` : les neuf axes de styles.js. */
+/** Envie d'une place, de 0 à 3 : ce que demande la formation, puis ce que demandent les consignes. */
+function envies(p, role = {}, c) {
+  const r = { ...role },
+    fois = (k, v) => v !== 1 && (r[k] = Math.round((r[k] ?? 1) * v * 100) / 100);
+  if (p.genre === 'FB') fois('overlap', entre(c.lateraux, 0.4, 1.6));
+  if (['W', 'ST', 'AM'].includes(p.genre)) fois('depth', entre(c.appels, 0.72, 1.28));
+  if (['CM', 'AM', 'DM'].includes(p.genre)) fois('box', entre(c.surface, 0.6, 1.4));
+  fois('give', entre(c.combinaisons, 0.5, 1.5));
+  return r;
+}
+/**
+ * Repères et réglages d'équipe. `consignes` : les axes de styles.js. Une place décrite par `avec` ou `sans` dans la
+ * formation va là où le système la demande ; les autres suivent la règle commune à leur métier.
+ */
 export function planMoteur(formation, consignes, n = 11) {
-  const c = { ...consignesDe(), ...consignes },
+  const c = { ...NEUTRES, ...consignesDe(), ...consignes },
+    f = FORMATIONS[formation],
     places = placesMoteur(formation, n),
+    roles = {},
     off = {},
     def = {},
     /* derrière trois centraux, les latéraux jouent toute la longueur du couloir */
@@ -90,6 +108,13 @@ export function planMoteur(formation, consignes, n = 11) {
       [kA, kD] = LARGEUR[p.genre] ?? [1, 0.8],
       /* une ligne de cinq se resserre moins : elle couvre déjà toute la largeur */
       cote = p.genre === 'CB' || p.genre === 'FB';
+    const role = envies(p, f.roles?.[p.i], c);
+    if (Object.keys(role).length) roles[p.cle] = role;
+    const a = f.avec?.[p.i],
+      s = f.sans?.[p.i],
+      monte = p.genre === 'FB' ? entre(c.lateraux, -4, 4) : 0,
+      /* un ailier ou un buteur qui ne replie pas garde de l'avance pour repartir */
+      reste = ['W', 'ST', 'AM'].includes(p.genre) ? entre(c.repli, 5, -5) : 0;
     const avance =
       p.genre === 'CB'
         ? pistons && Math.abs(e) > 5
@@ -98,10 +123,17 @@ export function planMoteur(formation, consignes, n = 11) {
         : p.genre === 'FB' && pistons
           ? 24
           : ligne(AVEC, p.genre === 'CM' ? Math.min(p.y, 52) : p.y);
-    off[p.cle] = [avance, borner(34 + e * kA * (cote ? 1 : aile), 6, 62)];
+    off[p.cle] = a
+      ? [Math.max(0, ligne(AVEC, a[1]) + monte), borner(34 + (a[0] * 0.68 - 34) * (cote ? 1 : aile), 6, 62)]
+      : [Math.max(0, avance + monte), borner(34 + e * kA * (cote ? 1 : aile), 6, 62)];
+    const recul = s
+      ? ligne(SANS, s[1]) * serre
+      : cote
+        ? 0
+        : (p.genre === 'W' && p.y > 30 ? ligne(SANS, p.y) + 1 : ligne(SANS, p.y)) * serre;
     def[p.cle] = [
-      cote ? 0 : (p.genre === 'W' && p.y > 30 ? ligne(SANS, p.y) + 1 : ligne(SANS, p.y)) * serre,
-      34 + e * kD * (cote ? 1 : entre(c.compacite, 1.1, 0.95)),
+      Math.max(0, recul + reste),
+      34 + (s ? (s[0] * 0.68 - 34) * 0.78 : e * kD) * (cote ? 1 : entre(c.compacite, 1.1, 0.95)),
     ];
   }
   return {
@@ -124,6 +156,13 @@ export function planMoteur(formation, consignes, n = 11) {
       patience: entre(c.soutien * 0.5 + (100 - c.verticalite) * 0.3 + (100 - c.tempo) * 0.2, 5, 28),
       court: entre(c.soutien, 0.92, 1.08),
       centres: entre(c.centres, 0.86, 1.14),
+      /* réglages fins : 1 ou 0 au milieu de l'axe, donc sans effet tant qu'on n'y touche pas */
+      roles,
+      risque: entre(c.risque, 0.82, 1.18),
+      renversements: entre(c.renversements, 0.7, 1.3),
+      appels: entre(c.appels, 1.35, 0.65),
+      tirs: entre(c.tirs, -0.012, 0.012),
+      combine: entre(c.combinaisons, 0.9, 1.1),
     },
   };
 }

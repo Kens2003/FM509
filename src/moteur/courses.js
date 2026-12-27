@@ -4,6 +4,10 @@ import { L, W, CY, clamp, lerp, hyp } from './outils.js';
 
 export const Courses = (Base) =>
   class extends Base {
+    /** Envie d'une course : celle du joueur (`k`), multipliée par ce que sa place demande dans ce système. */
+    envie(p, type, defaut) {
+      return (p.k[type] === undefined ? defaut : p.k[type]) * (this.T[p.team].plan.roles?.[p.cle]?.[type] ?? 1);
+    }
     /* jetons de course */
     tokens(T, c) {
       const t = T.t,
@@ -54,7 +58,7 @@ export const Courses = (Base) =>
             }
           }
           const w =
-            (p.k.depth === undefined ? 0.7 : p.k.depth) *
+            this.envie(p, 'depth', 0.7) *
             (0.45 + p.vit / 36) *
             (0.5 + gap / 9) *
             (0.5 + p.res / 2) *
@@ -67,14 +71,14 @@ export const Courses = (Base) =>
         }
         if (best) {
           add(best.p, 'depth', 4, { y: best.gy, edge: R() < 0.55 ? R() * 1.6 : 0 });
-          T.nextDepth = this.t + (ct ? 0.4 : C.run.depthGap + R() * 6);
+          T.nextDepth = this.t + (ct ? 0.4 : (C.run.depthGap + R() * 6) * (T.plan.appels || 1));
         }
       }
       /* l'ailier : appel dans son couloir ou diagonale intérieure, souvent sans être servi */
       if (can && cnt('wing') < 1 && this.t > (T.nextWing || 0) && L - T.offl > 11 && cx > 32) {
         const w = T.ps
           .filter((p) => free(p) && p.kind === 'W' && this.fx(t, p.x) > cx - 4 && T.offl - this.fx(t, p.x) < 16)
-          .sort((a, z) => (z.k.depth || 0.7) * z.res - (a.k.depth || 0.7) * a.res + (R() - 0.5))[0];
+          .sort((a, z) => this.envie(z, 'depth', 0.7) * z.res - this.envie(a, 'depth', 0.7) * a.res + (R() - 0.5))[0];
         if (w) {
           const y = this.fy(t, w.y),
             inn = R() < 0.5;
@@ -90,10 +94,11 @@ export const Courses = (Base) =>
         if (
           s &&
           free(s) &&
-          w &&
+          /* sans ailier devant lui, le latéral ne monte que si le système lui confie le couloir */
+          (w || (T.plan.roles?.[s.cle]?.overlap ?? 1) > 1.1) &&
           Math.abs(cy - CY) > 8 &&
           this.fx(t, s.x) > cx - 20 &&
-          R() < 0.35 * (s.k.overlap === undefined ? 1 : s.k.overlap)
+          R() < 0.35 * this.envie(s, 'overlap', 1)
         ) {
           add(s, 'overlap', 5, { left });
           T.nextSide = this.t + 6;
@@ -107,7 +112,7 @@ export const Courses = (Base) =>
           if (!free(p) || !['W', 'ST', 'AM'].includes(p.kind)) continue;
           const d = hyp(p.x - c.x, p.y - c.y);
           if (d < 14) continue;
-          const w = (p.k.drop === undefined ? 0.35 : p.k.drop) * (0.6 + R() * 0.8) * clamp(1.4 - d / 50, 0.3, 1);
+          const w = this.envie(p, 'drop', 0.35) * (0.6 + R() * 0.8) * clamp(1.4 - d / 50, 0.3, 1);
           if (w > bw) {
             bw = w;
             best = p;
@@ -124,7 +129,7 @@ export const Courses = (Base) =>
           bw = 0.45;
         for (const p of T.ps) {
           if (!free(p) || !['CM', 'AM', 'DM'].includes(p.kind) || (p.kind === 'DM' && !p.k.box)) continue;
-          const w = (p.k.box === undefined ? 0.6 : p.k.box) * (0.5 + R() * 0.7);
+          const w = this.envie(p, 'box', 0.6) * (0.5 + R() * 0.7);
           if (w > bw) {
             bw = w;
             best = p;

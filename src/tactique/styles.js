@@ -5,6 +5,12 @@
 export const AXES_ATTAQUE = ['verticalite', 'tempo', 'largeur', 'centres', 'soutien'];
 export const AXES_DEFENSE = ['hauteur', 'pression', 'reaction', 'compacite'];
 export const AXES = [...AXES_ATTAQUE, ...AXES_DEFENSE];
+/**
+ * Réglages fins, eux aussi de 0 à 100. Ils ne définissent pas un style : à 50 ils ne changent rien, et une tactique
+ * enregistrée avant leur arrivée se lit comme si tous valaient 50.
+ */
+export const AXES_FINS = ['risque', 'renversements', 'lateraux', 'combinaisons', 'tirs', 'appels', 'surface', 'repli'];
+export const NEUTRES = Object.fromEntries(AXES_FINS.map((a) => [a, 50]));
 
 /** Prototypes : `famille` relie une variante à son style principal. */
 export const PROTOTYPES_ATTAQUE = {

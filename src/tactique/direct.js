@@ -2,7 +2,7 @@
  * Les deux bancs pendant un match en direct : mêmes entraîneurs, mêmes règles et mêmes fonctions que le calcul rapide.
  * Le côté dirigé par un humain n'est jamais changé sans lui, sauf pour réorganiser dix joueurs après une expulsion.
  */
-import { REMPLACEMENTS, appliquerDelta, relire, remplacements } from './coach.js';
+import { REMPLACEMENTS, appliquerDelta, mieuxRanger, relire, remplacements } from './coach.js';
 import { aptitudeAu, familiarite, redistribuer } from './onze.js';
 import { placesMoteur, planMoteur } from './terrain.js';
 
@@ -43,6 +43,12 @@ export function creerDirection(camps, { cle = [], enjeu = 0, cumul = null } = {}
     if (l.length < 4 || Math.abs(g - d) < 3) return [null, 0];
     return [g > d ? 'DG' : 'DD', Math.min(1, Math.max(g, d) / 9)];
   };
+  /** Contrôle perdu au milieu, de 0 à 1. Une équipe qui choisit de laisser le ballon n'a rien perdu. */
+  const milieuPerdu = (m, t, e) => {
+    const [nous, eux] = [m.T[t].s.poss, m.T[1 - t].s.poss];
+    if (nous + eux < 200 || e.consignes.soutien < 40) return 0;
+    return Math.max(0, Math.min(1, (0.44 - nous / (nous + eux)) / 0.12));
+  };
   return {
     regles: REMPLACEMENTS,
     etat,
@@ -80,7 +86,15 @@ export function creerDirection(camps, { cle = [], enjeu = 0, cumul = null } = {}
         ecart = m.score[t] - m.score[1 - t] + (cumul ? (t ? -1 : 1) * (cumul[0] - cumul[1]) : 0);
       if (T.ps.length < e.hommes) {
         e.hommes = T.ps.length;
-        organiser(m, t, e.formation, e.consignes);
+        /* à dix, l'entraîneur garde son système ou prend le voisin où ses hommes restants se rangent le mieux */
+        const f = e.coach
+          ? mieuxRanger(
+              e.coach,
+              e.formation,
+              T.ps.map((p) => vueDe(e, p)),
+            )
+          : e.formation;
+        organiser(m, t, f, e.consignes);
       }
       /* un remplaçant prend le poste de celui qu'il remplace */
       for (const p of T.ps)
@@ -103,7 +117,19 @@ export function creerDirection(camps, { cle = [], enjeu = 0, cumul = null } = {}
             .at(0);
           if (q) l.push({ sort: p.tr.cle, entre: q.tr.cle });
         }
-        if (l.length) changer(l);
+        if (l.length && changer(l)) {
+          for (const c of l) e.postes.set(c.entre, e.postes.get(c.sort));
+          /* le remplaçant n'est pas du même métier : mieux vaut parfois déplacer l'équipe que lui */
+          const f = mieuxRanger(
+            e.coach,
+            e.formation,
+            T.ps.map((p) => vueDe(e, p)),
+          );
+          if (f !== e.formation) {
+            e.derniere = min;
+            organiser(m, t, f, e.consignes, `${T.name} passe en ${f}`);
+          }
+        }
       }
       /* une relecture par tranche de quatre minutes, et toujours à une pause */
       if (!m.pause && min - e.vu < 4) return;
@@ -113,7 +139,7 @@ export function creerDirection(camps, { cle = [], enjeu = 0, cumul = null } = {}
           e.coach,
           {
             ...{ minute: min, ecart, formation: e.formation, hommes: T.ps.length, coteFaible: cote, danger },
-            ...{ derniere: e.derniere, enjeu },
+            ...{ derniere: e.derniere, enjeu, milieu: milieuPerdu(m, t, e) },
           },
           [...cle, t],
         ),

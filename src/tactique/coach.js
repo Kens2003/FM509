@@ -4,7 +4,7 @@
  */
 import { generateur } from '../donnees/services/hasard.js';
 import { FORMATIONS } from './formations.js';
-import { aptitudeAu, choisirBanc, familiarite, meilleurOnze } from './onze.js';
+import { aptitudeAu, choisirBanc, familiarite, meilleurOnze, redistribuer } from './onze.js';
 import { consignesDe } from './styles.js';
 
 export const GRADES = ['E', 'E+', 'D', 'D+', 'C', 'C+', 'B', 'B+', 'A', 'A+'];
@@ -73,6 +73,17 @@ function besoins(adverse) {
     haut = (c.hauteur - 50) / 50;
   return { DD: ailes, DG: ailes, DC: axe * 0.6, MDC: axe, BU: haut, AD: haut, AG: haut, MC: (c.pression - 50) / 100 };
 }
+/** Ce que l'animation d'un système apporte contre ce plan adverse, en points de note : petit, et selon la souplesse. */
+function reponse(formation, adverse, coach) {
+  const c = adverse?.consignes;
+  if (!c) return 0;
+  const [, sans] = FORMATIONS[formation].formes.map((x) => x.split('-').map(Number)),
+    ailes = (c.largeur - 50) / 50,
+    /* face au jeu dans les couloirs, une dernière ligne fournie ; face au jeu dans l'axe, des milieux */
+    derriere = sans[0] - 4,
+    milieu = sans.slice(1, -1).reduce((s, n) => s + n, 0) - 4;
+  return borner(ailes * derriere * 0.8 - ailes * milieu * 0.3, -1, 1) * (0.4 + coach.souplesse / 100);
+}
 const QUALITE = { DD: 'defense', DG: 'defense', DC: 'defense', MDC: 'defense' };
 
 /**
@@ -104,11 +115,17 @@ export function preparer(coach, effectif, { adverse = null, importance = 0.6, cl
       alea.get(j.id)
     );
   };
-  /* la formation préférée, sa variante, et rien d'autre avant le match : un entraîneur garde son identité */
-  const options = [...new Set([coach.formation, coach.variante])].map((formation, i) => {
-    const onze = meilleurOnze(effectif, formation, valeur);
-    return { formation, onze, note: onze.reduce((s, x) => s + x.v, 0) / 11 - i * (4 - coach.souplesse / 40) };
-  });
+  /* la formation préférée, sa déclinaison, sa variante, et rien d'autre : un entraîneur garde son identité */
+  const proche = declinaison(coach),
+    /* une déclinaison garde l'ossature : elle coûte moins qu'un vrai changement de système */
+    prix = (f) => (f === coach.formation ? 0 : (f === proche ? 0.55 : 1) * (4 - coach.souplesse / 40)),
+    options = [...new Set([coach.formation, coach.variante, proche].filter(Boolean))].map((formation) => {
+      const onze = meilleurOnze(effectif, formation, valeur);
+      return {
+        ...{ formation, onze },
+        note: onze.reduce((s, x) => s + x.v, 0) / 11 - prix(formation) + reponse(formation, adverse, coach),
+      };
+    });
   options.sort((a, b) => b.note - a.note);
   const { formation, onze } = options[0],
     consignes = consignesDe(coach.attaque, coach.defense),
@@ -146,6 +163,29 @@ const OFFENSIF = {
   '5-3-2': '3-5-2',
   '5-4-1': '3-4-3',
   '3-4-3': '4-2-4',
+  '4-3-3 faux neuf': '4-3-3 offensif',
+  '4-3-3 double pivot': '4-2-1-3',
+  '4-2-1-3': '4-2-4',
+  '4-1-2-3': '4-2-4 asymétrique',
+  '4-1-2-1-2 étroit': '4-2-2-2',
+  '4-3-1-2': '4-2-2-2',
+  '4-2-2-2': '4-2-4',
+  '4-2-2-2 meneurs excentrés': '4-2-4',
+  '4-2-3-1 étroit': '4-2-2-2',
+  '4-2-3-1 asymétrique': '4-2-4 asymétrique',
+  '4-4-2 asymétrique': '4-2-4 asymétrique',
+  '4-2-4 asymétrique': '4-2-4',
+  '4-6-0': '4-3-3 faux neuf',
+  '3-4-1-2': '3-4-3',
+  '3-1-4-2': '3-4-3',
+  '3-2-4-1': '3-2-2-3',
+  '3-2-2-3': '4-2-4',
+  '3-4-3 losange': '4-2-4',
+  '3-3-3-1': '3-4-3 losange',
+  '5-2-1-2': '3-4-1-2',
+  '5-2-2-1': '3-2-4-1',
+  '5-2-3': '3-4-3',
+  '5-1-3-1': '3-1-4-2',
 };
 const DEFENSIF = {
   '4-2-3-1': '4-5-1',
@@ -162,13 +202,105 @@ const DEFENSIF = {
   '3-5-2': '5-3-2',
   '3-4-2-1': '5-4-1',
   '5-3-2': '5-4-1',
+  '4-3-3 faux neuf': '4-6-0',
+  '4-3-3 double pivot': '4-5-1',
+  '4-2-1-3': '4-3-3 double pivot',
+  '4-1-2-3': '4-1-4-1',
+  '4-1-2-1-2 étroit': '4-1-4-1',
+  '4-3-1-2': '4-5-1',
+  '4-2-2-2': '4-4-1-1',
+  '4-2-2-2 meneurs excentrés': '4-4-1-1',
+  '4-2-3-1 étroit': '4-5-1',
+  '4-2-3-1 asymétrique': '4-5-1',
+  '4-4-2 asymétrique': '4-4-1-1',
+  '4-2-4 asymétrique': '4-4-2 asymétrique',
+  '4-6-0': '5-4-1',
+  '3-4-1-2': '5-2-1-2',
+  '3-1-4-2': '5-3-2',
+  '3-2-4-1': '5-2-2-1',
+  '3-2-2-3': '5-2-3',
+  '3-4-3 losange': '5-2-3',
+  '3-3-3-1': '5-1-3-1',
+  '5-2-1-2': '5-3-2',
+  '5-2-2-1': '5-4-1',
+  '5-2-3': '5-4-1',
+  '5-1-3-1': '5-4-1',
 };
+/** Milieu perdu : un système voisin qui y ajoute un homme, sans changer la défense. */
+const MILIEU = {
+  '4-4-2': '4-4-2 asymétrique',
+  '4-2-4': '4-2-3-1',
+  '4-2-4 asymétrique': '4-2-3-1 asymétrique',
+  '4-2-1-3': '4-3-3 double pivot',
+  '4-3-3': '4-3-3 faux neuf',
+  '4-3-3 offensif': '4-3-3',
+  '4-2-3-1': '4-2-3-1 étroit',
+  '4-4-1-1': '4-2-3-1 étroit',
+  '4-4-2 asymétrique': '4-3-1-2',
+  '4-2-2-2 meneurs excentrés': '4-2-2-2',
+  '3-4-3': '3-4-2-1',
+  '3-4-2-1': '3-2-4-1',
+  '3-5-2': '3-1-4-2',
+  '3-2-2-3': '3-2-4-1',
+  '5-4-1': '5-3-2',
+  '5-2-3': '5-2-2-1',
+};
+/** Ailes en difficulté : un système voisin qui double les couloirs. */
+const COULOIRS = {
+  '4-4-2 losange': '4-4-2',
+  '4-1-2-1-2 étroit': '4-4-2',
+  '4-3-1-2': '4-4-2',
+  '4-3-2-1': '4-3-3',
+  '4-2-2-2': '4-4-2',
+  '4-2-3-1 étroit': '4-2-3-1',
+  '3-2-2-3': '3-4-3',
+  '3-2-4-1': '3-4-2-1',
+  '3-4-3 losange': '3-4-3',
+};
+/** Tous les changements de système qu'un banc peut décider. */
+export const TRANSITIONS = { OFFENSIF, DEFENSIF, MILIEU, COULOIRS };
+
+/**
+ * Déclinaisons d'un système : même ossature, autre animation. Un entraîneur n'en connaît qu'une, choisie par ses idées
+ * et toujours la même : son identité ne change pas d'un match à l'autre.
+ */
+const DECLINAISONS = {
+  '4-3-3': {
+    ...{ possession: ['4-1-2-3', '4-3-3 faux neuf'], transitions: ['4-2-1-3', '4-3-3 double pivot'] },
+    ...{ ailes: ['4-2-1-3'], direct: ['4-2-4 asymétrique', '4-3-3 double pivot'], equilibre: ['4-3-3 double pivot'] },
+  },
+  '4-2-3-1': {
+    ...{ possession: ['4-2-3-1 asymétrique', '4-2-3-1 étroit'], transitions: ['4-2-2-2', '4-2-1-3'] },
+    ...{
+      ailes: ['4-2-3-1 asymétrique'],
+      direct: ['4-2-2-2 meneurs excentrés'],
+      equilibre: ['4-2-3-1 étroit', '4-6-0'],
+    },
+  },
+  '4-4-2': {
+    ...{ possession: ['4-2-2-2'], transitions: ['4-2-2-2', '4-4-2 asymétrique'], ailes: ['4-4-2 asymétrique'] },
+    ...{ direct: ['4-2-2-2 meneurs excentrés'], equilibre: ['4-4-2 asymétrique', '4-3-1-2'] },
+  },
+  '4-4-2 losange': { possession: ['4-1-2-1-2 étroit'], equilibre: ['4-3-1-2', '4-1-2-1-2 étroit'] },
+  '3-5-2': { possession: ['3-1-4-2'], transitions: ['3-4-1-2', '5-2-1-2'], equilibre: ['3-4-1-2', '3-1-4-2'] },
+  '3-4-2-1': { possession: ['3-2-4-1'], transitions: ['5-2-2-1', '3-3-3-1'], equilibre: ['3-2-4-1', '5-2-2-1'] },
+  '3-4-3': { possession: ['3-2-2-3', '3-4-3 losange'], transitions: ['3-3-3-1', '5-2-3'], equilibre: ['5-2-3'] },
+  '5-3-2': { equilibre: ['5-2-1-2', '5-1-3-1'] },
+  '5-4-1': { equilibre: ['5-2-3', '5-2-2-1'] },
+};
+/** La déclinaison que cet entraîneur pratique, ou null. */
+export function declinaison(coach) {
+  const d = DECLINAISONS[coach.formation],
+    l = d?.[FAMILLES[coach.attaque] ?? coach.attaque] ?? d?.equilibre;
+  return l ? l[Math.floor(generateur(coach.id, 'declinaison')() * l.length)] : null;
+}
 /** Délai minimal entre deux décisions, en minutes de jeu. */
 export const REPOS_DECISION = 9;
 
 /**
  * Relecture du match à un arrêt utile. `situation` : { minute, ecart (nos buts moins les leurs), formation, hommes,
- * hommesAdverses, coteFaible ('DD' | 'DG' | null), danger (0 à 1, menace subie), derniere (minute), blesses, enjeu }.
+ * hommesAdverses, coteFaible ('DD' | 'DG' | null), danger (0 à 1, menace subie), milieu (0 à 1, contrôle perdu au
+ * milieu), derniere (minute), blesses, enjeu }.
  * Rend { type: 'conserver' | 'cote' | 'bloc' | 'systeme', formation?, consignes?, motif }.
  */
 export function relire(coach, s, cle = []) {
@@ -212,6 +344,17 @@ export function relire(coach, s, cle = []) {
         : 'Le côté droit souffre : le renforcer sans tout changer.',
       { cote: s.coteFaible, consignes: { compacite: 6 } },
     );
+  /* le milieu nous échappe : un homme de plus dans l'axe, jamais pour protéger un avantage tardif */
+  if ((s.milieu ?? 0) > 0 && s.ecart <= 0 && s.minute >= 30 && MILIEU[s.formation])
+    ajouter('systeme', 2.5 + s.milieu * 7, 'Le milieu nous échappe : y ajouter un joueur.', {
+      formation: MILIEU[s.formation],
+      consignes: { soutien: 6, compacite: 5 },
+    });
+  /* un système sans joueur de couloir ne peut pas toujours régler une aile en changeant un seul homme */
+  if (s.coteFaible && (s.danger ?? 0) > 0.55 && COULOIRS[s.formation])
+    ajouter('systeme', 4.5 + s.danger * 6, 'Les couloirs sont trop exposés : doubler les côtés.', {
+      formation: COULOIRS[s.formation],
+    });
   const mieux = options
       .filter((o) => o.type !== 'systeme' || o.formation)
       .sort((a, b) => b.gain - a.gain || (a.type < b.type ? -1 : 1))[0],
@@ -224,6 +367,28 @@ export const appliquerDelta = (consignes, delta = {}) => ({
   ...consignes,
   ...Object.fromEntries(Object.entries(delta).map(([k, v]) => [k, Math.round(borner(consignes[k] + v, 5, 97))])),
 });
+
+/**
+ * Système où ces joueurs se rangent le mieux, parmi l'actuel et ses voisins. On ne quitte l'actuel que pour un gain net :
+ * une expulsion ou une blessure ne suffit pas, à elle seule, à tout changer.
+ */
+export function mieuxRanger(coach, formation, joueurs, ecart = 3) {
+  const valeur = (f) => {
+      const l = redistribuer(joueurs, f).filter((x) => x.poste !== 'G');
+      return l.reduce((s, x) => s + aptitudeAu(x.j, x.poste), 0) / l.length;
+    },
+    voisins = [
+      ...Object.values(TRANSITIONS).map((t) => t[formation]),
+      ...[coach.formation, coach.variante, declinaison(coach)],
+    ];
+  let choix = formation,
+    max = valeur(formation) + ecart;
+  for (const f of new Set(voisins.filter((f) => FORMATIONS[f] && f !== formation))) {
+    const v = valeur(f);
+    if (v > max) [choix, max] = [f, v];
+  }
+  return choix;
+}
 
 /** Règles de remplacement communes à tous les matchs de clubs du jeu. */
 export const REMPLACEMENTS = { max: 5, fenetres: 3, banc: 12, prolongation: { max: 1, fenetres: 1 } };

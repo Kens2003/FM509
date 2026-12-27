@@ -216,13 +216,13 @@ export const Porteur = (Base) =>
         if (fw > 5) mul *= (T.plan.avant || 1) * (1 + C.usure.avant * T.usure);
         else if (fw < 0) mul *= 1 - C.usure.arriere * T.usure;
         if (D < 14 && fw < 2 && this.lastPass && this.lastPass.to === p) mul *= p.n.lay || 1;
-        const thr = p.n.through || 1;
+        const thr = (p.n.through || 1) * (T.plan.risque || 1);
         if (dead === 'throw') {
           tryP('throw', m.x + m.vx * 0.5, m.y + m.vy * 0.5, false, 1, 1);
           continue;
         }
         /* une-deux : celui qui vient de donner et qui part est servi plus volontiers */
-        if (tok?.retour === p) mul *= 1.22;
+        if (tok?.retour === p) mul *= 1.22 * (T.plan.combine || 1);
         const lt = clamp(D / 14, 0.3, 1.6),
           X = m.x + clamp(m.vx * lt * 0.7, -7, 7),
           Y = m.y + clamp(m.vy * lt * 0.7, -7, 7);
@@ -236,7 +236,7 @@ export const Porteur = (Base) =>
             X,
             clamp(Y, 4.5, W - 4.5),
             false,
-            mul * (sw ? 1.1 : 1) * (sw || D > 28 ? p.n.switch || 1 : 1),
+            mul * (sw ? 1.1 * (T.plan.renversements || 1) : 1) * (sw || D > 28 ? p.n.switch || 1 : 1),
             2,
           );
         }
@@ -290,7 +290,7 @@ export const Porteur = (Base) =>
             C.shot.base +
             (e > 0.15 ? C.shot.bonus1 : 0) +
             (e > 0.3 ? C.shot.bonus2 : 0) +
-            (g > 17 ? p.n.long || 0 : 0) -
+            (g > 17 ? (p.n.long || 0) + (T.plan.tirs || 0) : 0) -
             (cone > 2 ? 0.012 : 0);
           if (g > 25) n -= (g - 25) * 0.003;
           S.push({

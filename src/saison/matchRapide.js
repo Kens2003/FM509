@@ -11,6 +11,7 @@ import { moyenne } from '../donnees/services/calculMoyenne.js';
 import { generateur, normale } from '../donnees/services/hasard.js';
 import { OnzeImpossible, aptitudeAu, redistribuer } from '../tactique/onze.js';
 import { REMPLACEMENTS, appliquerDelta, creerCoach, preparer, relire, remplacements } from '../tactique/coach.js';
+import { FORMATIONS } from '../tactique/formations.js';
 import { seance } from './tirsAuBut.js';
 
 export const REGLAGES = {
@@ -132,6 +133,14 @@ const borner = (v, a, b) => Math.max(a, Math.min(b, v));
 const PERIODES = [0, 15, 30, 45, 60, 70, 80, 90],
   PROLONGATION = [90, 105, 120];
 
+/** Joueurs qui manquent derrière le ballon quand ce système attaque : 0 pour cinq, 1 pour quatre, -1 pour six. */
+const exposition = (f) => {
+  const [a, b] = FORMATIONS[f].formes[0].split('-').map(Number);
+  return 5 - a - b;
+};
+/** Réglages fins qui amènent plus de monde devant, comptés autour de zéro ; absents, ils ne changent rien. */
+const finition = (c) => (c.appels ?? 50) + (c.surface ?? 50) + (c.risque ?? 50) - (c.repli ?? 50) - 100;
+
 /** Fiche de la base → joueur du choix d'équipe. */
 const leger = (j) => {
   const p = j.profilSportif,
@@ -228,6 +237,17 @@ export function jouerRapide(cle, equipes, regle = {}) {
     }
     return [pire, borner(max / 15, 0, 1)];
   };
+  /** Contrôle perdu au milieu, de 0 à 1 : somme des milieux présents, les joueurs de côté comptant pour moitié. */
+  const milieuPerdu = (t) => {
+    if (t.consignes.soutien < 40) return 0;
+    const force = (l) =>
+      l.reduce(
+        (s, x) =>
+          s + aptitudeAu(x.j, x.poste) * (['MDC', 'MC', 'MOC'].includes(x.poste) ? 1 : /^M/.test(x.poste) ? 0.5 : 0),
+        0,
+      );
+    return borner((force(terrain(T[1 - t.camp])) / Math.max(1, force(terrain(t))) - 1.3) / 0.5, 0, 1);
+  };
   const changer = (t, min, sort, j) => {
     const x = fiche(j, sort.poste, min);
     sort.fin = min;
@@ -248,7 +268,7 @@ export function jouerRapide(cle, equipes, regle = {}) {
         t.coach,
         {
           ...{ minute: min, ecart, formation: t.formation, hommes: terrain(t).length, coteFaible: cote, danger },
-          ...{ derniere: t.derniere, enjeu: regle.prolongation ? 1 : 0 },
+          ...{ derniere: t.derniere, enjeu: regle.prolongation ? 1 : 0, milieu: milieuPerdu(t) },
         },
         [...cle, t.camp],
       );
@@ -294,7 +314,10 @@ export function jouerRapide(cle, equipes, regle = {}) {
           ((c.verticalite - 50) * (o.hauteur - 50)) / 26000 +
           (c.tempo - 50) / 1100 +
           (c.pression - 50) / 1000 -
-          ((o.compacite - 60) * (100 - c.largeur)) / 42000,
+          ((o.compacite - 60) * (100 - c.largeur)) / 42000 +
+          /* peu de joueurs derrière le ballon : le contre adverse trouve de l'espace */
+          exposition(eux.formation) * (c.verticalite / 50) * 0.015 +
+          (finition(c) - finition(o)) / 2600,
         lambda =
           base[camp] *
           Math.exp(REGLAGES.ecart * (L[camp].a - L[1 - camp].d)) *
