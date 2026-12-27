@@ -649,6 +649,71 @@ recrue > {montant} pour {j}. [Les vaut-il ?|Ce prix ne va-t-il pas peser sur ses
 finances > [Votre club peut-il se permettre une telle somme ?|Aviez-vous demandé cet effort ?]
 objectif > [Après un tel investissement, avez-vous encore une excuse ?|Cette dépense vous oblige-t-elle à gagner ?]`,
   ),
+  presentation: s(
+    'mercato',
+    1,
+    `
+recrue > {j}, votre nouvelle recrue, est à vos côtés. [Qu'est-ce qui vous a convaincu ?|Pourquoi lui et pas un autre ?]
+recrue > [Quel rôle attend {j} dans ce groupe ?|{j} arrive-t-il pour jouer tout de suite ?]
+recrue > [Que peut changer {j} dans votre façon de jouer ?|Que vous manquait-il que {j} possède ?]
+recrue > [Combien de temps faut-il laisser à {j} pour s'adapter ?|{j} sera-t-il prêt dès le prochain match ?]
+marche > [Avec {j}, votre groupe est-il complet ?|Attendez-vous encore du monde après {j} ?]
+objectif > [L'arrivée de {j} change-t-elle vos ambitions ?|Doit-on vous attendre plus haut avec {j} ?]`,
+  ),
+  presentationGroupe: s(
+    'mercato',
+    1,
+    `
+recrue > {n} nouveaux visages d'un coup. [Comment les fait-on jouer ensemble ?|N'est-ce pas beaucoup à la fois ?]
+groupe > [Comment le vestiaire accueille-t-il {n} recrues ?|Qui aide les nouveaux à trouver leurs repères ?]
+choix > [Qui va perdre sa place après ces {n} arrivées ?|Avez-vous déjà parlé à ceux qui joueront moins ?]
+marche > [Ces {n} arrivées étaient-elles toutes prévues cet été ?|Votre recrutement suit-il un plan précis ?]`,
+  ),
+  presentationPret: s(
+    'mercato',
+    0,
+    `
+pret > {j} arrive en prêt. [Qu'attendez-vous de lui en quelques mois ?|Peut-on construire avec un joueur de passage ?]
+pret > {autre} vous confie {j}. [Avez-vous promis du temps de jeu ?|Que vous a demandé son club ?]`,
+  ),
+  optionPret: s(
+    'mercato',
+    0,
+    `
+pret > Une option d'achat existe pour {j}. [La lèverez-vous ?|De quoi dépendra votre décision ?]
+finances > [Le prix de l'option pour {j} est-il dans vos moyens ?|Prépare-t-on déjà l'achat de {j} ?]`,
+  ),
+  ecarte: s(
+    'joueur',
+    -1,
+    `
+choix > {j} s'entraîne avec les jeunes. [Que lui reprochez-vous ?|Est-ce une sanction ?]
+choix > [Reverra-t-on {j} avec les professionnels ?|La porte est-elle fermée pour {j} ?]
+groupe > [Comment vos joueurs ont-ils pris la mise à l'écart de {j} ?|Avez-vous expliqué au groupe le cas de {j} ?]
+direction > [Vos dirigeants vous suivent-ils sur le cas {j} ?|Avez-vous prévenu votre direction avant d'écarter {j} ?]`,
+  ),
+  jeunePromu: s(
+    'formation',
+    1,
+    `
+jeune > {j} vient du centre et joue déjà. [Vous a-t-il surpris ?|Qu'avez-vous vu en lui ?]
+jeune > [Comment protège-t-on {j} de l'emballement ?|Craignez-vous d'aller trop vite avec {j} ?]
+formation > [Que dit la montée de {j} aux autres jeunes du centre ?|D'autres suivront-ils {j} cette saison ?]`,
+  ),
+  buteurJeunes: s(
+    'formation',
+    1,
+    `
+jeune > {j} a déjà marqué {n} buts avec les jeunes. [Frappe-t-il à votre porte ?|L'avez-vous vu jouer récemment ?]
+formation > [Allez-vous voir jouer vos jeunes ?|Parlez-vous souvent avec l'entraîneur du centre ?]`,
+  ),
+  jeunesChampions: s(
+    'formation',
+    1,
+    `
+formation > Vos jeunes sont champions. [Est-ce la relève de demain ?|Combien d'entre eux verra-t-on avec vous ?]
+formation > [Ce titre des jeunes change-t-il vos projets de recrutement ?|Pourquoi acheter quand le centre gagne ?]`,
+  ),
   premiersPas: s(
     'mercato',
     1,

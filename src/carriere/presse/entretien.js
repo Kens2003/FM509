@@ -13,6 +13,7 @@ import { appliquer, mesurer, retenir, verifierPromesses } from './consequences.j
 import { jourEnClair, relever } from './faits.js';
 import { JOURNALISTES, PROFILS_PRESSE, affinite } from './journalistes.js';
 import { RELANCES, SUJETS } from './questions.js';
+import { RELANCES_SUITE, SUITE } from './questionsSuite.js';
 import { changer, oublier } from './relations.js';
 import { REGISTRES } from './reponses.js';
 import { composer, formes, lire } from './texte.js';
@@ -24,12 +25,17 @@ const QUESTIONS = new Map(),
   REPONSES = new Map(),
   PAR_REGISTRE = new Map();
 for (const [sujet, x] of Object.entries(SUJETS)) {
-  const l = lire(x.texte, ' > ').map((q) => ({ ...q, sujet, theme: x.theme, signe: x.signe }));
+  const l = lire(x.texte + (SUITE[sujet] ?? ''), ' > ').map((q) => ({ ...q, sujet, theme: x.theme, signe: x.signe }));
   PAR_SUJET.set(sujet, l);
   l.forEach((q) => QUESTIONS.set(q.id, q));
 }
 for (const [ton, t] of Object.entries(RELANCES)) {
-  const l = lire(t, ' > ').map((q) => ({ ...q, sujet: 'relance', theme: 'relance', signe: 0 }));
+  const l = lire(t + (RELANCES_SUITE[ton] ?? ''), ' > ').map((q) => ({
+    ...q,
+    sujet: 'relance',
+    theme: 'relance',
+    signe: 0,
+  }));
   PAR_TON.set(ton, l);
   l.forEach((q) => QUESTIONS.set(q.id, q));
 }
@@ -71,7 +77,7 @@ function mots(m, v) {
             : k === 'montant'
               ? vie.euros(x)
               : k === 'comp'
-                ? (m.epreuves[x]?.nom ?? m.base.championnats.get(x)?.nom ?? 'cette compétition')
+                ? (m.epreuves[x]?.nom ?? m.base.championnats.get(x)?.nomCourt ?? 'cette compétition')
                 : k === 'quand'
                   ? jourEnClair(x)
                   : k === 'prix'
@@ -82,25 +88,46 @@ function mots(m, v) {
 }
 /** Une question n'est posée, et une réponse proposée, que si tous ses faits sont connus. */
 const FOURNIS = new Set(['club']);
-const connue = (x, v) =>
+export const connue = (x, v) =>
   x.trous.every((k) => FOURNIS.has(k) || v[k] !== undefined || (k === 'coach' && v.qui !== undefined));
 
+/** Une question écrite avec des faits, pour les contrôles. */
+export const ecrire = (m, q, v, R) => composer(q.texte, mots(m, v), R);
+
 /* ---------- Choisir ---------- */
-const RECENTES = 110,
+/* une question ne revient pas avant six conférences ; elles comptent dix questions au plus */
+const INTERDITES = 60,
+  RECENTES = 110,
   DITES = 70;
 const hasard = (m, e, ...cle) => generateur(m.graine, e.id, e.etapes.length, ...cle);
 /** Meilleur élément d'une liste notée ; la note 0 l'écarte. */
 const meilleur = (l, noter) => l.reduce((a, x) => ((x = [noter(x), x]), x[0] > a[0] ? x : a), [0, null])[1];
 
+/** Une réponse oriente la suite : ce que la salle a retenu pèse sur le choix du sujet suivant. */
+const ORIENTE = {
+  ambition: { competition: 2.6, club: 1.8 },
+  critique: { joueur: 2.6, club: 1.8 },
+  pique: { emotion: 2.2, confreres: 2.4 },
+  soutien: { joueur: 2, formation: 1.6 },
+  assume: { resultat: 2, tactique: 1.6 },
+  prudence: { mercato: 2.2 },
+  evasif: { club: 2, mercato: 2 },
+  analyse: { tactique: 2.6, terrain: 1.8 },
+  ferme: { club: 1.8, joueur: 1.5 },
+  emotion: { emotion: 2.2, memoire: 1.8 },
+  humour: { emotion: 1.6, formation: 1.6 },
+  merci: { formation: 1.6, club: 1.4 },
+};
 function questionSuivante(m, e) {
   const n = e.etapes.length,
-    R = hasard(m, e, 'question'),
+    R = hasard(m, e, `question|${e.etapes.at(-1)?.t ?? ''}`),
     profil = PROFILS_PRESSE[JOURNALISTES[e.qui].profil],
     posees = new Set(e.etapes.map((x) => x.q)),
     recentes = m.presse.recents,
     fraicheur = (id) => {
       const i = recentes.lastIndexOf(id);
-      return i < 0 ? 1 : 0.02 + (0.4 * (recentes.length - i)) / RECENTES;
+      const age = recentes.length - i;
+      return i < 0 ? 1 : age <= INTERDITES ? 1e-6 : 0.02 + (0.4 * age) / RECENTES;
     },
     der = e.etapes.at(-1);
   if (n >= e.prevu - 1) {
@@ -131,6 +158,7 @@ function questionSuivante(m, e) {
     return (
       (f.p + 1) *
       affinite(JOURNALISTES[e.qui].profil, q.theme) *
+      (ORIENTE[der?.t]?.[q.theme] ?? 1) *
       fraicheur(q.id) *
       /* un joueur est nommé la première fois que l'on parle de lui */
       (f.v.j && !personne && !q.trous.includes('j') ? 0.01 : 1) *
@@ -168,19 +196,25 @@ function avancer(m, e) {
 }
 
 /* ---------- Inviter ---------- */
-const GARDES = 14;
+const GARDES = 14,
+  FILE = 2;
 const ouvert = (e) => ['invite', 'cours'].includes(e.statut);
 export const enCours = (m) => m.presse.entretiens.find(ouvert) ?? null;
 const OBJETS = {
   avant: 'Conférence avant',
   apres: 'Conférence après',
   point: 'Point presse',
+  groupe: 'Présentation des recrues',
 };
+const ANGLES = 5;
+const angles = (faits) =>
+  new Set(faits.flatMap((f) => (PAR_SUJET.get(f.s) ?? []).filter((q) => connue(q, f.v)).map((q) => q.id))).size;
 export function inviter(m, { genre, x = null, faits = relever(m, { genre, x }) }) {
   if (!m.moi || !faits.length) return null;
-  const attente = enCours(m);
-  if (attente?.statut === 'cours') return null;
-  if (attente) clore(attente, 'expire');
+  /* une invitation ne périme jamais ; les suivantes attendent leur tour, sans s'empiler */
+  if (m.presse.entretiens.filter(ouvert).length >= FILE) return null;
+  /* pas d'invitation sans cinq questions différentes à poser */
+  if (angles(faits) < ANGLES) return null;
   const id = `I${++m.compteur}`,
     un = faits[0],
     theme = SUJETS[un.s].theme,
@@ -195,16 +229,22 @@ export function inviter(m, { genre, x = null, faits = relever(m, { genre, x }) }
       ...{ etapes: [], cumul: {}, bilan: null },
     };
   m.presse.entretiens.push(e);
-  while (m.presse.entretiens.length > GARDES) m.presse.entretiens.shift();
+  while (m.presse.entretiens.length > GARDES) {
+    const i = m.presse.entretiens.findIndex((x) => !ouvert(x));
+    if (i < 0) break;
+    m.presse.entretiens.splice(i, 1);
+  }
   m.presse.dernier = m.date;
   const j = JOURNALISTES[qui],
     adv = x && m.clubs.get(x.dom === m.moi ? x.ext : x.dom).nom;
   vie.poster(m, {
     ...{ type: 'match', de: 'Service de presse', lien: `presse/${id}` },
-    objet: adv ? `${OBJETS[genre]} ${m.clubs.get(x.dom).nom} – ${m.clubs.get(x.ext).nom}` : OBJETS.point,
+    objet: adv
+      ? `${OBJETS[genre]} ${m.clubs.get(x.dom).nom} – ${m.clubs.get(x.ext).nom}`
+      : (OBJETS[genre] ?? OBJETS.point),
     corps: [
       `${j.nom} (${media(m, j)}) souhaite vous interroger. Comptez ${e.prevu} questions environ.`,
-      'Vous pouvez participer, envoyer votre adjoint ou refuser. Le calendrier n’attend pas votre réponse.',
+      'Vous pouvez participer, envoyer votre adjoint ou refuser. Le calendrier attend votre choix.',
     ],
   });
   return e;
@@ -214,6 +254,35 @@ function clore(e, statut) {
   e.statut = statut;
   delete e.faits;
   for (const x of e.etapes) delete x.o;
+}
+/** Recrues arrivées ces deux derniers jours : une seule présentation pour toutes, jamais la veille d'un match. */
+const PRESENTES = ['icone', 'pilier', 'titulaire', 'rotation'];
+export function presenter(m, installes) {
+  const p = m.presse;
+  if (!m.moi) return void (p.accueil = []);
+  p.accueil = [
+    ...(p.accueil ?? []).filter((x) => m.joueurs.get(x.id)?.clubId === m.moi && joursEntre(x.date, m.date) <= 6),
+    /* une doublure n'a pas besoin de conférence */
+    ...installes
+      .filter((j) => PRESENTES.includes(j.contrat?.statut) && !j.jeuneDuClub)
+      .map((j) => ({ id: j.id, date: m.date })),
+  ];
+  if (!p.accueil.length || m.matchDuJour) return;
+  const l = p.accueil.map((x) => m.joueurs.get(x.id));
+  /* on attend un jour de plus tant qu'une autre recrue est en route */
+  if (joursEntre(p.accueil[0].date, m.date) < 2 && m.effectif(m.moi).some((j) => j.transit)) return;
+  const faits = [];
+  l.sort((a, b) => b.moy - a.moy || (a.id < b.id ? -1 : 1)).forEach((j, i) => {
+    const pret = j.pret && j.proprietaireId;
+    faits.push(
+      pret
+        ? { s: 'presentationPret', p: 12 - i, v: { j: j.id, autre: pret } }
+        : { s: 'presentation', p: 12 - i, v: { j: j.id } },
+    );
+    if (pret && j.pret.option && !j.pret.obligation) faits.push({ s: 'optionPret', p: 8, v: { j: j.id } });
+  });
+  if (l.length > 1) faits.push({ s: 'presentationGroupe', p: 10, v: { n: l.length } });
+  if (inviter(m, { genre: 'groupe', faits: [...faits, ...relever(m)].slice(0, 26) })) p.accueil = [];
 }
 /** Après un match : une grande affiche attire toujours la presse, un match ordinaire seulement parfois. */
 export function apresMatch(m, x) {
@@ -235,10 +304,7 @@ export function jour(m) {
     oublier(m);
     verifierPromesses(m);
   }
-  for (const j of m.effectif(m.moi))
-    if (j.blessure && !p.blesses[j.id] && j.blessure.debut === m.date) p.blesses[j.id] = m.date;
-  const a = enCours(m);
-  if (a?.statut === 'invite' && joursEntre(a.date, m.date) >= 4) clore(a, 'expire');
+  for (const j of m.effectif(m.moi)) if (j.blessure && !p.blesses[j.id]) p.blesses[j.id] = j.blessure.debut;
   const dans2 = ajouterJours(m.date, 2),
     x = (m.saison.parDate.get(dans2) ?? []).find((y) => !y.score && (y.dom === m.moi || y.ext === m.moi)),
     ecart = p.dernier ? joursEntre(p.dernier, m.date) : 99;
@@ -412,6 +478,19 @@ function texteQuestion(m, e, i) {
   if (q.trous.includes('j')) for (let k = 0; k < 8 && !t.includes(v.j); k++) t = composer(q.texte, v, R);
   return entree ? `${entree} ${t}` : t;
 }
+/** Pourquoi la presse se déplace, en une phrase. */
+function motifDe(m, e) {
+  if (e.genre === 'avant') return 'Les journalistes veulent vous entendre avant le coup d’envoi.';
+  if (e.genre === 'apres') return 'Les journalistes attendent votre lecture de la rencontre.';
+  if (e.genre === 'groupe') return 'Le club présente ses nouveaux joueurs.';
+  const THEMES = {
+    marche: 'Le marché des transferts alimente les conversations.',
+    joueur: 'La situation d’un joueur intéresse la presse.',
+    direction: 'Votre avenir et celui du club sont au cœur des questions.',
+    competition: 'Le classement appelle des questions.',
+  };
+  return THEMES[SUJETS[e.sujet]?.theme] ?? 'L’actualité du club intéresse la presse.';
+}
 /** Tout ce qu'un écran peut montrer d'un entretien. */
 export function vue(m, id) {
   const e = trouver(m, id);
@@ -424,6 +503,7 @@ export function vue(m, id) {
     ...{ id, date: e.date, genre: e.genre, statut: e.statut, prevu: e.prevu, sujet: e.sujet },
     titre: { avant: 'Conférence d’avant-match', apres: 'Conférence d’après-match' }[e.genre] ?? OBJETS.point,
     matchId: x?.id ?? null,
+    motif: motifDe(m, e),
     journaliste: { nom: j.nom, media: media(m, j), profil: PROFILS_PRESSE[j.profil].nom },
     adjoint: ADJOINT(m)?.nom ?? null,
     passe: e.etapes

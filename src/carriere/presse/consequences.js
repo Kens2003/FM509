@@ -2,6 +2,7 @@
  * Ce que change une réponse. Les effets restent petits et plafonnés sur un entretien : aucune déclaration ne décide seule
  * d'un licenciement, d'un transfert ou d'un résultat. Aucun accès à la page.
  */
+import { promettre } from '../tempsDeJeu.js';
 import { joursEntre } from '../../donnees/services/calculAge.js';
 import { mecontents } from './faits.js';
 import { PROFILS_PRESSE } from './journalistes.js';
@@ -101,7 +102,11 @@ export function retenir(m, { ton, registre, sujet, v }) {
   if (v.j && m.joueurs.get(v.j)?.clubId === m.moi) {
     if (registre === 'soutenir' && ton === 'soutien')
       noter({ quoi: 'soutien', j: v.j, panne: sujet === 'attaquantPanne' });
-    if (registre === 'mecontent' && ['soutien', 'assume'].includes(ton)) noter({ quoi: 'tempsDeJeu', j: v.j });
+    if (registre === 'mecontent' && ['soutien', 'assume'].includes(ton)) {
+      noter({ quoi: 'tempsDeJeu', j: v.j });
+      /* dite devant les micros, la promesse se compte comme les autres */
+      promettre(m, m.joueurs.get(v.j));
+    }
     if (ton === 'critique' && ['soutenir', 'rouge', 'penalty', 'mecontent'].includes(registre))
       noter({ quoi: 'critique', j: v.j });
   }

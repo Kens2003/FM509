@@ -3,6 +3,7 @@
  * de questions.js, son poids et ses valeurs (identifiants et nombres seulement). Rien n'est supposé : un fait qui ne se
  * vérifie pas dans les données n'est pas rendu. Aucun accès à la page.
  */
+import { lire as lireTemps } from '../tempsDeJeu.js';
 import { ajouterJours, joursEntre } from '../../donnees/services/calculAge.js';
 import { classer } from '../../saison/classement.js';
 import { rangAttendu } from '../banc.js';
@@ -325,14 +326,13 @@ function deLaSaison(m, dire) {
 export const mecontents = (m) =>
   m
     .effectif(m.moi)
-    .filter(
-      (j) =>
-        !j.fictif &&
-        !j.blessure &&
-        j.matchsEquipe >= 7 &&
-        j.contrat &&
-        statut(j.contrat.statut).part - j.minutes / (90 * j.matchsEquipe) > 0.28,
-    )
+    .filter((j) => {
+      if (j.fictif || j.blessure || !j.contrat) return false;
+      /* la même lecture que le message du joueur : ses derniers matchs possibles */
+      const x = lireTemps(j);
+      if (x) return x.matchs >= 6 && x.ecart < -0.2;
+      return j.matchsEquipe >= 7 && statut(j.contrat.statut).part - j.minutes / (90 * j.matchsEquipe) > 0.28;
+    })
     .sort((a, b) => b.moy - a.moy);
 function desHommes(m, dire) {
   const eff = m.effectif(m.moi),
@@ -361,6 +361,7 @@ function desHommes(m, dire) {
     }
     if (j.liste) dire('joueurListe', 4, { j: j.id });
   }
+  duCentre(m, dire);
   const m1 = mecontents(m);
   if (m1.length) dire('joueurMecontent', 6, { j: m1[0].id });
   if (m1.length >= 3) dire('plusieursMecontents', 7, { n: m1.length });
@@ -395,6 +396,20 @@ function desHommes(m, dire) {
         dire('recompense', 12, { j: un, prix: 'prix' });
     }
   }
+}
+/** Le centre de formation et les joueurs écartés du groupe. */
+function duCentre(m, dire) {
+  const f = m.formation;
+  if (f?.clubId !== m.moi) return;
+  const jeunes = m.jeunesDe(m.moi);
+  for (const j of jeunes)
+    if (j.sanction && joursEntre(j.sanction.depuis, m.date) <= 40)
+      dire('ecarte', j.moy >= m.clubs.get(m.moi).niveau - 2 ? 9 : 5, { j: j.id });
+  for (const j of m.effectif(m.moi))
+    if (f.monte.includes(j.id) && j.charges.length && j.minutes < 900) dire('jeunePromu', 6, { j: j.id });
+  const [b] = jeunes.filter((j) => !j.sanction).sort((x, y) => (y.statsJeunes?.b ?? 0) - (x.statsJeunes?.b ?? 0));
+  if ((b?.statsJeunes?.b ?? 0) >= 8) dire('buteurJeunes', 4, { j: b.id, n: b.statsJeunes.b });
+  if (f.titre === m.moi) dire('jeunesChampions', 7, {});
 }
 function duMarche(m, dire) {
   const recents = m.transferts.filter((t) => joursEntre(t.date, m.date) <= 12 && joursEntre(t.date, m.date) >= 0),
