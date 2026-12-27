@@ -11,8 +11,8 @@ export const MOY_REFERENCE = {
   P00000502: 95, // Erling Haaland
   P00001937: 95, // Kylian Mbappé
   P00001604: 95, // Lamine Yamal
-  P00003083: 89, // Khvicha Kvaratskhelia
-  P00003086: 92, // Ousmane Dembélé
+  P00003083: 91, // Khvicha Kvaratskhelia
+  P00003086: 93, // Ousmane Dembélé
   P00005628: 89, // Michael Olise
   P00001934: 93, // Vinícius Júnior
   P00003079: 89, // Achraf Hakimi
@@ -30,7 +30,7 @@ export const MOY_REFERENCE = {
   P00000187: 89, // Cole Palmer
   P00000001: 87, // David Raya
   P00000022: 89, // Declan Rice
-  P00003089: 88, // Désiré Doué
+  P00003089: 89, // Désiré Doué
   P00001935: 89, // Federico Valverde
   P00000006: 88, // Gabriel Magalhães
   P00000496: 87, // Gianluigi Donnarumma
@@ -93,7 +93,6 @@ export const MOY_REFERENCE = {
   P00000499: 85, // Marc Guéhi
   P00000020: 84, // Martín Zubimendi
   P00004315: 85, // Mile Svilar
-  P00003870: 86, // Nico Paz
   P00005261: 85, // Nico Schlotterbeck
   P00001539: 85, // Nico Williams
   P00001938: 87, // Rodrygo
@@ -257,6 +256,21 @@ export const MOY_REFERENCE = {
   P00000181: 83, // Wesley Fofana
   P00003880: 83, // Yan Couto
   P00001952: 86, // Yan Diomande
+  /* Como : fiches relevées d'un à deux points face aux clubs italiens classés de la 3e à la 7e place. Les titulaires
+     qui ont porté sa montée étaient notés comme des joueurs de milieu de tableau ; forces et faiblesses gardées. */
+  P00003870: 87, // Nico Paz
+  P00003865: 83, // Máximo Perrone
+  P00003877: 82, // Martin Baturina
+  P00003861: 82, // Jean Butez
+  P00003867: 82, // Lucas Da Cunha
+  P00003868: 81, // Maxence Caqueret
+  P00003869: 81, // Anastasios Douvikas
+  P00003871: 82, // Assane Diao
+  P00003863: 80, // Álex Valle
+  P00003864: 81, // Jacobo Ramón
+  P00003875: 79, // Jesús Rodríguez
+  P00003883: 78, // Jayden Addai
+  P00003881: 78, // Ivan Smolčić
 };
 
 /** Finition sur 100 : attribut fixé, le reste du profil s'ajuste autour. */
@@ -323,7 +337,7 @@ export const RESSERRER = {
   vitesse: { seuil: 84, part: 0.45 },
 };
 
-/** Valeur de marché au départ, en millions d'euros. */
+/** Valeur de marché au départ, en millions d'euros. Les trente premières du jeu y figurent toutes. */
 export const VALEUR_REFERENCE = {
   P00001604: 300, // Lamine Yamal
   P00001934: 288, // Vinícius Júnior
@@ -375,6 +389,13 @@ export const VALEUR_REFERENCE = {
   P00000190: 77, // Morgan Rogers
   P00004036: 76.6, // Pio Esposito
   P00000506: 145.9, // Enzo Fernández
+  /* trente premières valeurs figées telles quelles : une note corrigée ne les déplace pas */
+  P00000502: 156,
+  P00003091: 106,
+  P00001935: 105,
+  P00001582: 104,
+  P00000504: 101,
+  P00003102: 99.1,
 };
 
 /** Salaire annuel du contrat en cours au départ, en millions d'euros. */
