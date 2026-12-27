@@ -4,6 +4,7 @@
  * Place = { zone: 'xi' | 'banc', i } ; `banc` contient tous les autres joueurs disponibles.
  */
 import { FORMATIONS, LIGNES_POSTES } from './formations.js';
+import { consigneConnue } from '../../tactique/individuelles.js';
 import { AXES, AXES_FINS, NEUTRES, consignesDe } from '../../tactique/styles.js';
 
 /** Axes de 0 à 100 ; le style affiché en est déduit, il n'est jamais enregistré. Les réglages fins partent de 50. */
@@ -49,6 +50,9 @@ export const vierge = (formation = '4-3-3') => ({
   banc: [],
   consignes: { ...CONSIGNES },
   tireurs: { penalties: [], coupsFrancs: [], corners: [] },
+  /* joueur → consigne à lui seul ; remplacements prévus : [{ sort, entre, min }] */
+  individuelles: {},
+  prevus: [],
 });
 const PROCHES = {
   DD: ['MD', 'DC'],
@@ -90,7 +94,11 @@ export function normaliser(compo, joueurs) {
   const tireurs = Object.fromEntries(
     Object.keys(base.tireurs).map((k) => [k, (compo?.tireurs?.[k] || []).filter((id) => ids.has(id))]),
   );
-  return { ...base, xi, banc, consignes: lireConsignes(compo?.consignes), tireurs };
+  const individuelles = Object.fromEntries(
+      Object.entries(compo?.individuelles ?? {}).filter(([id, c]) => ids.has(id) && consigneConnue(c)),
+    ),
+    prevus = (compo?.prevus ?? []).filter((x) => xi.includes(x.sort) && banc.includes(x.entre));
+  return { ...base, xi, banc, consignes: lireConsignes(compo?.consignes), tireurs, individuelles, prevus };
 }
 
 const lirePlace = (c, p) => (p.zone === 'xi' ? c.xi[p.i] : c.banc[p.i]) ?? null;

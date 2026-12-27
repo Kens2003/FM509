@@ -2,6 +2,7 @@
  * Source branchée sur la base de données du jeu : fiches réelles des joueurs et des clubs, équipes pour le moteur.
  * Commune à la carrière et à l'aperçu.
  */
+import { avecConsigne, consignesPour } from '../../tactique/individuelles.js';
 import { signature } from '../../tactique/signature.js';
 import { SourceSaison } from './saison.js';
 import * as R from './raccordement.js';
@@ -74,6 +75,16 @@ export class SourceBase extends SourceSaison {
       ...{ choix: null, travail: null },
     };
   }
+  /** Consignes individuelles utiles à ce joueur. */
+  consignesIndividuelles(id) {
+    const f = this.origines.get(id),
+      j = this.joueur(id);
+    if (!f?.caracteristiques || !j?.poste) return [];
+    return consignesPour({
+      ...{ notes: replier(f.caracteristiques), poste: f.profilSportif?.postePrincipal, id },
+      ...{ annee: anneeDe(f.identite?.dateNaissance), acquis: this.monde?.joueurs.get(id)?.habits ?? null },
+    });
+  }
   signature(id) {
     const f = this.origines.get(id),
       j = this.joueur(id);
@@ -122,7 +133,13 @@ export class SourceBase extends SourceSaison {
                 ...{ formation: p.formation, consignes: p.consignes, coach: p.coach },
                 ...{ onze: p.onze.map((x) => ({ poste: x.poste, id: x.j.id })), banc: p.banc.map((j) => j.id) },
               };
-      return equipeDuPlan(tenues[i], plan, fiche, etat);
+      /* une consigne individuelle ne vaut que pour nos joueurs, et seulement pour cette rencontre */
+      const individuelles = i === nous ? (compo.individuelles ?? {}) : {},
+        etatNotre = (id) => {
+          const e = etat(id);
+          return individuelles[id] ? { ...e, acquis: avecConsigne(e.acquis, individuelles[id]) } : e;
+        };
+      return equipeDuPlan(tenues[i], plan, fiche, etatNotre);
     });
   }
   /** Ce qu'il faut pour départager les deux équipes : prolongation, tirs au but, match aller. */

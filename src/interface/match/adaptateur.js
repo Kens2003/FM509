@@ -86,7 +86,16 @@ export function equipeDuPlan(base, plan, ficheDe, etatDe) {
     /* sans choix du plan, le moteur prend le meilleur dans ce geste */
     choisi = (id) => (onzeIds.includes(id) ? nom(id) : null);
   return {
-    ...{ ...base, tireur: nom(tireur), formation, consignes, places, vues, coach: plan.coach ?? null },
+    ...{
+      ...base,
+      tireur: nom(tireur),
+      formation,
+      consignes,
+      places,
+      vues,
+      coach: plan.coach ?? null,
+      prevus: plan.prevus ?? [],
+    },
     tireurs: { pen: nom(tireur), cf: choisi(plan.coupsFrancs), corner: choisi(plan.corners) },
     plan: planMoteur(formation, consignes).plan,
     xi: places.map((p) => fiche(p.id, p.slot, p.poste, { cle: p.cle, rang: p.rang, genre: p.genre })),
@@ -106,6 +115,7 @@ export function planDeCompo(compo, joueurDe) {
     consignes: compo.consignes,
     onze: compo.xi.map((id, i) => ({ poste: postes[i].poste, id })),
     banc: bancDeMatch(compo, joueurDe).map((j) => j.id),
+    prevus: compo.prevus ?? [],
     tireur: premier('penalties'),
     ...{ coupsFrancs: premier('coupsFrancs'), corners: premier('corners') },
   };

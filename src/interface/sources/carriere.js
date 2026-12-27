@@ -32,6 +32,8 @@ import * as E from '../../carriere/recruteur.js';
 import { peutPreSigner } from '../../carriere/regles.js';
 import { signature } from '../../tactique/signature.js';
 import { ageDe, ficheDe } from '../../carriere/joueurs.js';
+import * as echanges from '../../carriere/echanges.js';
+import { notesRecentes } from '../../carriere/presse/faits.js';
 import * as presse from '../../carriere/presse/entretien.js';
 import { motDe } from '../../carriere/presse/relations.js';
 import { repondrePresse } from '../../carriere/vie.js';
@@ -466,6 +468,19 @@ export class SourceCarriere extends SourceBase {
   get enTravail() {
     return this.monde ? H.enTravail(this.monde).map((j) => j.id) : [];
   }
+  /** Ce que le staff dit d'un de nos joueurs, sans rien de ce qui doit rester inconnu. */
+  rapportDuStaff(id) {
+    const m = this.monde,
+      j = m?.joueurs.get(id);
+    if (!j || j.clubId !== m.moi) return null;
+    const l = notesRecentes(m, id, 5),
+      ecart = echanges.ecartTemps(j);
+    return {
+      notes: l,
+      temps: j.matchsEquipe >= 4 ? Math.round((100 * j.minutes) / (90 * j.matchsEquipe)) : null,
+      promesse: ecart < -0.2 ? 'moins' : ecart > 0.2 ? 'plus' : 'conforme',
+    };
+  }
   /** Ce que pense la direction, en mots : jamais de nombre de confiance à l'écran. */
   lireDirection() {
     const m = this.monde,
@@ -604,7 +619,10 @@ export class SourceCarriere extends SourceBase {
       case 'planMatch':
       case 'lire':
       case 'message':
+      case 'evenementVu':
         return null;
+      case 'parler':
+        return echanges.refusEchange(m, x.joueurId);
       case 'avancer': {
         const a = this.arret;
         if (!a) return null;
@@ -692,6 +710,12 @@ export class SourceCarriere extends SourceBase {
         break;
       case 'lire':
         for (const y of m.messages) if (!x.id || y.id === x.id) y.lu = true;
+        break;
+      case 'evenementVu':
+        for (const y of m.messages) if (y.evenement && x.ids?.includes(y.id)) y.evenement.vu = true;
+        break;
+      case 'parler':
+        retour = echanges.parler(m, x.joueurId, x.sujet);
         break;
       case 'message':
         this.repondre(x);

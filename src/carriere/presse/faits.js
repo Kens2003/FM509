@@ -211,6 +211,12 @@ function tableButs(m) {
   BUTS.set(m.saison, { cle, t });
   return t;
 }
+/** Dernières notes d'un joueur dans nos matchs, vingt minutes de jeu au moins. */
+export const notesRecentes = (m, id, n) =>
+  (tableButs(m).get(id) ?? [])
+    .filter((x) => x.minutes >= 20)
+    .slice(-n)
+    .map((x) => x.note);
 const butsDe = (m, id) => (tableButs(m).get(id) ?? []).map((x) => x.buts);
 
 /* ---------- Le prochain match ---------- */
@@ -361,9 +367,10 @@ function desHommes(m, dire) {
   const blesses = eff.filter((j) => j.blessure).length;
   if (blesses >= 5) dire('infirmerie', 7, { n: blesses });
   /* un cadre : longue présence ou statut fort, sans parler d'un capitaine que la base ne donne pas */
+  const [capitaine] = m.clubs.get(m.moi).fiche.sportif?.capitaines ?? [];
   const cadre = eff
     .filter((j) => ageDe(j, m.date) >= 29 && ['icone', 'pilier', 'titulaire'].includes(j.contrat?.statut))
-    .sort((a, b) => b.moy - a.moy || (a.id < b.id ? -1 : 1))[0];
+    .sort((a, b) => (b.id === capitaine) - (a.id === capitaine) || b.moy - a.moy || (a.id < b.id ? -1 : 1))[0];
   if (cadre) {
     const l = (t.get(cadre.id) ?? []).slice(-4);
     if (l.length === 4 && l.every((x) => x.note < 6.4)) dire('cadreConteste', 6, { j: cadre.id });

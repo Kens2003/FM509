@@ -100,7 +100,15 @@ export function creerDirection(camps, { cle = [], enjeu = 0, cumul = null } = {}
       for (const p of T.ps)
         if (!e.postes.has(p.tr.cle))
           e.postes.set(p.tr.cle, placesMoteur(e.formation, T.ps.length).find((x) => x.cle === p.cle)?.poste ?? 'MC');
-      if (!e.coach) return;
+      if (!e.coach) {
+        /* remplacements prévus avant le match : au premier arrêt après la minute choisie, si les deux joueurs y sont */
+        const dus = (e.prevus ?? []).filter((x) => min >= x.min);
+        if (!dus.length) return;
+        e.prevus = e.prevus.filter((x) => min < x.min);
+        const l = dus.filter((x) => T.ps.some((p) => p.tr.cle === x.sort) && T.bench.some((p) => p.tr.cle === x.entre));
+        if (l.length) m.changer(t, l);
+        return;
+      }
       const { max } = m.droits,
         blesses = T.need.filter((p) => T.ps.includes(p)),
         changer = (l) => !m.changer(t, l);
