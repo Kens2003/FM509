@@ -131,6 +131,12 @@ export const Arrets = (Base) =>
       n.kind = p.kind;
       n.cle = p.cle;
       n.rang = p.rang;
+      /* un vrai gardien entre : celui qui dépannait au but reprend la place libérée dans le champ */
+      const d = n.gk && T.ps.find((q) => q.depanne && q !== p);
+      if (d) {
+        for (const k of ['slot', 'kind', 'cle', 'rang']) [n[k], d[k]] = [d[k], n[k]];
+        d.gk = d.depanne = false;
+      } else if (n.slot === 'GK') this.garderLeBut(n);
       n.s.min0 = this.minute();
       T.all.push(n);
       this.removePlayer(p);

@@ -32,6 +32,6 @@ Ajouter un lien : écrire le fait dans `presse/faits.js` avec `dire()`, ou lire 
 
 ## Limites connues
 
-- Le moteur de match a été contrôlé sur cent rencontres (graines 9000 et suivantes) : 2,51 buts, 17,1 tirs, 6,6 cadrés, 56 % de buts sur passe. C'est sous les repères de `CLAUDE.md` (2,85 à 3,10 buts, 24 à 28 tirs) ; trois séries de réglage supplémentaires (3 × 20 matchs) n'ont rien donné de mieux et n'ont pas été gardées. Pousser les joueurs à tirer plus (`shot.base` de 0,056 à 0,068 puis 0,09) monte à 19 puis 20 tirs, mais les occasions perdent en qualité (xG de 2,58 à 1,87) ; multiplier les appels en profondeur (`run`) ne crée pas plus de tirs (17,9). Le frein est l'entrée dans la surface : c'est là qu'il faudra chercher.
+- Le moteur de match tient ses repères : 25,1 tirs et 3,03 buts en moyenne sur 400 rencontres ([mesures](base-de-donnees/moteur.md#résultats-mesurés)). Cent matchs seuls varient encore d'environ ± 0,17 but par le hasard : juger un réglage sur plusieurs centaines.
 - Le calcul rapide, qui joue les autres rencontres, donne 2,91 buts et 69 % de buts sur passe.
 - Le championnat des jeunes est simplifié : douze équipes, sans feuille de match détaillée.

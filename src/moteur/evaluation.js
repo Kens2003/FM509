@@ -1,5 +1,5 @@
 /** Temps de course, danger des zones et xG. */
-import { L, CY, clamp, hyp } from './outils.js';
+import { L, CY, clamp, hyp, smooth } from './outils.js';
 
 /* temps pour qu'un joueur atteigne un point à portée re */
 export function ttr(o, X, Y, re) {
@@ -16,6 +16,10 @@ export function ttr(o, X, Y, re) {
 export function valF(x, y) {
   const d = hyp(L - x, (y - CY) * 1.15);
   return 0.004 + 0.026 * Math.pow(clamp(x, 0, L) / L, 1.3) + 0.29 * Math.exp(-d / 11.5);
+}
+/** La porte de la surface : l'axe et les deux couloirs intérieurs, aux abords puis dans la surface. De 0 à 1. */
+export function porte(x, y) {
+  return smooth(70, 82, x) * (1 - smooth(9, 19, Math.abs(y - CY)));
 }
 /** Part du but encore visible, de 0 (collé à la ligne de fond) à 1 : elle ne pèse que dans les angles très fermés. */
 export function angleOuvert(x, y) {

@@ -121,6 +121,16 @@ export const Contacts = (Base) =>
           }
           return false;
         }
+        /* gardien sorti de sa surface, ballon vif : il le dégage au lieu de le contrôler, sinon il file dans son but */
+        if (p.gk && v > 6) {
+          p.s.inter++;
+          this.T[p.team].s.inter++;
+          bp.from.s.lost++;
+          p.noTouch = this.t + 0.4;
+          this.turnover(p.team);
+          this.clear(p);
+          return true;
+        }
       }
       const q = p.tec / 20,
         diff =

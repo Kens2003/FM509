@@ -6,6 +6,9 @@ import { REMPLACEMENTS, appliquerDelta, mieuxRanger, relire, remplacements } fro
 import { aptitudeAu, familiarite, redistribuer } from './onze.js';
 import { placesMoteur, planMoteur } from './terrain.js';
 
+/** Qui sort, dans l'ordre, pour laisser entrer un gardien après l'exclusion du premier. */
+const SACRIFIES = ['MOC', 'AG', 'AD', 'BU', 'MC', 'MG', 'MD', 'MDC'];
+
 /** Associe des joueurs déjà choisis aux places du moteur : rend les places avec l'identifiant de chacun. */
 export function placer(joueurs, formation) {
   const l = redistribuer(joueurs, formation),
@@ -86,6 +89,12 @@ export function creerDirection(camps, { cle = [], enjeu = 0, cumul = null } = {}
         ecart = m.score[t] - m.score[1 - t] + (cumul ? (t ? -1 : 1) * (cumul[0] - cumul[1]) : 0);
       if (T.ps.length < e.hommes) {
         e.hommes = T.ps.length;
+        /* gardien exclu : l'entraîneur sacrifie un joueur offensif pour faire entrer son remplaçant */
+        const but = T.bench.find((p) => p.gk);
+        if (e.coach && but && !T.ps.some((p) => p.gk)) {
+          const x = SACRIFIES.map((k) => T.ps.find((p) => e.postes.get(p.tr.cle) === k)).find(Boolean) ?? T.ps.at(-1);
+          m.changer(t, [{ sort: x.tr.cle, entre: but.tr.cle }]);
+        }
         /* à dix, l'entraîneur garde son système ou prend le voisin où ses hommes restants se rangent le mieux */
         const f = e.coach
           ? mieuxRanger(
@@ -98,7 +107,7 @@ export function creerDirection(camps, { cle = [], enjeu = 0, cumul = null } = {}
       }
       /* un remplaçant prend le poste de celui qu'il remplace */
       for (const p of T.ps)
-        if (!e.postes.has(p.tr.cle))
+        if (!e.postes.has(p.tr.cle) || (e.postes.get(p.tr.cle) === 'G') !== p.gk)
           e.postes.set(p.tr.cle, placesMoteur(e.formation, T.ps.length).find((x) => x.cle === p.cle)?.poste ?? 'MC');
       if (!e.coach) {
         /* remplacements prévus avant le match : au premier arrêt après la minute choisie, si les deux joueurs y sont */

@@ -21,8 +21,8 @@
 
 - [x] Centre de formation, temps de jeu, prêts détaillés, mandats, demandes à la direction, pronostics ([liens](systemes-lies.md))
 - [x] Trophées de fin de saison, chiffres de la saison, résultat rapide animé
+- [x] Entrée dans la surface : 25 tirs et 3 buts par match, sans perdre la possession logique ni les buts des milieux ([mesures](base-de-donnees/moteur.md))
 
 ## À faire
 
-- [ ] Moteur : revenir à 24 tirs et 2,85 buts par match sans perdre la possession logique ni les buts des milieux
 - [ ] Identités fictives, à la toute fin du développement

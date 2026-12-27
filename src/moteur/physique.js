@@ -112,7 +112,11 @@ export const Physique = (Base) =>
         0,
         1,
       );
-      p.st = clamp(p.st - ((dt * 3) / 5400) * (0.62 - p.end * 0.017) * (0.6 + q * 1.3), 0.2, 1);
+      p.st = clamp(
+        p.st - ((dt * C.time.chrono) / C.time.sim / 5400) * (0.62 - p.end * 0.017) * (0.6 + q * 1.3),
+        0.2,
+        1,
+      );
       const h = p.h[(p.hi = (p.hi + 1) % 8)] || (p.h[p.hi] = {});
       h.x = p.x;
       h.y = p.y;

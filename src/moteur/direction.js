@@ -67,8 +67,12 @@ export const Direction = (Base) =>
           neuf = { off: {}, def: {} };
         for (const x of places) {
           const p = T.ps.find((q) => q.tr.cle === x.id);
-          if (!p || p.gk) continue;
+          if (!p || (p.gk && p.slot === 'GK')) continue;
           Object.assign(p, { cle: x.cle, slot: x.slot, rang: x.rang, kind: x.genre ?? KIND[x.slot] });
+          if (x.slot === 'GK') {
+            this.garderLeBut(p);
+            continue;
+          }
           /* chacun part de son ancien repère, puis glisse vers le nouveau */
           const [o, d] = avant.get(x.id);
           neuf.off[x.cle] = [...o];
@@ -83,6 +87,11 @@ export const Direction = (Base) =>
         this.ev('forme', texte ?? `${T.name} passe en ${formation}`, t);
         this.events.at(-1).formation = formation;
       }
+    }
+    /** Un joueur de champ enfile les gants quand il n'y a plus de gardien : il fait ce qu'il peut. */
+    garderLeBut(p) {
+      if (p.gk) return;
+      Object.assign(p, { gk: true, depanne: true, ref: 6, sor: 6 });
     }
     ordonner(ordre) {
       const o = { pas: this.pas, ordre };

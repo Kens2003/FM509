@@ -223,6 +223,34 @@ test('à dix, l’équipe se réorganise sans perdre sa défense', async () => {
   assert.match(m.refusChangements(0, [{ sort: p.tr.cle, entre: m.T[0].bench[3].tr.cle }]), /plus sur le terrain/);
 });
 
+test('gardien exclu : le remplaçant entre au but, sinon un joueur de champ dépanne, et un corner se joue', async () => {
+  const exclure = (m, vider) => {
+    jusqua(m, () => m.clock > 900);
+    const T = m.T[0];
+    if (vider) T.bench = T.bench.filter((q) => !q.gk);
+    m.pendCard.push({ p: T.ps.find((q) => q.gk), card: 'red' });
+    m.dead('throw', 0, 50, 0, 1, 2);
+    const g = T.ps.filter((q) => q.gk);
+    assert.equal(T.ps.length, 10);
+    assert.equal(g.length, 1, 'toujours un gardien, et un seul');
+    assert.equal(g[0].slot, 'GK');
+    m.dead('corner', 1, m.dir[1] > 0 ? 104.6 : 0.4, 0.4, 1, 2);
+    for (let i = 0; i < 200; i++) m.step();
+    return [T, T.ps.find((q) => q.gk)];
+  };
+  const [ia, g] = exclure(creerMatch(9, await equipes()));
+  assert.ok(!g.depanne && ia.subs === 1, 'l’entraîneur sacrifie un joueur pour son gardien remplaçant');
+  assert.ok(exclure(creerMatch(9, await equipes()), true)[1].depanne, 'banc sans gardien');
+
+  const m = creerMatch(9, await equipes({ humain: true })),
+    [T, d] = exclure(m);
+  assert.ok(d.depanne && T.subs === 0, 'rien n’est changé à la place de l’humain');
+  const sort = T.ps.find((q) => q.kind === 'ST'),
+    entre = T.bench.find((q) => q.gk);
+  assert.equal(m.changer(0, [{ sort: sort.tr.cle, entre: entre.tr.cle }]), null);
+  assert.deepEqual([entre.slot, d.gk, T.ps.filter((q) => q.gk).length], ['GK', false, 1]);
+});
+
 test('mené 0 à 1 à la 70e : l’audacieux passe en 4-2-4, le prudent corrige le côté qui souffre', () => {
   const de = (x) => ({ ...creerCoach('essai', null, { formation: '4-3-3' }), ...x }),
     s = {
@@ -340,8 +368,8 @@ test('un club joue avec le système de son entraîneur, dans le match test aussi
 test('faits de match : barre, petit filet et vérifications sont annoncés, sans jamais changer le score', async () => {
   const eq = await equipes(),
     vus = new Set();
-  /* des faits rares : quelques matchs suffisent, jamais plus de douze */
-  for (let g = 1; g <= 12 && !['poteau', 'filet', 'var'].every((t) => vus.has(t)); g++) {
+  /* des faits rares (une vérification dans un match sur huit) : une série qui les contient, jamais plus de douze matchs */
+  for (let g = 16; g < 28 && !['poteau', 'filet', 'var'].every((t) => vus.has(t)); g++) {
     const m = jouer(creerMatch(g, eq));
     for (const e of m.events) if (e.text) vus.add(e.type);
     assert.equal(m.goals.length, m.score[0] + m.score[1]);

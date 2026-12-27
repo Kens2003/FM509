@@ -128,7 +128,7 @@ export const Courses = (Base) =>
         }
       }
       /* milieu qui se projette */
-      if (cnt('box') < (T.nx > 78 && T.siege > 0.6 ? 2 : 1) && this.t > T.nextBox && T.nx > 64) {
+      if (cnt('box') < (T.nx > C.run.deuxieme && T.siege > C.run.siege ? 2 : 1) && this.t > T.nextBox && T.nx > 64) {
         let best = null,
           bw = 0.36;
         for (const p of T.ps) {
@@ -142,7 +142,7 @@ export const Courses = (Base) =>
         }
         if (best) {
           add(best, 'box', 4, { y: CY + (R() < 0.5 ? -1 : 1) * (2 + R() * 6) });
-          T.nextBox = this.t + 3.5 + R() * 3.5;
+          T.nextBox = this.t + C.run.boxGap * (1 + R());
         }
       }
     }

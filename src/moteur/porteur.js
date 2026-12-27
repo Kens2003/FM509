@@ -2,7 +2,7 @@
 import { CONFIG as C } from './config.js';
 import { L, W, CY, clamp, lerp, hyp, smooth, angDiff, hash01, segDist } from './outils.js';
 import { groundV0 } from './ballon.js';
-import { angleOuvert, ttr, valF, xgF } from './evaluation.js';
+import { angleOuvert, porte, ttr, valF, xgF } from './evaluation.js';
 
 export const Porteur = (Base) =>
   class extends Base {
@@ -180,7 +180,8 @@ export const Porteur = (Base) =>
         cnt = this.t < T.counter;
       const side = V.op.filter((o) => !o.gk && o.y < CY === y < CY).length >= 6;
       const note = (P, vx, vy, suite, lx, ly, kk) =>
-        P * (kk + valF(vx, vy) + SU * suite) - (1 - P) * (C.value.lossKeep + valF(L - lx, ly));
+        P * (kk + valF(vx, vy) + SU * suite + C.value.entree * porte(vx, vy)) -
+        (1 - P) * (C.value.lossKeep + valF(L - lx, ly));
       for (const m of V.ma) {
         const D = hyp(m.x - x, m.y - y);
         if (!p.dice.vision && D > 24 && hash01(p.dice.s, m.id) < 0.5) continue;
@@ -234,7 +235,7 @@ export const Porteur = (Base) =>
         else if (D > 28) mul *= e.long * (1 + F.long * domine);
         if (fw > 5) mul *= (T.plan.avant || 1) * (1 + C.usure.avant * T.usure) * e.avant;
         else if (fw < 0) mul *= (1 - C.usure.arriere * T.usure) * (1 - F.retour * domine) * e.recycle;
-        if (chaud) mul *= 1.12;
+        if (chaud) mul *= C.pass.chaud;
         if (eclair && fw > 6) mul *= 1.25;
         if (this.lastPass && this.lastPass.to === p) {
           if (D < 14 && fw < 2) mul *= (p.n.lay || 1) * e.remise;
@@ -273,7 +274,7 @@ export const Porteur = (Base) =>
         if (simple) continue;
         const rn = tok && tok.type !== 'drop';
         /* le milieu qui arrive lancé dans la surface est souvent oublié : on le cherche */
-        if (tok) mul *= tok.type === 'box' ? 1.38 : 1.06;
+        if (tok) mul *= tok.type === 'box' ? C.run.vu : 1.06;
         if (
           (rn && (tok.type === 'depth' || tok.type === 'wing')) ||
           (cnt && ['ST', 'W'].includes(m.q.kind) && m.vx > 2)
@@ -352,10 +353,12 @@ export const Porteur = (Base) =>
           n -= C.shot.base * (1 - ouvert);
           /* une équipe qui tient le ballon ne gâche pas une attaque placée sur un tir bouché */
           if (val < 0.07) n -= 0.004 * maitrise;
-          if (g > 16 && cone < 1 && ['CM', 'AM', 'DM'].includes(p.kind)) n += 0.01;
+          if (g > 16 && cone < 1 && ['CM', 'AM', 'DM'].includes(p.kind)) n += C.shot.milieu;
           if (eclair && g > 16 && cone < 1.7) n += 0.022;
+          /* laissé libre face au but à l'entrée de la surface, il tente sa chance */
+          if (g > 15 && g < 27 && cone < 1.7 && Math.abs(y - CY) < 15) n += C.shot.libre * (1 - pr) * (1 - cone / 3);
           /* un partenaire nettement mieux placé, vu et accessible : le tir perd de son attrait */
-          if (!eclair && this.mieuxPlace(V, val)) n *= 0.84;
+          if (!eclair && this.mieuxPlace(V, val)) n *= C.shot.attendre;
           if (n > 0) n *= e.tirer * (val < 0.12 ? 1 - e.attente : 1) * (seul ? 1 - e.contourne * 0.3 : 1);
           S.push({
             type: 'shot',

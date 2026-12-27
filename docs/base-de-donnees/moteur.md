@@ -83,6 +83,29 @@ Campagne du 27 décembre 2026 après l'ajout des gestes, du mauvais pied et des 
 
 Buteurs : avant-centre 47 %, ailiers 40 %, milieux 11 %, défenseurs 2 %. Restent sous la cible : les buts des milieux, la part de buts venus d'une passe (28 sur 59) et les corners (5,8).
 
+Campagne du 27 décembre 2026 après le travail sur l'entrée dans la surface : 400 matchs neufs entre clubs, en deux séries de 200.
+
+| Mesure                                | Avant (100 matchs) |          400 matchs | Visé                 |
+| ------------------------------------- | -----------------: | ------------------: | -------------------- |
+| Tirs                                  |               17,1 |                25,1 | 24 à 28              |
+| Tirs cadrés                           |                6,6 |                 9,1 | un tiers des tirs    |
+| Buts                                  |               2,51 | 3,03 (3,06 et 3,00) | 2,85 à 3,10          |
+| Buts venus d'une passe                |               56 % |                59 % |                      |
+| Buts des milieux                      |                    |                22 % |                      |
+| Passes réussies                       |                    |        86 % sur 473 | 76 à 90 %, 330 à 500 |
+| Fautes                                |                    |                16,3 | 9 à 18               |
+| Possession de Getafe face à Barcelona |                    |                39 % |                      |
+
+Ce qui a changé :
+
+- `value.entree` et `porte()` : l'axe et les couloirs intérieurs, aux abords de la surface, attirent le porteur. Des attaques s'arrêtaient à 25 mètres sans tir.
+- `shot.libre`, `shot.milieu`, `run.boxGap` : un joueur laissé libre à l'entrée tente sa chance, les milieux arrivent plus souvent dans la surface.
+- `time.chrono` passe de 4,5 à 3,75 : un match contient environ 20 % de jeu en plus (38 minutes simulées au lieu de 31,5). La fatigue suit le chronomètre, elle est donc la même à la 90e.
+- Un gardien sorti dégage un ballon vif au lieu de le toucher et de le laisser rouler dans son but : 0,29 but contre son camp par match auparavant, 0,04 après (80 matchs).
+- Gardien exclu : l'entraîneur fait entrer son remplaçant à la place d'un joueur offensif. Sans gardien sur le banc, ou tant que l'humain n'a rien décidé, un joueur de champ garde le but. L'équipe jouait auparavant sans gardien, et un corner arrêtait le match.
+
+France – Brésil, plus fermé, se contrôle à part avec `npm run simuler -- 10`.
+
 ### Possession
 
 Une équipe qui n'avançait pas pouvait garder le ballon derrière sans limite, face à un seul joueur au pressing. Les formations sans ailiers (cinq défenseurs, losange, 4-3-2-1) en profitaient le plus : 61 à 70 % à effectif égal. `usure` (`src/moteur/config.js`) mesure cette possession stérile. Passé la patience du plan, le porteur cherche davantage vers l'avant et l'adversaire sort à deux. Une équipe plus technique que l'autre tient plus longtemps. À effectif égal, les quinze formations se situent maintenant entre 35 et 53 % ; le 4-2-4, qui saute le milieu, est le plus bas. Les vingt-trois systèmes ajoutés ensuite vont de 42 à 54 % (Barcelona contre le Paris Saint-Germain en 4-3-3, deux matchs chacun).

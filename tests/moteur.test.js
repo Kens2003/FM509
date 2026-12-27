@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match } from '../src/moteur/match.js';
+import { porte } from '../src/moteur/evaluation.js';
 import { FRANCE } from '../src/donnees/equipes/france.js';
 import { BRESIL } from '../src/donnees/equipes/bresil.js';
 
@@ -60,6 +61,22 @@ test('un ballon repoussé efface la dernière passe', () => {
   m.lastPass = { from: a, to: b, t: m.t };
   m.repousser(0);
   assert.equal(m.lastPass, null);
+});
+test('un gardien sorti dégage un ballon vif au lieu de le laisser filer dans son but', () => {
+  const m = new Match(1);
+  while (m.clock < 60) m.step();
+  const g = m.T[0].ps.find((p) => p.gk),
+    s = m.dir[0];
+  Object.assign(g, { x: m.fx(0, 24), y: 34, noTouch: 0, face: s > 0 ? 0 : Math.PI });
+  Object.assign(m.b, { x: g.x, y: 34, z: 0.3, vx: -s * 13, vy: 0, vz: 0, owner: null, held: false, off: null });
+  m.b.pass = { team: 1, from: m.T[1].ps[5], to: m.T[1].ps[9], kind: 'deep' };
+  m.R = () => 0.5;
+  assert.equal(m.control(g, 0.3, 13), true);
+  assert.ok(m.b.vx * s > 5, 'le ballon repart vers l’avant');
+});
+test('la porte de la surface : dans l’axe et à l’approche, pas sur l’aile ni au milieu du terrain', () => {
+  assert.ok(porte(85, 34) > 0.95 && porte(85, 28) > 0.9);
+  assert.ok(porte(85, 6) < 0.05 && porte(60, 34) < 0.05);
 });
 test('le mauvais pied coûte d’autant plus cher qu’il est faible', () => {
   const m = new Match(1),
