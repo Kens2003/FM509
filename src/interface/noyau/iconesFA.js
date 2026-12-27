@@ -78,6 +78,7 @@ export {
   faMinus,
   faMugHot,
   faPalette,
+  faPause,
   faPaperPlane,
   faPen,
   faPeopleGroup,

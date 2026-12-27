@@ -5,6 +5,7 @@ import { nombre, pluriel, signe } from '../noyau/format.js';
 import { ecusson, maillot, drapeau, nomPays, trace, trophee } from '../composants/dessins.js';
 import {
   carte,
+  lienJoueur,
   vide,
   fiche,
   onglets,
@@ -37,6 +38,7 @@ export function club(ctx) {
     cl = comp && s.classement(comp.id)?.find((x) => x.clubId === c.id),
     C = COLONNES(s),
     titres = s.palmares.filter((p) => p.clubId === c.id),
+    prix = s.prixDuClub?.(c.id) ?? [],
     connus = c.titres?.(s.date) ?? null,
     nb = connus ? connus.reduce((t, x) => t + x.saisons.length, 0) : titres.length,
     st = s.statsClub(c.id),
@@ -110,11 +112,13 @@ export function club(ctx) {
         ? h`<div class="chiffres">${chiffre('Matchs', st.mj)}${chiffre('Bilan', `${st.v} V ${st.n} N ${st.d} D`)}${chiffre('Buts pour', st.bp)}${chiffre('Buts contre', st.bc)}${chiffre('Différence', signe(st.bp - st.bc))}${chiffre('Matchs sans but encaissé', st.inviole)}${chiffre('Possession moyenne', st.possession, { suffixe: ' %' })}${chiffre('Tirs par match', st.tirs / st.mj, { dec: 1 })}</div>`
         : vide('faChartSimple', 'Aucun match joué cette saison.'),
     palmares: () =>
-      connus?.length
-        ? h`<div class="vitrine">${connus.map((t) => h`<div class="carte titre-gagne">${trophee('coupe', 72)}<b>${t.nom}</b><small>${pluriel(t.saisons.length, 'titre')} · dernier : ${t.saisons.at(-1)}</small></div>`)}</div>`
-        : titres.length
-          ? h`<div class="vitrine">${titres.map((p) => h`<a class="carte titre-gagne" href="${lien('competition/' + p.comp + '?onglet=historique')}">${trophee(s.competition(p.comp).type, 72)}<b>${s.competition(p.comp).nom}</b><small>${p.saison}</small></a>`)}</div>`
-          : vide('faTrophy', 'Aucun titre enregistré.'),
+      h`${
+        connus?.length
+          ? h`<div class="vitrine">${connus.map((t) => h`<div class="carte titre-gagne">${trophee('coupe', 72)}<b>${t.nom}</b><small>${pluriel(t.saisons.length, 'titre')} · dernier : ${t.saisons.at(-1)}</small></div>`)}</div>`
+          : titres.length
+            ? h`<div class="vitrine">${titres.map((p) => h`<a class="carte titre-gagne" href="${lien('competition/' + p.comp + '?onglet=historique')}">${trophee(s.competition(p.comp).type, 72)}<b>${s.competition(p.comp).nom}</b><small>${p.saison}</small></a>`)}</div>`
+            : vide('faTrophy', 'Aucun titre enregistré.')
+      }${prix.length > 0 && carte('Ballon d’or', h`<ul class="simple">${prix.map((x) => h`<li>${lienJoueur(s.joueur(x.joueurId))}<span>${x.prix}</span><small>${x.saison}</small></li>`)}</ul>`, { ic: 'faMedal' })}`,
   };
   return {
     titre: c.nom,

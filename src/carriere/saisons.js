@@ -23,6 +23,7 @@ import { nouvelExercice, rejoindreDivision } from './finances.js';
 import { bilanEntraineurs } from './banc.js';
 import { fixerObjectifs } from './objectifs.js';
 import * as vie from './vie.js';
+import * as ballonOr from './recompenses/ballonOr.js';
 
 export const PREMIER_JEUNE = 50000001;
 const saisonDe = (a) => `${a}-${a + 1}`;
@@ -367,6 +368,7 @@ export function changerDeSaison(m) {
   bilanEntraineurs(m, finals);
   archive.mouvements = mv;
   m.archives.push(archive);
+  ballonOr.cloturer(m, { montent: mv.montent });
   vie.finSaison(m, archive);
   for (const [ligue, l] of Object.entries(finals))
     if (m.base.championnats.get(ligue).niveau === 1) for (const c of clauses.titre(m, l[0])) vie.clausePayee(m, c);

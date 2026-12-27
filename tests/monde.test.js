@@ -225,3 +225,30 @@ test('repos : 59 heures déplacé, 60 accepté, 72 visé', () => {
   espacer(l, { deplacer: (m, date, heure) => Object.assign(m, { date, heure }) });
   assert.equal(exceptions(l, 72).length, 0);
 });
+
+test('Ballon d’or : la vraie saison donne trente nommés de postes variés, relus à l’identique', () => {
+  const { m } = r,
+    [prix] = m.recompenses,
+    copie = new Monde({ ...donnees, etat: JSON.parse(JSON.stringify(m.enregistrer())) });
+  assert.equal(m.recompenses.length, 1);
+  assert.equal(prix.saison, '2026-2027');
+  assert.equal(prix.etat, 'prepare');
+  assert.equal(new Set(prix.nommes.map((n) => n.id)).size, 30);
+  assert.ok(prix.nommes.every((n) => !m.joueurs.get(n.id).fictif && n.faits.minutes >= 900 && n.merite > 0));
+  assert.ok(new Set(prix.nommes.map((n) => n.poste)).size >= 7);
+  assert.ok(prix.nommes.some((n) => ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB'].includes(n.poste)));
+  /* chiffres contrôlés sur l'archive de la saison */
+  for (const n of prix.nommes.slice(0, 5)) {
+    const l = m.archives.at(-1).joueurs[n.id];
+    assert.equal(
+      l.reduce((s, x) => s + x[4], 0),
+      n.faits.buts,
+    );
+    assert.equal(
+      l.reduce((s, x) => s + x[3], 0),
+      n.faits.minutes,
+    );
+  }
+  assert.deepEqual(copie.recompenses, m.recompenses);
+  assert.ok(JSON.stringify(prix).length < 40_000, 'une édition reste légère');
+});

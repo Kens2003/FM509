@@ -34,6 +34,7 @@ import { fixerObjectifs } from './objectifs.js';
 import { controler, horizon, peutEnregistrer } from './regles.js';
 import * as negociations from './negociations.js';
 import * as vie from './vie.js';
+import * as ballonOr from './recompenses/ballonOr.js';
 import { banc } from './banc.js';
 import * as entrainement from './entrainement.js';
 import * as personnel from './personnel.js';
@@ -95,6 +96,8 @@ export class Monde {
     this.clauses = structuredClone(etat?.clauses ?? []);
     this.memoires = structuredClone(etat?.memoires ?? {});
     this.pourparlers = structuredClone(etat?.pourparlers ?? {});
+    /* éditions du Ballon d'or : une ancienne sauvegarde commence à la prochaine saison achevée */
+    this.recompenses = ballonOr.lirePrix(etat?.recompenses);
     this.ancienne = ancienne;
     this.fiches = new Map();
     this.peupler(contrats, etat);
@@ -543,6 +546,7 @@ export class Monde {
     jourDeMarche(this);
     negociations.jour(this);
     banc(this);
+    ballonOr.jour(this);
     vie.jour(this);
   }
   /** Clôture du mois. Le club dirigé garde le détail, avec son staff et sa billetterie match par match. */
@@ -806,6 +810,7 @@ export class Monde {
         clauses: this.clauses,
         memoires: this.memoires,
         pourparlers: this.pourparlers,
+        recompenses: this.recompenses,
         divisions: this.divisions,
         clubs,
         joueurs,

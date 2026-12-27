@@ -15,6 +15,7 @@ import { finances } from './finances.js';
 import { personnel, staff } from './personnel.js';
 import { competitions, competition } from './competitions.js';
 import { monde, article, palmares } from './monde.js';
+import { ballonDor } from './ballonDor.js';
 import { chiffres } from './chiffres.js';
 import { manager, bilan, celebration, saisonSuivante } from './saison.js';
 import { jourDeMatch, direct, final, rapport, pageAmical } from './match.js';
@@ -52,6 +53,7 @@ export const PAGES = {
   competition,
   article,
   palmares,
+  'ballon-dor': ballonDor,
   manager,
   bilan,
   celebration,

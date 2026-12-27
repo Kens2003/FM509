@@ -231,6 +231,12 @@ export const trophee = (type = 'coupe', taille = 64) =>
       : '<path d="M18 6h28v16q0 15-14 15T18 22Z" fill="#ffe3d8" stroke="#111" stroke-width="2.400"/><path d="M18 11H8q0 14 12 15M46 11h10q0 14-12 15" fill="none" stroke="#111" stroke-width="2.400"/><path d="M32 37v11" stroke="#111" stroke-width="4"/><path d="M25 14v9q1 5 4 7" fill="none" stroke="#ff4000" stroke-width="3" stroke-linecap="round"/><path d="M20 58q0-9 12-9t12 9Z" fill="#111"/>',
   )}</svg>`;
 
+/** Trophée du Ballon d'or : dessin original, un ballon doré sur son socle. */
+export const ballonOr = (taille = 96) =>
+  h`<svg class="ballon-or" width="${taille}" height="${taille}" viewBox="0 0 96 96" aria-hidden="true">${brut(
+    '<defs><radialGradient id="bo-or" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fbeab8"/><stop offset=".5" stop-color="#d9b25a"/><stop offset="1" stop-color="#9a6f1c"/></radialGradient></defs><path d="M27 88l7-15q14-8 28 0l7 15Z" fill="#111"/><path d="M31 80h34" stroke="#d9b25a" stroke-width="2"/><circle cx="48" cy="40" r="33" fill="url(#bo-or)"/><g fill="none" stroke="#7a5710" stroke-width="1.800" stroke-linejoin="round"><path d="M48 27l12 9-4.500 14h-15L36 36Z" fill="#c1953a"/><path d="M48 27V13M60 36l13-6M55.500 50l9 12M40.500 50l-9 12M36 36l-13-6M48 13l-13-3M48 13l13-3M73 30l6 9M73 30l-4-12M23 30l-6 9M23 30l4-12M64.500 62L60 71M64.500 62l12-6M31.500 62L36 71M31.500 62l-12-6"/></g><path d="M27 27q6-11 17-13" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".65"/>',
+  )}</svg>`;
+
 /** Terrain vertical, but adverse en haut. Repère 68 × 105. */
 export const LIGNES = brut(
   '<g fill="none" stroke="currentColor" stroke-width=".45"><rect x="2" y="2" width="64" height="101" rx=".6"/><path d="M2 52.500h64M15.500 2v15h37V2M25.500 2v5.500h17V2M15.500 103V88h37v15M25.500 103v-5.500h17v5.500"/><circle cx="34" cy="52.500" r="8.600"/><path d="M27 17q7 5.500 14 0M27 88q7-5.500 14 0"/></g><g fill="currentColor"><circle cx="34" cy="52.500" r=".7"/><circle cx="34" cy="12.500" r=".6"/><circle cx="34" cy="92.500" r=".6"/></g>',

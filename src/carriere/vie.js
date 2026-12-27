@@ -19,7 +19,7 @@ export function poster(m, x) {
   if (m.messages.length > MAX_MESSAGES) m.messages.length = MAX_MESSAGES;
   return id;
 }
-function publier(m, x) {
+export function publier(m, x) {
   m.articles.unshift({ id: `art${++m.compteur}`, date: m.date, clubs: [], joueurs: [], ...x });
   if (m.articles.length > MAX_ARTICLES) m.articles.length = MAX_ARTICLES;
 }

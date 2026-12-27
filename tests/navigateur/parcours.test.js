@@ -6,6 +6,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, createServer, preview } from 'vite';
+import { CLUB, passerUnJour, preparer } from '../../outils/saisonControle.js';
+import { Monde } from '../../src/carriere/monde.js';
+import { changerDeSaison, saisonFinie } from '../../src/carriere/saisons.js';
 
 let serveur, navigateur, base;
 before(async () => {
@@ -622,6 +625,142 @@ describe('parcours', { concurrency: 4 }, () => {
       if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/finances.png`, fullPage: true });
       await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
     }));
+
+  test(
+    'Ballon d’or : nommés, cérémonie pas à pas, reprise, classement et éditions passées',
+    { timeout: 120000 },
+    async () => {
+      /* une vraie saison jouée hors écran, puis une sauvegarde prise en octobre */
+      const m = new Monde({ ...(await preparer()), graine: 509, date: '2026-07-01', moi: CLUB });
+      while (!saisonFinie(m) || m.date < '2027-07-01') passerUnJour(m);
+      changerDeSaison(m);
+      while (m.date < '2027-10-24') passerUnJour(m);
+      const [r] = m.recompenses;
+      assert.equal(r.etat, 'nommes');
+      /* une édition plus ancienne, fabriquée pour ce test */
+      m.recompenses.unshift({
+        ...structuredClone(r),
+        ...{ annee: 2025, saison: '2025-2026', etat: 'archive', etape: 14 },
+        classement: r.nommes.map((n, i) => ({
+          id: n.id,
+          position: i + 1,
+          points: 900 - i * 30,
+          premieres: i ? 0 : 100,
+        })),
+      });
+      const sauvegarde = JSON.stringify({
+        ...{ format: 'fm509-carriere', version: 3, id: 'essai-prix', nom: 'Carrière de Alex Test' },
+        manager: { nom: 'Alex Test', nationalite: 'FRA', age: 40 },
+        ...{
+          clubId: CLUB,
+          clubNom: 'Barcelona',
+          date: m.date,
+          saison: '2027-2028',
+          creeLe: 1,
+          sauveLe: 2,
+          tempsJeu: 1,
+        },
+        donnees: { monde: m.enregistrer() },
+      });
+      await ouvrir('#/menu', {}, async (p) => {
+        p.setDefaultTimeout(30000);
+        const photo = (nom) =>
+          process.env.CAPTURES && p.screenshot({ path: `${process.env.CAPTURES}/${nom}.png`, fullPage: true });
+        await p.evaluate(async (t) => {
+          const { importer } = await import('/src/interface/noyau/sauvegardes.js');
+          importer(t);
+        }, sauvegarde);
+        await aller(p, '#/continuer');
+        await p
+          .getByRole('button', { name: /Continuer|Reprendre|Ouvrir/ })
+          .first()
+          .click();
+        await p.locator('.coquille').waitFor();
+        await aller(p, '#/carriere/monde');
+        await p.locator('.bo-bandeau').click();
+        assert.equal(await p.locator('.bo-nommes li').count(), 30);
+        assert.equal(await p.locator('.bo-rang').count(), 0);
+        const noms = (await p.locator('.bo-nommes li b').allInnerTexts()).map((x) => x.trim());
+        assert.deepEqual(
+          noms,
+          [...noms].sort((a, b) => a.localeCompare(b, 'fr')),
+        );
+        await photo('ballon-or-nommes');
+        await aller(p, '#/carriere/ballon-dor/2026/ceremonie');
+        await p.locator('.bo-nommes').waitFor();
+        /* le temps avance jusqu'à la cérémonie */
+        await p.evaluate(async () => {
+          const { carriereOuverte } = await import('/src/interface/noyau/session.js');
+          const s = carriereOuverte();
+          while (s.monde.date < '2027-10-26') {
+            const x = s.matchDuJour;
+            if (x) s.monde.simuler(x);
+            s.monde.jour();
+          }
+          s.synchroniser();
+          s.garder();
+        });
+        await aller(p, '#/carriere/ballon-dor');
+        await p.getByRole('link', { name: 'Voir la cérémonie' }).click();
+        const suivant = p.getByRole('button', { name: 'Continuer', exact: true }).last();
+        await p.getByText('Excellence individuelle').waitFor();
+        await photo('ballon-or-ouverture');
+        await suivant.click();
+        await p.getByRole('heading', { name: 'De la 30e à la 26e place' }).waitFor();
+        assert.equal(await p.locator('.bo-rang').count(), 5);
+        await p.keyboard.press('ArrowRight');
+        await p.getByRole('heading', { name: 'De la 25e à la 21e place' }).waitFor();
+        assert.equal(await p.locator('.bo-rang').count(), 10);
+        /* rechargement au milieu : même étape */
+        await p.evaluate(async () => (await import('/src/interface/noyau/stockage.js')).ecrituresFinies());
+        await p.reload();
+        await p.getByRole('heading', { name: 'De la 25e à la 21e place' }).waitFor();
+        for (const t of [
+          'De la 20e à la 16e place',
+          'De la 15e à la 11e place',
+          ...[10, 9, 8, 7, 6, 5, 4].map((n) => `${n}e place`),
+        ]) {
+          await suivant.click();
+          await p.getByRole('heading', { name: t, exact: true }).waitFor();
+        }
+        assert.equal(await p.locator('.bo-rang').count(), 27);
+        await photo('ballon-or-rangs');
+        assert.equal(await p.getByRole('link', { name: 'Voir le classement intégral' }).count(), 0);
+        await suivant.click();
+        await p.getByRole('heading', { name: 'IL N’EN RESTE QUE TROIS' }).waitFor();
+        assert.equal(await p.locator('.bo-finaliste').count(), 3);
+        assert.doesNotMatch(await p.locator('.bo-scene').innerText(), /points|1er/);
+        await photo('ballon-or-trois');
+        await suivant.click();
+        const laureat = (await p.locator('.bo-remise h1').innerText()).trim();
+        await photo('ballon-or-laureat');
+        await p.getByRole('button', { name: 'Précédent', exact: true }).click();
+        await p.getByRole('heading', { name: 'IL N’EN RESTE QUE TROIS' }).waitFor();
+        await suivant.click();
+        await suivant.click();
+        await p.getByRole('heading', { name: 'Le podium' }).waitFor();
+        await p.getByRole('link', { name: 'Voir le classement intégral' }).click();
+        assert.equal(await p.locator('.bo-rang').count(), 30);
+        assert.equal((await p.locator('.bo-rang b').first().innerText()).trim(), laureat);
+        await photo('ballon-or-classement');
+        for (const largeur of [390, 320]) {
+          await p.setViewportSize({ width: largeur, height: 760 });
+          await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
+          await photo(`ballon-or-${largeur}`);
+        }
+        await aller(p, '#/carriere/ballon-dor/2026/ceremonie?etape=13');
+        await p.locator('.bo-remise').waitFor();
+        await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
+        await photo('ballon-or-320-laureat');
+        await aller(p, '#/carriere/ballon-dor/2025');
+        await p.getByText('Lauréat de la saison 2025-2026').waitFor();
+        await aller(p, '#/carriere/palmares?onglet=prix');
+        assert.equal(await p.locator('.vitrine .titre-gagne').count(), 2);
+        await aller(p, '#/carriere/monde');
+        await p.getByText(`${laureat} remporte le Ballon d’or`).first().waitFor();
+      });
+    },
+  );
 
   test('base illisible : le jeu le dit et permet de réessayer', async () => {
     const contexte = await navigateur.newContext(),

@@ -3,7 +3,7 @@ import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
 import { date, euros, nombre, ordinal, pluriel } from '../noyau/format.js';
-import { ecusson, maillot, trophee, trace } from '../composants/dessins.js';
+import { ballonOr, ecusson, maillot, trophee, trace } from '../composants/dessins.js';
 import {
   bouton,
   carte,
@@ -22,6 +22,7 @@ import {
   panneau,
 } from '../composants/elements.js';
 import { meilleursListe } from './competitions.js';
+import { bandeauBallonDor } from './ballonDor.js';
 
 const visuel = (s, a, t = 64) =>
   h`<span class="visuel-article" aria-hidden="true">${(a.joueurs || []).slice(0, 1).map((id) => maillot(s.club(s.joueur(id)?.clubId)?.tenue, s.joueur(id)?.numero, { taille: t }))}${(a.clubs || []).slice(0, a.joueurs ? 1 : 2).map((id) => ecusson(s.club(id), t))}</span>`;
@@ -54,7 +55,7 @@ export function monde(ctx) {
   return {
     titre: 'Monde du football',
     actionsTete: bouton('Palmarès', { href: lien('palmares'), icone: 'faTrophy' }),
-    corps: h`${une && h`<div class="actualites"><a class="une" href="${lien('article/' + une.id)}">${trace()}${visuel(s, une, 104)}<div>${puce(une.categorie, 'accent')}<h2>${une.titre}</h2><p>${une.resume}</p><small>${date(une.date)}</small></div></a><div class="breves">${autres.slice(0, 4).map((a) => h`<a href="${lien('article/' + a.id)}">${visuel(s, a, 38)}<div><small>${a.categorie} · ${date(a.date, 'courte')}</small><b>${a.titre}</b></div></a>`)}</div></div>`}
+    corps: h`${une && h`<div class="actualites"><a class="une" href="${lien('article/' + une.id)}">${trace()}${visuel(s, une, 104)}<div>${puce(une.categorie, 'accent')}<h2>${une.titre}</h2><p>${une.resume}</p><small>${date(une.date)}</small></div></a><div class="breves">${autres.slice(0, 4).map((a) => h`<a href="${lien('article/' + a.id)}">${visuel(s, a, 38)}<div><small>${a.categorie} · ${date(a.date, 'courte')}</small><b>${a.titre}</b></div></a>`)}</div></div>`}${bandeauBallonDor(s)}
     ${filtres(
       choix('saison', [['', s.saison]], '', 'Saison'),
       choix('pays', [['', 'Tous'], ...s.pays.map((p) => [p.id, p.nom])], q.pays, 'Pays'),
@@ -88,12 +89,17 @@ export function article(ctx) {
     titre: a.titre,
     fil: [['Monde du football', 'monde']],
     entete: h``,
-    corps: h`<article class="article"><header>${trace()}${visuel(s, a, 120)}</header><p class="doux">${puce(a.categorie, 'accent')} ${date(a.date, 'longue')}</p><h1 tabindex="-1">${a.titre}</h1><blockquote>${a.resume}</blockquote><p>${riche(s, chapo)}</p>${suite.map((p) => h`<p>${riche(s, p)}</p>`)}<footer>${(a.joueurs || []).map((id) => h`<a class="encart" data-joueur="${id}" href="${lien('joueur/' + id)}">${maillot(s.club(s.joueur(id).clubId)?.tenue, s.joueur(id).numero, { taille: 42 })}<b>${s.joueur(id).nom}</b></a>`)}${(a.clubs || []).map((id) => h`<a class="encart" href="${lien('club/' + id)}">${ecusson(s.club(id), 42)}<b>${s.club(id).nom}</b></a>`)}</footer></article>`,
+    corps: h`<article class="article"><header>${trace()}${visuel(s, a, 120)}</header><p class="doux">${puce(a.categorie, 'accent')} ${date(a.date, 'longue')}</p><h1 tabindex="-1">${a.titre}</h1><blockquote>${a.resume}</blockquote><p>${riche(s, chapo)}</p>${suite.map((p) => h`<p>${riche(s, p)}</p>`)}${a.lien && h`<p>${bouton('Ouvrir la page', { href: lien(a.lien), icone: 'faArrowRight' })}</p>`}<footer>${(a.joueurs || []).map((id) => h`<a class="encart" data-joueur="${id}" href="${lien('joueur/' + id)}">${maillot(s.club(s.joueur(id).clubId)?.tenue, s.joueur(id).numero, { taille: 42 })}<b>${s.joueur(id).nom}</b></a>`)}${(a.clubs || []).map((id) => h`<a class="encart" href="${lien('club/' + id)}">${ecusson(s.club(id), 42)}<b>${s.club(id).nom}</b></a>`)}</footer></article>`,
   };
 }
 export function palmares(ctx) {
   const { s, q } = ctx,
-    O = [['titres', 'Titres'], ['records', 'Records'], ...(s.musee ? [['musee', 'Musée']] : [])],
+    O = [
+      ['titres', 'Titres'],
+      ['records', 'Records'],
+      ...(s.musee ? [['musee', 'Musée']] : []),
+      ...(s.ballonDor ? [['prix', 'Ballon d’or']] : []),
+    ],
     o = ongletActif(ctx, O),
     l = s.palmares.filter((p) => (!q.comp || p.comp === q.comp) && (!q.club || p.clubId === q.club)),
     saisons = [...new Set(l.map((p) => p.saison))].sort().reverse();
@@ -135,6 +141,7 @@ export function palmares(ctx) {
                           ? h`${lienJoueur(s.joueur(a.buteur.id))}, ${pluriel(a.buteur.buts, 'but')}`
                           : null,
                       ],
+                      ['Ballon d’or', a.prix ? h`${lienJoueur(s.joueur(a.prix.id))}, ${a.prix.club}` : null],
                       [
                         'Meilleure note',
                         a.note
@@ -153,6 +160,12 @@ export function palmares(ctx) {
               )}</div>`,
           )}`
         : vide('faTrophy', 'Le musée ouvrira après votre première saison.'),
+    prix: () => {
+      const l = s.ballonDor.filter((e) => e.laureat);
+      return l.length
+        ? h`<div class="vitrine">${l.map((e) => h`<a class="carte titre-gagne ${e.laureat.clubs[0].id === s.clubId ? 'nous' : ''}" href="${lien('ballon-dor/' + e.annee)}">${ballonOr(64)}<b>${e.laureat.nom}</b><span>${e.laureat.clubs[0].nom}</span><small>${e.saison}</small></a>`)}</div>`
+        : vide('faMedal', 'Aucun lauréat pour l’instant.', bouton('Voir le prix', { href: lien('ballon-dor') }));
+    },
     records: () =>
       h`<div class="trois-cartes">${carte('Clubs les plus titrés', records.length ? h`<ol class="rang-liste">${records.map(([id, n], i) => h`<li><i>${i + 1}</i>${nomClub(s.club(id))}<b>${n}</b></li>`)}</ol>` : vide('faTrophy', 'Aucun titre enregistré.'))}${carte('Plus larges scores de la saison', large.length ? h`<div class="liste-matchs">${large.map((m) => ligneMatch(s, m))}</div>` : vide('faFutbol', 'Aucun match joué.'))}${carte('Votre parcours', s.manager.carriere?.length ? h`<ul class="simple">${s.manager.carriere.map((x) => h`<li><time>${x.saison}</time><span>${s.club(x.clubId)?.nom}</span><b>${x.resultat}</b></li>`)}</ul>` : vide('faIdCard', 'Aucune saison terminée.'))}</div>${buteur && h`<p class="doux">Meilleur buteur de la saison : ${lienJoueur(buteur.j)}, ${pluriel(buteur.v, 'but')}.</p>`}`,
   };

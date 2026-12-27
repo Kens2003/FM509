@@ -21,6 +21,7 @@ import { changerDeSaison, moyennesParGroupe, saisonFinie } from '../../carriere/
 import { etatDefi, lancerDefi } from '../../carriere/defis.js';
 import { lireObjectifs } from '../../carriere/objectifs.js';
 import * as entrainement from '../../carriere/entrainement.js';
+import * as ballonOr from '../../carriere/recompenses/ballonOr.js';
 import * as personnel from '../../carriere/personnel.js';
 import { changerDeClub, nomDe } from '../../carriere/banc.js';
 import { besoins, statutPour } from '../../carriere/marche.js';
@@ -442,6 +443,18 @@ export class SourceCarriere extends SourceBase {
   get musee() {
     return this.memo('musee', () => C.musee(this.monde));
   }
+  /** Éditions du Ballon d'or, la plus récente en premier, sans rien de ce qui n'est pas encore public. */
+  get ballonDor() {
+    return this.memo('ballonDor', () =>
+      [...(this.monde?.recompenses ?? [])].reverse().map((r) => ballonOr.vuePublique(r, this.date)),
+    );
+  }
+  prixDuJoueur(id) {
+    return this.monde ? ballonOr.prixDuJoueur(this.monde, id) : [];
+  }
+  prixDuClub(id) {
+    return this.monde ? ballonOr.prixDuClub(this.monde, id) : [];
+  }
   /** Prochaine ouverture ou fermeture du marché, en clair. */
   get marche() {
     return this.monde?.moi ? this.monde.horizon(this.monde.moi) : null;
@@ -557,6 +570,11 @@ export class SourceCarriere extends SourceBase {
         return entrainement.refusProgramme(m, x.jours);
       case 'embaucher':
         return personnel.refusEmbauche(m, x.id);
+      case 'ceremonie':
+      case 'passerCeremonie':
+        return ['ceremonie', 'revele', 'archive'].includes(m.recompenses.find((r) => r.annee === x.annee)?.etat)
+          ? null
+          : 'La cérémonie n’a pas encore lieu.';
       case 'separer':
         return personnel.refusDepart(m, x.id);
       default:
@@ -649,6 +667,12 @@ export class SourceCarriere extends SourceBase {
         break;
       case 'embaucher':
         personnel.embaucher(m, x.id);
+        break;
+      case 'ceremonie':
+        ballonOr.avancerCeremonie(m, x);
+        break;
+      case 'passerCeremonie':
+        ballonOr.passerCeremonie(m, x);
         break;
       case 'separer':
         personnel.separer(m, x.id);

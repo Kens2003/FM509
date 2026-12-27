@@ -252,7 +252,8 @@ const VUES = {
         if (avant && avant.clubId !== x.clubId && !t.some((y) => y.date.slice(0, 4) === x.saison.slice(0, 4)))
           t.push({ date: `${x.saison.slice(0, 4)}-07-01`, de: avant.clubId, vers: x.clubId, type: 'Transfert' });
       });
-    return h`<div class="grille"><div class="c7">${carte('Transferts', t.length ? h`<ul class="simple">${[...t].sort((a, b) => (a.date < b.date ? 1 : -1)).map((x) => h`<li><time>${date(x.date)}</time><span class="de-vers">${ecusson(s.club(x.de), 24)}${s.club(x.de)?.court ?? 'Non connu'}${icone('faArrowRight')}${ecusson(s.club(x.vers), 24)}${s.club(x.vers)?.court ?? 'Non connu'}</span><b>${x.montant ? euros(x.montant) : x.type}</b></li>`)}</ul>` : vide('faRightLeft', 'Aucun transfert enregistré.'))}</div><div class="c5">${carte('Distinctions', j.distinctions?.length ? h`<ul class="simple">${j.distinctions.map((d) => h`<li>${icone('faMedal')}<span>${d.nom}</span><small>${d.saison}</small></li>`)}</ul>` : vide('faMedal', 'Aucune distinction.'))}</div></div>`;
+    const distinctions = [...(s.prixDuJoueur?.(j.id) ?? []), ...(j.distinctions ?? [])];
+    return h`<div class="grille"><div class="c7">${carte('Transferts', t.length ? h`<ul class="simple">${[...t].sort((a, b) => (a.date < b.date ? 1 : -1)).map((x) => h`<li><time>${date(x.date)}</time><span class="de-vers">${ecusson(s.club(x.de), 24)}${s.club(x.de)?.court ?? 'Non connu'}${icone('faArrowRight')}${ecusson(s.club(x.vers), 24)}${s.club(x.vers)?.court ?? 'Non connu'}</span><b>${x.montant ? euros(x.montant) : x.type}</b></li>`)}</ul>` : vide('faRightLeft', 'Aucun transfert enregistré.'))}</div><div class="c5">${carte('Distinctions', distinctions.length ? h`<ul class="simple">${distinctions.map((d) => h`<li>${icone('faMedal')}<span>${d.nom}</span><small>${d.saison}</small></li>`)}</ul>` : vide('faMedal', 'Aucune distinction.'))}</div></div>`;
   },
 };
 /** Rôle et habitudes déduits des qualités, puis ce que savent nos recruteurs. */

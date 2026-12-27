@@ -85,6 +85,13 @@ export function titres(m) {
   }
   return r;
 }
+/** Lauréat du Ballon d'or d'une saison, une fois la cérémonie passée. */
+function laureatDe(m, annee) {
+  const r = (m.recompenses ?? []).find((x) => x.annee === annee && ['revele', 'archive'].includes(x.etat));
+  if (!r) return null;
+  const n = r.nommes.find((x) => x.id === r.classement[0].id);
+  return { id: n.id, club: n.clubs[0].nom };
+}
 /** Une vitrine par saison terminée : titres, finales d'époque et joueurs marquants. */
 export function musee(m) {
   return [...m.archives].reverse().map((a) => {
@@ -104,6 +111,7 @@ export function musee(m) {
       ...{ saison: a.saison, clubId: a.moi, rang },
       titres: a.epreuves.filter((e) => e.vainqueur === a.moi && a.moi).map((e) => e.nom),
       finales: a.epreuves.filter((e) => e.finale).map((e) => ({ id: e.id, nom: e.nom, ...e.finale })),
+      prix: laureatDe(m, a.annee),
       onze: [...nos].sort((x, y) => y.minutes - x.minutes).slice(0, 11),
       buteur: [...nos].sort((x, y) => y.buts - x.buts)[0] ?? null,
       note: nos.filter((x) => x.matchs >= 15).sort((x, y) => y.note / y.matchs - x.note / x.matchs)[0] ?? null,

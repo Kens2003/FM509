@@ -43,6 +43,7 @@ const PARENT = {
   competition: 'competitions',
   article: 'monde',
   palmares: 'monde',
+  'ballon-dor': 'monde',
   manager: 'quartier',
   bilan: 'chiffres',
 };
