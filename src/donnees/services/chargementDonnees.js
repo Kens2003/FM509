@@ -11,6 +11,7 @@ import {
   deplierListe,
 } from '../configuration/attributs.js';
 import { maitrises } from '../configuration/postes.js';
+import { POSTE_PRINCIPAL_REFERENCE, postesJouables } from '../configuration/postesProches.js';
 import { SCHEMAS } from '../schemas/index.js';
 import { completer } from '../schemas/commun.js';
 import { calibrer, calibrerProfil, moyenne } from './calculMoyenne.js';
@@ -121,6 +122,11 @@ export function calibrerEstimation(fiche, est, date, version = VERSION_CALIBRAGE
         }),
   };
 }
+/** Poste principal corrigé avant tout calcul : les notes se calent ensuite sur ce poste. */
+const placer = (f) =>
+  f.id in POSTE_PRINCIPAL_REFERENCE
+    ? { ...f, profilSportif: { ...f.profilSportif, postePrincipal: POSTE_PRINCIPAL_REFERENCE[f.id] } }
+    : f;
 /** Assemble la fiche complète d'un joueur : faits (fiche) et estimations (est), séparés sur le disque. */
 export function assemblerJoueur(fiche, est, club = null) {
   const j = deplierProvenance(structuredClone(fiche)),
@@ -134,6 +140,7 @@ export function assemblerJoueur(fiche, est, club = null) {
     if (p.niveauGeneral != null && p.potentiel != null) p.margeProgression = p.potentiel - p.niveauGeneral;
   }
   if (p.postePrincipal) {
+    p.postesSecondaires = postesJouables(j.id, p.postePrincipal, p.postesSecondaires ?? [], est?.notes);
     p.maitrisePostes = maitrises(p.postePrincipal, p.postesSecondaires ?? []);
     if (est?.notes) p.moyenne = moyenne(est.notes, p.postePrincipal);
     if (est?.notes) p.niveauxParPoste = niveauxParPoste(est.notes, p.postePrincipal, p.postesSecondaires ?? []);
@@ -216,7 +223,8 @@ export class BaseDonnees {
       this.lire(`joueurs/${id}.json`),
       this.lire(`estimations/joueurs/${id}.json`),
     ]);
-    for (const f of fiches) {
+    for (const lue of fiches) {
+      const f = placer(lue);
       this.brutes.set(f.id, [f, est[f.id]]);
       const e = calibrerEstimation(f, est[f.id], this.manifeste.dateReference);
       this.index.ajouter(figer(assemblerJoueur(f, e, this.club(f.clubActuelId))));
@@ -243,8 +251,11 @@ export class BaseDonnees {
     return this.index.duClub(clubId);
   }
   /** Annuaire léger de tous les joueurs : [id, nom usuel, championnat, club, poste, niveau, nationalité]. */
-  annuaire() {
-    return this.lire('annuaire.json');
+  async annuaire() {
+    this.lignes ??= (await this.lire('annuaire.json')).map((l) =>
+      l[0] in POSTE_PRINCIPAL_REFERENCE ? l.with(4, POSTE_PRINCIPAL_REFERENCE[l[0]]) : l,
+    );
+    return this.lignes;
   }
   async joueur(id) {
     if (this.index.parId.has(id)) return this.index.parId.get(id);

@@ -296,6 +296,8 @@ export const FINITION_REFERENCE = {
   P00005730: 90, // Deniz Undav
   P00000093: 87, // Eli Junior Kroupi
   P00000476: 88, // Hugo Ekitike
+  P00003870: 77, // Nico Paz : un créateur, pas un finisseur
+  P00004053: 76, // Randal Kolo Muani
 };
 
 /** Dribble fixé pour les profils que leur finition ne doit pas résumer. */

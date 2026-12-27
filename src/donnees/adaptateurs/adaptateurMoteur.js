@@ -65,7 +65,8 @@ export const gestesPrecis = (notes) =>
 
 /**
  * Petites habitudes du moteur, déduites des points forts. Aucun nom, aucun club : seulement les notes. `profil` :
- * { poste, annee, acquis } ajoute les caractéristiques de jeu du joueur (src/tactique/traits.js).
+ * { poste, annee, acquis } ajoute les caractéristiques de jeu du joueur (src/tactique/traits.js) ; `secondaires` place un
+ * avant-centre qui vient d'une aile un peu de ce côté.
  */
 export function traits(notes, emplacement, id, profil = null) {
   const n = (c) => notes[RANG[c]],
@@ -89,6 +90,8 @@ export function traits(notes, emplacement, id, profil = null) {
   if (emplacement === 'ST') {
     t.k.depth = Math.round(Math.min(1.8, 0.5 + fort('vitesse', 72, 0.06)) * 100) / 100;
     if (n('tete') >= 82) t.near = 1;
+    const cote = coteNaturel(profil);
+    if (cote) t.pl = { off: [0, 3.5 * cote] };
   }
   if (n('tirsLoin') >= 74) t.n.long = Math.round(Math.min(0.014, fort('tirsLoin', 70, 0.0006)) * 1e4) / 1e4;
   if (n('passesCourtes') >= 84) t.n.short = 1.1;
@@ -96,6 +99,13 @@ export function traits(notes, emplacement, id, profil = null) {
   const e = profil && effetsDe(habitudesDe(notes, profil.poste, id, profil));
   if (e) t.e = e;
   return t;
+}
+
+/** Avant-centre venu d'une seule aile : -1 à gauche, 1 à droite, 0 s'il est axial ou à l'aise des deux côtés. */
+function coteNaturel(profil) {
+  const l = [profil?.poste, ...(profil?.secondaires ?? [])],
+    [g, d] = [['LW', 'LM'].some((p) => l.includes(p)), ['RW', 'RM'].some((p) => l.includes(p))];
+  return g === d ? 0 : g ? -1 : 1;
 }
 
 /** Placement de référence : moyenne symétrique des plans France et Brésil. */
@@ -292,7 +302,7 @@ export function equipeMoteur(club, joueurs, { maillot } = {}) {
     name: nomCourtDe(j),
     a: notesMoteur(j.notes, j.poste, piedSuppose(j)),
     ...{ q: gestesPrecis(j.notes), faible: j.faible },
-    tr: traits(j.notes, emplacement, j.id, { poste: j.poste, annee: j.annee }),
+    tr: traits(j.notes, emplacement, j.id, { poste: j.poste, annee: j.annee, secondaires: j.secondaires }),
   });
   /* nom de famille sur le terrain ; nom usuel si deux coéquipiers portent le même */
   const feuille = [...onze.map((x) => x.joueur), ...banc],
