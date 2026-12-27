@@ -124,6 +124,42 @@ export function moyennes(notes, poste) {
 }
 
 /**
+ * Déplace les attributs pour que la MOY vaille `cible`, en gardant le profil : à la hausse, les points forts montent
+ * plus que les points faibles ; à la baisse, ce sont les points faibles qui cèdent d'abord. `fixes` : valeurs imposées,
+ * comme une finition de 98.
+ */
+export function calibrerProfil(notes, poste, cible, fixes = {}) {
+  const poids = POIDS_MOY[poste] ?? MILIEU,
+    max = Math.max(...Object.values(poids)),
+    gardien = poste === 'GK',
+    premier = CLES_ATTRIBUTS.indexOf('reflexes'),
+    base = notes.map((v, i) => fixes[CLES_ATTRIBUTS[i]] ?? v),
+    champ = notes.slice(0, premier),
+    moy = champ.reduce((s, v) => s + v, 0) / champ.length,
+    /* les notes de gardien d'un joueur de champ ne bougent pas, ni les valeurs imposées */
+    fige = (i) => CLES_ATTRIBUTS[i] in fixes || (!gardien && i >= premier),
+    sens = Math.sign(cible - moyenneBrute(base, poste)),
+    part = CLES_ATTRIBUTS.map((c, i) => {
+      const g = Object.keys(GROUPES_MOY).find((x) => c in GROUPES_MOY[x]),
+        role = gardien ? (g === 'GAR' ? 1 : 0.4) : g ? 0.3 + (0.7 * (poids[g] ?? 0)) / max : 0.35;
+      return gardien ? role : role * Math.min(1.6, Math.max(0.5, 1 + (sens * (notes[i] - moy)) / 45));
+    });
+  let k = 0;
+  const bouger = () => base.map((v, i) => (fige(i) ? v : Math.min(99, Math.max(1, v + k * part[i]))));
+  for (let n = 0; n < 80; n++) {
+    const e = cible - moyenneBrute(bouger(), poste);
+    if (Math.abs(e) < 0.05) break;
+    k += e;
+  }
+  const r = bouger().map(Math.round);
+  /* l'arrondi des attributs peut faire perdre un demi-point */
+  for (let n = 0, i = 0; n < 300 && moyenne(r, poste) !== cible; n++, i = (i + 1) % r.length)
+    if (!fige(i) && part[i] > 0.5) r[i] = Math.min(99, Math.max(1, r[i] + Math.sign(cible - moyenneBrute(r, poste))));
+  return r;
+}
+
+/**
+ * Première version du calage, gardée pour relire les carrières déjà commencées.
  * Déplace les attributs pour que la MOY vaille `cible`. Les moyennes qui comptent le plus au poste bougent davantage :
  * un buteur monte surtout en tir, un défenseur surtout en défense. `plafonds` : maximum par attribut.
  */

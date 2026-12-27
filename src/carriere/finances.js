@@ -2,14 +2,9 @@
  * L'argent des clubs, en centimes entiers. Quatre choses distinctes : la caisse, le budget de transfert, la masse
  * salariale (toujours recalculée depuis les contrats) et les engagements à venir. Aucun accès à la page.
  */
+import { BUDGET_REFERENCE } from '../donnees/configuration/references.js';
 import { ajouterJours } from '../donnees/services/calculAge.js';
 
-/** Budgets de transfert fixés pour la simulation. Ce ne sont pas des comptes publiés. */
-export const BUDGETS_SCENARIO = {
-  C000100: 60_000_000_000, // Paris Saint-Germain : 600 M€
-  C000060: 40_000_000_000, // Real Madrid : 400 M€
-  C000048: 12_000_000_000, // Barcelona : 120 M€
-};
 export const entier = (v) => {
   const n = Math.round(v);
   if (!Number.isSafeInteger(n)) throw new TypeError(`Montant invalide : ${v}`);
@@ -18,7 +13,7 @@ export const entier = (v) => {
 /** `f` : finances simulées de la base, ou null pour un club hors championnat. */
 export function creerFinances(id, f, masse, niveau = 65) {
   const revenus = entier(f?.revenus ?? 100 * Math.exp((niveau - 55) / 7) * 6_000_000),
-    budget = BUDGETS_SCENARIO[id] ?? entier(f?.budgetTransferts ?? revenus * 0.1);
+    budget = entier(id in BUDGET_REFERENCE ? BUDGET_REFERENCE[id] * 1e8 : (f?.budgetTransferts ?? revenus * 0.1));
   return {
     caisse: entier(Math.max(f?.tresorerie ?? revenus * 0.2, budget * 1.05)),
     budget,

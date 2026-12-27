@@ -10,6 +10,7 @@ import { moyenne } from '../donnees/services/calculMoyenne.js';
 import { faireEvoluer, probabiliteRetraite } from '../donnees/services/calculPotentiel.js';
 import { dureeRestante, estimerSalaire, estimerValeur } from '../donnees/services/calculValeur.js';
 import { generateur } from '../donnees/services/hasard.js';
+import { SALAIRE_REFERENCE, VALEUR_REFERENCE } from '../donnees/configuration/references.js';
 
 export const SEMAINES = 52;
 /** Temps de jeu promis, du plus au moins important. `part` : minutes attendues sur les matchs de l'équipe. */
@@ -34,15 +35,20 @@ const BLESSURES = [
   ['Rupture du ligament du genou', 170, 240, 95, 4],
 ];
 
-/** Fiche de la base → joueur vivant. `contrat` : contrat de la base, dont l'échéance peut manquer. */
-export function depuisBase(f, contrat, date) {
+/**
+ * Fiche de la base → joueur vivant. `contrat` : contrat de la base, dont l'échéance peut manquer. `references` : valeurs
+ * et salaires fixés pour le départ ; les carrières plus anciennes ne les utilisent pas.
+ */
+export function depuisBase(f, contrat, date, references = true) {
   const i = f.identite,
     p = f.profilSportif,
     R = generateur(f.id, 'carriere'),
     fin = contrat?.dateExpiration,
     age = calculerAge(i.dateNaissance, date) ?? 26,
-    an = +date.slice(0, 4);
-  return {
+    an = +date.slice(0, 4),
+    salaire = references ? SALAIRE_REFERENCE[f.id] : null,
+    valeur = references ? VALEUR_REFERENCE[f.id] : null;
+  const j = {
     id: f.id,
     nom: i.nomUsuel,
     naissance: i.dateNaissance ?? `${an - 26}-01-01`,
@@ -69,7 +75,9 @@ export function depuisBase(f, contrat, date) {
           : fin
         : `${an + 1 + Math.floor(R() * (age > 31 ? 2 : 4))}-06-30`,
       salaire: Math.round(
-        (contrat?.salaireHebdoEstime ?? estimerSalaire({ niveau: p.niveauGeneral ?? 60, age })) * SEMAINES,
+        salaire
+          ? salaire * 1e8
+          : (contrat?.salaireHebdoEstime ?? estimerSalaire({ niveau: p.niveauGeneral ?? 60, age })) * SEMAINES,
       ),
       clause: contrat?.clauseLiberatoire ?? null,
       statut: null,
@@ -77,6 +85,8 @@ export function depuisBase(f, contrat, date) {
     },
     ...etatNeuf(R),
   };
+  if (valeur) j.cote = (valeur * 1e8) / formule(j, date);
+  return j;
 }
 export const etatNeuf = (R) => ({
   cond: 88 + Math.floor(R() * 12),
@@ -94,14 +104,23 @@ export const etatNeuf = (R) => ({
 });
 
 export const ageDe = (j, date) => calculerAge(j.naissance, date) ?? 26;
-export const valeurDe = (j, date) =>
-  estimerValeur({
+function formule(j, date) {
+  return estimerValeur({
     niveau: j.moy,
     potentiel: Math.max(j.moy, j.potentiel),
     age: ageDe(j, date),
     poste: j.poste,
     anneesContrat: j.clubId ? dureeRestante({ dateExpiration: j.contrat?.fin }, date) : 0,
   });
+}
+/**
+ * Valeur du jour : niveau, âge, poste et contrat. `cote` : écart de départ entre la valeur de référence et ce calcul ;
+ * il suit le joueur, donc sa valeur bouge comme les autres, puis il s'efface un peu chaque saison (voir `vieillir`).
+ */
+export function valeurDe(j, date) {
+  const v = formule(j, date);
+  return j.cote ? Math.round((v * j.cote) / 1e7) * 1e7 : v;
+}
 /** Salaire annuel que ses qualités justifient dans un championnat. */
 export const salaireDe = (j, date, ligue) =>
   estimerSalaire({ niveau: j.moy, age: ageDe(j, date), championnatId: ligue }) * SEMAINES;
@@ -176,6 +195,7 @@ export function vieillir(j, date, part, graine, { rythme = 1, decalage = [] } = 
   j.moy = moyenne(j.notes, j.poste);
   j.niveau = (j.niveau ?? avant) + (j.moy - avant);
   j.potentiel = Math.max(j.potentiel, j.moy);
+  if (j.cote) j.cote = 1 + (j.cote - 1) * 0.8;
   return R() < probabiliteRetraite(age, j.retraiteVers ?? 36);
 }
 
@@ -245,6 +265,7 @@ const MOBILES = [
   'interesse',
   'potentiel',
   'niveau',
+  'cote',
 ];
 /** Ce qui a changé depuis la fiche de départ, et rien d'autre. */
 export function ecrire(j, depart) {

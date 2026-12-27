@@ -1,9 +1,13 @@
+import { MOY_REFERENCE } from './references.js';
+
 /**
  * Repères de MOY demandés pour la simulation. Ce sont des choix du jeu, pas des notes publiées. Ils déplacent les
  * attributs du joueur ; la MOY reste ensuite calculée comme pour tous les autres.
+ * Les références de references.js, plus récentes, l'emportent ; ces repères-ci gardent leur valeur pour les autres joueurs
+ * et pour relire les carrières commencées avec la version 2.
  * `demande` : fixé dans le cahier des charges. `complement` : ajouté pour garder un ensemble cohérent.
  */
-export const VERSION_CALIBRAGE = 2;
+export const VERSION_CALIBRAGE = 3;
 export const REPERES_MOY = {
   demande: {
     P00001615: 86, // Frenkie de Jong
@@ -266,13 +270,15 @@ export const REPERES_MOY = {
     P00003094: 82, // Senny Mayulu
   },
 };
-export const MOY_VOULUE = {
+/** Repères de la version 2 : une carrière commencée avec eux les garde. */
+export const MOY_VOULUE_V2 = {
   ...REPERES_MOY.releves,
   ...REPERES_MOY.abaisses,
   ...REPERES_MOY.complement,
   ...REPERES_MOY.demande,
 };
+export const MOY_VOULUE = { ...MOY_VOULUE_V2, ...MOY_REFERENCE };
 /** Nom affiché quand celui de la source n'est pas l'usage. La recherche garde le nom complet. */
 export const NOMS_USAGE = { P00001934: 'Vinícius' };
-/** Au-dessus de 96 en finition, seuls les cas exceptionnels passent. */
+/** Version 2 seulement : la finition y était limitée à 96. */
 export const PLAFOND_FINITION = 96;

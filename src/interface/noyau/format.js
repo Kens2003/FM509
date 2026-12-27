@@ -67,7 +67,7 @@ export const signe = (v, d = 0) => (v > 0 ? '+' : '') + nombre(v, d);
 export function euros(v) {
   if (v === null || v === undefined) return ABSENT;
   const a = Math.abs(v);
-  if (a >= 1e6) return `${nombre(v / 1e6, a >= 1e8 || a % 1e6 === 0 ? 0 : 1)}\u00a0M€`;
+  if (a >= 1e6) return `${nombre(v / 1e6, Math.round(a / 1e5) % 10 === 0 ? 0 : 1)}\u00a0M€`;
   if (a >= 1e4) return `${nombre(Math.round(v / 1e3))}\u00a0k€`;
   return `${nombre(v)}\u00a0€`;
 }

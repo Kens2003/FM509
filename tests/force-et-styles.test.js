@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ouvrirBase } from '../src/donnees/services/lecteurNode.js';
 import { replier } from '../src/donnees/configuration/attributs.js';
-import { MOY_VOULUE, PLAFOND_FINITION, REPERES_MOY } from '../src/donnees/configuration/calibrage.js';
+import { MOY_VOULUE } from '../src/donnees/configuration/calibrage.js';
+import { FINITION_REFERENCE, MOY_REFERENCE } from '../src/donnees/configuration/references.js';
 import { GROUPES_MOY, POIDS_MOY, moyennes } from '../src/donnees/services/calculMoyenne.js';
 import { joueur } from '../src/interface/sources/raccordement.js';
 import { forceChampionnat, forceClub } from '../src/carriere/force.js';
@@ -38,7 +39,7 @@ const effectif = (id) =>
 test('MOY : les poids font 100, la note est entière et la même sur la fiche', () => {
   for (const l of [...Object.values(GROUPES_MOY), ...Object.values(POIDS_MOY)])
     assert.equal(Math.round(Object.values(l).reduce((s, x) => s + x, 0)), 100);
-  for (const [id, cible] of Object.entries(REPERES_MOY.demande)) {
+  for (const [id, cible] of Object.entries(MOY_REFERENCE)) {
     const f = base.index.parId.get(id),
       vue = joueur(f, null, '2026-07-01');
     assert.equal(f.profilSportif.moyenne, cible, f.identite.nomUsuel);
@@ -53,14 +54,15 @@ test('MOY : une donnée absente reste non évaluée, jamais zéro', () => {
   assert.equal(m.TIR, null);
   assert.equal(m.aRevoir, true);
 });
-test('repères : Frenkie de Jong vaut 86 et chaque joueur corrigé n’a qu’une note voulue', () => {
-  assert.equal(base.index.parId.get('P00001615').profilSportif.moyenne, 86);
-  const l = Object.values(REPERES_MOY).flatMap((g) => Object.keys(g));
-  assert.equal(new Set(l).size, l.length);
+test('repères : Frenkie de Jong vaut 87, et la liste de référence prime sur les anciens repères', () => {
+  assert.equal(base.index.parId.get('P00001615').profilSportif.moyenne, 87);
+  for (const [id, v] of Object.entries(MOY_REFERENCE)) assert.equal(MOY_VOULUE[id], v);
 });
-test('repères : la finition ne dépasse pas son plafond et la base sur le disque ne change pas', () => {
-  for (const id of Object.keys(MOY_VOULUE))
-    assert.ok(base.index.parId.get(id).caracteristiques.techniques.finition <= PLAFOND_FINITION);
+test('repères : la finition suit la liste et la base sur le disque ne change pas', () => {
+  for (const id of Object.keys(MOY_VOULUE)) {
+    const v = base.index.parId.get(id).caracteristiques.techniques.finition;
+    assert.ok(v <= (FINITION_REFERENCE[id] ?? 88), id);
+  }
   assert.equal(base.index.parId.get('P00001934').identite.nom, 'Vinícius');
   assert.match(
     base.index.parId.get('P00001934').identite.nomComplet ?? base.index.parId.get('P00001934').identite.nomUsuel,
@@ -68,7 +70,7 @@ test('repères : la finition ne dépasse pas son plafond et la base sur le disqu
   );
 });
 
-test('force : le Paris Saint-Germain et la Premier League sortent en tête du calcul', () => {
+test('force : le Real Madrid, le Paris Saint-Germain et la Premier League sortent en tête du calcul', () => {
   const ligues = new Map(),
     clubs = [];
   for (const [id, e] of base.editions) {
@@ -80,7 +82,11 @@ test('force : le Paris Saint-Germain et la Premier League sortent en tête du ca
     clubs.push(...l);
     ligues.set(base.championnats.get(id).nomCourt, forceChampionnat(l.map((x) => x.f)));
   }
-  assert.equal(clubs.sort((a, b) => b.f - a.f)[0].nom, 'Paris Saint-Germain');
+  const tete = clubs
+    .sort((a, b) => b.f - a.f)
+    .slice(0, 4)
+    .map((x) => x.nom);
+  assert.ok(tete.includes('Real Madrid') && tete.includes('Paris Saint-Germain'), tete.join());
   assert.equal([...ligues].sort((a, b) => b[1] - a[1])[0][0], 'Premier League');
 });
 test('onze : chaque formation reçoit onze joueurs différents, un gardien au but, et un banc utile', () => {

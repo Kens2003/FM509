@@ -3,15 +3,35 @@
  * `lire(chemin)` est fourni par l'appelant (fichiers sous Node, requêtes locales dans le navigateur) : ce module
  * fonctionne donc partout. Toutes les fiches rendues sont figées.
  */
-import { CLES_ENTRAINEUR, CLES_PERSONNALITE, deplier, deplierListe } from '../configuration/attributs.js';
+import {
+  CLES_ATTRIBUTS,
+  CLES_ENTRAINEUR,
+  CLES_PERSONNALITE,
+  deplier,
+  deplierListe,
+} from '../configuration/attributs.js';
 import { maitrises } from '../configuration/postes.js';
 import { SCHEMAS } from '../schemas/index.js';
 import { completer } from '../schemas/commun.js';
-import { calibrer, moyenne } from './calculMoyenne.js';
+import { calibrer, calibrerProfil, moyenne } from './calculMoyenne.js';
 import { niveauAuPoste, niveauxParPoste } from './calculNiveau.js';
 import { calculerAge } from './calculAge.js';
 import { dureeRestante, estimerValeur } from './calculValeur.js';
-import { MOY_VOULUE, NOMS_USAGE, PLAFOND_FINITION } from '../configuration/calibrage.js';
+import {
+  MOY_VOULUE,
+  MOY_VOULUE_V2,
+  NOMS_USAGE,
+  PLAFOND_FINITION,
+  VERSION_CALIBRAGE,
+} from '../configuration/calibrage.js';
+import {
+  FINITION_REFERENCE,
+  RESSERRER,
+  SALAIRE_REFERENCE,
+  VALEUR_REFERENCE,
+  DRIBBLE_REFERENCE,
+  VITESSE_REFERENCE,
+} from '../configuration/references.js';
 import { normaliser, numeroId } from './gestionIdentifiants.js';
 import { IndexJoueurs } from './rechercheJoueurs.js';
 
@@ -43,14 +63,43 @@ export function deplierProvenance(fiche) {
 /** Fiche lue sur le disque → fiche complète et figée. */
 const ouvrirFiche = (schema, f) => figer(completer(schema, deplierProvenance(structuredClone(f))));
 
-/** Applique les repères de MOY demandés pour le jeu : les fichiers de la base ne changent pas, l'estimation oui. */
-export function calibrerEstimation(fiche, est, date) {
-  const cible = MOY_VOULUE[fiche.id],
+const FINITION = CLES_ATTRIBUTS.indexOf('finition'),
+  VITESSE = CLES_ATTRIBUTS.indexOf('vitesse');
+const resserrer = (v, { seuil, part }) => (v > seuil ? Math.round(seuil + (v - seuil) * part) : v);
+/** Millions d'euros → centimes entiers. */
+export const enCentimesM = (millions) => Math.round(millions * 1e8);
+
+/** Notes de départ d'un joueur : références, puis repères de MOY. */
+function notesDeDepart(id, notes, poste) {
+  const cible = MOY_VOULUE[id],
+    r = [...notes],
+    fixes = {};
+  r[FINITION] = resserrer(r[FINITION], RESSERRER.finition);
+  r[VITESSE] = resserrer(r[VITESSE], RESSERRER.vitesse);
+  if (id in FINITION_REFERENCE) fixes.finition = FINITION_REFERENCE[id];
+  if (id in DRIBBLE_REFERENCE) fixes.dribble = DRIBBLE_REFERENCE[id];
+  if (id in VITESSE_REFERENCE) fixes.vitesse = VITESSE_REFERENCE[id];
+  if (!cible && !Object.keys(fixes).length) return r;
+  const l = calibrerProfil(r, poste, cible ?? moyenne(notes, poste), fixes);
+  if (!('finition' in fixes)) l[FINITION] = Math.min(l[FINITION], Math.max(r[FINITION], 87));
+  return l;
+}
+/**
+ * Applique les références et les repères de MOY du jeu : les fichiers de la base ne changent pas, l'estimation oui.
+ * `version` 2 : calage d'origine des carrières commencées avant les références.
+ */
+export function calibrerEstimation(fiche, est, date, version = VERSION_CALIBRAGE) {
+  const v2 = version < 3,
+    cible = (v2 ? MOY_VOULUE_V2 : MOY_VOULUE)[fiche.id],
     poste = fiche.profilSportif?.postePrincipal;
-  if (!cible || !est?.notes || !poste) return est;
-  const notes = calibrer(est.notes, poste, cible, { finition: PLAFOND_FINITION }),
-    niveauGeneral = niveauAuPoste(notes, poste),
-    potentiel = Math.max(est.profil.potentiel ?? 0, niveauGeneral);
+  if (!est?.notes || !poste || (v2 && !cible)) return est;
+  const notes = v2
+    ? calibrer(est.notes, poste, cible, { finition: PLAFOND_FINITION })
+    : notesDeDepart(fiche.id, est.notes, poste);
+  if (!cible && notes.every((v, i) => v === est.notes[i])) return est;
+  const niveauGeneral = niveauAuPoste(notes, poste),
+    potentiel = Math.max(est.profil.potentiel ?? 0, niveauGeneral),
+    fixee = v2 ? null : VALEUR_REFERENCE[fiche.id];
   return {
     ...est,
     notes,
@@ -61,13 +110,15 @@ export function calibrerEstimation(fiche, est, date) {
       potentielMin: Math.max(est.profil.potentielMin ?? 0, niveauGeneral),
       potentielMax: Math.max(est.profil.potentielMax ?? 0, potentiel),
     },
-    valeur: estimerValeur({
-      niveau: niveauGeneral,
-      potentiel,
-      age: calculerAge(fiche.identite.dateNaissance, date),
-      poste,
-      anneesContrat: dureeRestante(null, date),
-    }),
+    valeur: fixee
+      ? enCentimesM(fixee)
+      : estimerValeur({
+          niveau: niveauGeneral,
+          potentiel,
+          age: calculerAge(fiche.identite.dateNaissance, date),
+          poste,
+          anneesContrat: dureeRestante(null, date),
+        }),
   };
 }
 /** Assemble la fiche complète d'un joueur : faits (fiche) et estimations (est), séparés sur le disque. */
@@ -105,7 +156,10 @@ const MARCHE = {
 export function assemblerContrat(contrat, est) {
   return ouvrirFiche(SCHEMAS.contrat, {
     ...contrat,
-    salaireHebdoEstime: est?.salaire ?? null,
+    salaireHebdoEstime:
+      contrat.joueurId in SALAIRE_REFERENCE
+        ? Math.round(enCentimesM(SALAIRE_REFERENCE[contrat.joueurId]) / 52)
+        : (est?.salaire ?? null),
     statutMarche: contrat.type === 'pret' ? 'non transferable' : (MARCHE[est?.profil.statutEffectif] ?? null),
   });
 }
@@ -116,6 +170,8 @@ export class BaseDonnees {
     this.cache = new Map();
     this.index = new IndexJoueurs();
     this.championnatsCharges = new Set();
+    /* fiche et estimation d'origine, pour relire une ancienne carrière */
+    this.brutes = new Map();
   }
   /** Chaque fichier n'est lu qu'une fois ; un échec n'est pas gardé en mémoire. */
   lire(chemin) {
@@ -161,11 +217,24 @@ export class BaseDonnees {
       this.lire(`estimations/joueurs/${id}.json`),
     ]);
     for (const f of fiches) {
+      this.brutes.set(f.id, [f, est[f.id]]);
       const e = calibrerEstimation(f, est[f.id], this.manifeste.dateReference);
       this.index.ajouter(figer(assemblerJoueur(f, e, this.club(f.clubActuelId))));
     }
     this.championnatsCharges.add(id);
     return this.index.duChampionnat(id);
+  }
+  /** Fiche et salaire hebdomadaire tels qu'ils étaient dans une version antérieure du calage. */
+  ficheAncienne(id, version) {
+    const [f, est] = this.brutes.get(id);
+    return {
+      fiche: assemblerJoueur(
+        f,
+        calibrerEstimation(f, est, this.manifeste.dateReference, version),
+        this.club(f.clubActuelId),
+      ),
+      salaire: est?.salaire ?? null,
+    };
   }
   async effectif(clubId) {
     const c = this.club(clubId);

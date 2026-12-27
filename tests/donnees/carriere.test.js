@@ -52,7 +52,8 @@ function fichiers() {
   for (const [c, club] of CLUBS.entries())
     for (const [i, poste] of POSTES.entries()) {
       const n = c * 100 + i + 1,
-        id = `P${String(n).padStart(8, '0')}`,
+        /* identifiants hors de la base réelle, pour ne pas recevoir ses notes de référence */
+        id = `P${String(9e7 + n).padStart(8, '0')}`,
         contrat = `CT${String(n).padStart(8, '0')}`;
       joueurs.push({
         id,
@@ -108,18 +109,18 @@ const nouvelle = async (nom = 'A', graine = 1) => creerCarriere(await ouvrir(), 
 test('une carrière part de la date de référence, et le temps fait vieillir ses joueurs', async () => {
   const c = await nouvelle();
   assert.equal(c.dateJeu, '2026-12-26');
-  assert.equal(ageDansCarriere(c, 'P00000001'), 18);
+  assert.equal(ageDansCarriere(c, 'P90000001'), 18);
   avancerDate(c, 64);
   assert.equal(c.dateJeu, '2027-02-28');
-  assert.equal(ageDansCarriere(c, 'P00000001'), 19);
+  assert.equal(ageDansCarriere(c, 'P90000001'), 19);
   avancerDate(c, 365 * 10);
-  assert.ok(ageDansCarriere(c, 'P00000001') >= 28);
+  assert.ok(ageDansCarriere(c, 'P90000001') >= 28);
   assert.equal(c.saison, '2036-2037');
 });
 test('transfert, prêt, retour et retraite : un joueur n’est jamais dupliqué', async () => {
   const c = await nouvelle(),
     [a, b] = CLUBS,
-    id = 'P00000010',
+    id = 'P90000010',
     total = () => effectifCarriere(c, a).length + effectifCarriere(c, b).length;
   transferer(c, { joueurId: id, versClubId: b, type: 'pret', finPret: '2027-06-30' });
   assert.equal(c.joueurs[id].clubProprietaireId, a);
@@ -145,7 +146,7 @@ test('deux carrières et la base restent indépendantes', async () => {
   const base = await ouvrir(),
     a = await creerCarriere(base, { nom: 'A', graine: 1 }),
     b = await creerCarriere(base, { nom: 'B', graine: 2 }),
-    id = 'P00000010',
+    id = 'P90000010',
     avant = JSON.stringify([b, (await base.joueur(id)) ?? base.index.parId.get(id)]);
   transferer(a, { joueurId: id, versClubId: CLUBS[1] });
   faireProgresser(a, id);
@@ -157,7 +158,7 @@ test('deux carrières et la base restent indépendantes', async () => {
 });
 test('progression reproductible, valeur recalculée', async () => {
   const [a, b] = await Promise.all([nouvelle('A', 7), nouvelle('A', 7)]),
-    id = 'P00000001';
+    id = 'P90000001';
   const v = valeurDansCarriere(a, id);
   faireProgresser(a, id, { duree: 3 });
   faireProgresser(b, id, { duree: 3 });
