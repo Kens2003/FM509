@@ -5,6 +5,7 @@
 import { maitrises, POSTES as POSTES_BASE } from '../donnees/configuration/postes.js';
 import { qualitePoste } from '../donnees/services/calculNiveau.js';
 import { moyenneBrute } from '../donnees/services/calculMoyenne.js';
+import { CLES_ATTRIBUTS } from '../donnees/configuration/attributs.js';
 import { FORMATIONS } from './formations.js';
 
 /** Poste d'une formation → postes de la base, du plus naturel au moins naturel. */
@@ -50,6 +51,20 @@ export function aptitudeAu(j, poste) {
   }
   return (t.v[poste] = v);
 }
+
+const COURSES = [
+  ['endurance', 0.3],
+  ['vitesse', 0.2],
+  ['centres', 0.2],
+  ['acceleration', 0.15],
+  ['placementDefensif', 0.15],
+].map(([c, p]) => [CLES_ATTRIBUTS.indexOf(c), p]);
+/**
+ * Un latéral peut devenir piston s'il court et centre presque aussi bien qu'il joue. L'exception tient à ses qualités :
+ * trop peu d'endurance, de vitesse ou de centres pour tenir seul tout un couloir.
+ */
+export const pistonCompatible = (j) =>
+  !j.notes?.length || COURSES.reduce((s, [i, p]) => s + p * (j.notes[i] ?? 0), 0) >= (j.moy ?? 0) - 0.4;
 
 /** Affectation optimale (algorithme hongrois) : une ligne par place, une colonne par joueur, somme maximale. */
 export function affecter(valeurs) {

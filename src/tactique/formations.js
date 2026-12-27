@@ -290,20 +290,6 @@ export const FORMATIONS = {
     force: 'Attaque en nombre avec un milieu de secours',
     limite: 'Le côté droit défend à un contre deux',
   },
-  '4-6-0': {
-    groupe: 'Défense à quatre',
-    postes: F(D4 + 'MDC,50,60 MC,67,50 MC,33,50 MD,86,36 MOC,50,27 MG,14,36'),
-    avec: { 1: [90, 58], 4: [10, 58], 6: [66, 40], 7: [34, 40], 8: [83, 20], 9: [50, 26], 10: [17, 20] },
-    sans: { 8: [86, 46], 9: [50, 20], 10: [14, 46] },
-    roles: {
-      ...{ 6: { box: 1.5, give: 1.2 }, 7: { box: 1.5, give: 1.2 }, 8: { depth: 1.35, drop: 1.6 } },
-      ...{ 9: { drop: 1.2, depth: 1.5, give: 1.4 }, 10: { depth: 1.35, drop: 1.6 } },
-    },
-    formes: ['2-3-5', '4-5-1'],
-    resume: 'Aucun avant-centre : les joueurs offensifs décrochent et se projettent à tour de rôle.',
-    force: 'Les centraux adverses n’ont personne à marquer',
-    limite: 'Surface vide si les appels manquent',
-  },
   '3-4-1-2': {
     groupe: 'Défense à trois',
     postes: F(D3 + 'MD,89,47 MC,62,55 MC,38,55 MG,11,47 MOC,50,35 BU,62,15 BU,38,15'),
@@ -411,6 +397,13 @@ export const FORMATIONS = {
     limite: 'Pointe isolée au début des actions',
   },
 };
+/* derrière trois centraux, les hommes de côté tiennent tout le couloir : ce sont des pistons */
+for (const f of Object.values(FORMATIONS))
+  if (f.postes.filter((p) => p.poste === 'DC').length > 2)
+    for (const p of f.postes) if (['DD', 'DG', 'MD', 'MG'].includes(p.poste)) p.piston = true;
+/** Formations retirées du jeu → leur plus proche voisine. Les anciennes parties s'ouvrent avec elle. */
+const RETIREES = { '4-6-0': '4-3-3 faux neuf' };
+export const formationActuelle = (nom) => (FORMATIONS[nom] ? nom : (RETIREES[nom] ?? null));
 export const POSTES = {
   G: 'Gardien',
   DD: 'Latéral droit',

@@ -3,7 +3,7 @@
  * Les mêmes fonctions servent au calcul rapide et au direct. Aucun accès à la page ; le hasard vient d'une graine.
  */
 import { generateur } from '../donnees/services/hasard.js';
-import { FORMATIONS } from './formations.js';
+import { FORMATIONS, formationActuelle } from './formations.js';
 import { aptitudeAu, choisirBanc, familiarite, meilleurOnze, redistribuer } from './onze.js';
 import { consignesDe } from './styles.js';
 
@@ -38,7 +38,7 @@ export function creerCoach(id, profil = null, defaut = {}) {
     [a, d] = profil ? [profil.attaque, profil.defense] : (DE_BASE[defaut.style] ?? DE_BASE.equilibre),
     [audace, patience] = TEMPERAMENT[FAMILLES[a] ?? a] ?? [0, 0],
     trait = (pousse = 0) => Math.round(borner(20 + R() * 60 + pousse, 5, 95)),
-    connue = (f) => (FORMATIONS[f] ? f : null),
+    connue = formationActuelle,
     formation = connue(profil?.formation) ?? connue(defaut.formation) ?? '4-2-3-1';
   return {
     id,
@@ -175,7 +175,6 @@ const OFFENSIF = {
   '4-2-3-1 asymétrique': '4-2-4 asymétrique',
   '4-4-2 asymétrique': '4-2-4 asymétrique',
   '4-2-4 asymétrique': '4-2-4',
-  '4-6-0': '4-3-3 faux neuf',
   '3-4-1-2': '3-4-3',
   '3-1-4-2': '3-4-3',
   '3-2-4-1': '3-2-2-3',
@@ -202,7 +201,7 @@ const DEFENSIF = {
   '3-5-2': '5-3-2',
   '3-4-2-1': '5-4-1',
   '5-3-2': '5-4-1',
-  '4-3-3 faux neuf': '4-6-0',
+  '4-3-3 faux neuf': '4-5-1',
   '4-3-3 double pivot': '4-5-1',
   '4-2-1-3': '4-3-3 double pivot',
   '4-1-2-3': '4-1-4-1',
@@ -214,7 +213,6 @@ const DEFENSIF = {
   '4-2-3-1 asymétrique': '4-5-1',
   '4-4-2 asymétrique': '4-4-1-1',
   '4-2-4 asymétrique': '4-4-2 asymétrique',
-  '4-6-0': '5-4-1',
   '3-4-1-2': '5-2-1-2',
   '3-1-4-2': '5-3-2',
   '3-2-4-1': '5-2-2-1',
@@ -274,7 +272,7 @@ const DECLINAISONS = {
     ...{
       ailes: ['4-2-3-1 asymétrique'],
       direct: ['4-2-2-2 meneurs excentrés'],
-      equilibre: ['4-2-3-1 étroit', '4-6-0'],
+      equilibre: ['4-2-3-1 étroit'],
     },
   },
   '4-4-2': {

@@ -34,7 +34,7 @@ const CENTRAL = [
     ['Attaquant de liaison', ['passesCourtes', 'vision', 'technique'], 5],
   ];
 /** [rôle, qualités, ajustement] par poste ; l'ajustement compense les qualités naturellement hautes ou basses au poste. */
-const ROLES = {
+export const ROLES = {
   GK: [
     ['Gardien relanceur', ['jeuPied', 'sortiesHorsSurface', 'relanceMain'], 5],
     ['Gardien de ligne', ['reflexes', 'placement', 'plongeon'], 0],
