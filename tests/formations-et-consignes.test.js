@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FORMATIONS } from '../src/tactique/formations.js';
+import { FORMES } from '../src/saison/codage.js';
 import { AXES, AXES_FINS, NEUTRES, consignesDe } from '../src/tactique/styles.js';
 import { PHASES, axeDe, choixDe } from '../src/tactique/consignes.js';
 import { avisTactique, mesurer, situer } from '../src/tactique/lecture.js';
@@ -144,4 +145,9 @@ test('chaque système joue un match entier, en direct et en simulation rapide, m
     }
     assert.equal(m.direction.etat[0].formation, '3-2-4-1');
   }
+});
+test('chaque formation s’enregistre avec le match, et les anciennes gardent leur rang', () => {
+  for (const f of Object.keys(FORMATIONS)) assert.ok(FORMES.includes(f), f);
+  assert.equal(new Set(FORMES).size, FORMES.length);
+  assert.deepEqual([FORMES[0], FORMES[14]], ['4-3-3', '5-4-1']);
 });

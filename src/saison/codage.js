@@ -53,10 +53,46 @@ const TROISIEME = SIGNES[BASE - 2];
 const GENRES = 'tir|tete|reprise|loin|enroule|volee|pichenette|penalty|coupFranc|csc|lob|talonnade'.split('|'),
   ORIGINES = 'construit|contre|pressing|corner|freekick|throw|penalty'.split('|');
 /** Ordre figé : une nouvelle formation s'ajoute à la fin. */
-const FORMES =
-  '4-3-3|4-3-3 offensif|4-2-3-1|4-4-2|4-4-2 losange|4-4-1-1|4-1-4-1|4-5-1|4-2-4|4-3-2-1|3-5-2|3-4-3|3-4-2-1|5-3-2|5-4-1'.split(
-    '|',
-  );
+export const FORMES = [
+  '4-3-3',
+  '4-3-3 offensif',
+  '4-2-3-1',
+  '4-4-2',
+  '4-4-2 losange',
+  '4-4-1-1',
+  '4-1-4-1',
+  '4-5-1',
+  '4-2-4',
+  '4-3-2-1',
+  '3-5-2',
+  '3-4-3',
+  '3-4-2-1',
+  '5-3-2',
+  '5-4-1',
+  '4-3-3 faux neuf',
+  '4-3-3 double pivot',
+  '4-2-1-3',
+  '4-1-2-3',
+  '4-1-2-1-2 étroit',
+  '4-3-1-2',
+  '4-2-2-2',
+  '4-2-2-2 meneurs excentrés',
+  '4-2-3-1 étroit',
+  '4-2-3-1 asymétrique',
+  '4-4-2 asymétrique',
+  '4-2-4 asymétrique',
+  '4-6-0',
+  '3-4-1-2',
+  '3-1-4-2',
+  '3-2-4-1',
+  '3-2-2-3',
+  '3-4-3 losange',
+  '3-3-3-1',
+  '5-2-1-2',
+  '5-2-2-1',
+  '5-2-3',
+  '5-1-3-1',
+];
 const rangForme = (f) => {
   const i = FORMES.indexOf(f);
   if (i < 0) throw new RangeError(`Formation hors du format : ${f}`);
