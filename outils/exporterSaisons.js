@@ -248,7 +248,10 @@ for (let k = 0; k < +n; k++) {
           tresorerie: euros(f.caisse),
           masse_salariale: euros(m.masse(id)),
         },
-        ...{ achats: euros(f.depense), ventes: euros(f.recette ?? f.ventes) },
+        ...{
+          achats: euros(f.depense),
+          ventes: euros(mvts.reduce((v, t) => v + (t.de === id ? (t.montant ?? 0) : 0), 0)),
+        },
       };
     }),
   );
