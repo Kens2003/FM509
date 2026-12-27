@@ -461,10 +461,8 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
       const continuer = p.locator('.btn.continuer'),
         calme = () => p.waitForFunction(() => !document.querySelector('.continuer.charge'));
-      for (let k = 0; k < 25 && !/\/match\//.test(chemin(p)); k++) {
-        await continuer.dblclick();
-        await calme();
-        /* une conférence ou une offre retient le calendrier : on répond, puis on continue */
+      /* une conférence ou une offre retient le calendrier : on répond, puis on continue */
+      const repondre = async () => {
         const attente = p.locator('dialog.attente-decision');
         const retenu = await attente.waitFor({ timeout: 1500 }).then(
           () => true,
@@ -479,6 +477,11 @@ describe('parcours', { concurrency: 4 }, () => {
             .click();
           await attente.waitFor({ state: 'detached' });
         }
+      };
+      for (let k = 0; k < 25 && !/\/match\//.test(chemin(p)); k++) {
+        await continuer.dblclick();
+        await calme();
+        await repondre();
       }
       assert.match(chemin(p), /\/match\//);
       /* un onze est proposé d'office */
@@ -492,9 +495,13 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('heading', { level: 1, name: /Rapport/ }).waitFor();
       await aller(p, '#/carriere/quartier');
       const veille = await p.locator('.barre-date').innerText();
-      await continuer.click();
-      await p.waitForFunction((x) => document.querySelector('.barre-date').innerText !== x, veille);
-      await calme();
+      /* le match peut amener une conférence, qui passe avant le jour suivant */
+      for (let k = 0; k < 6 && (await p.locator('.barre-date').innerText()) === veille; k++) {
+        await continuer.click();
+        await calme();
+        await repondre();
+      }
+      assert.notEqual(await p.locator('.barre-date').innerText(), veille, 'le jour suivant arrive');
       const jour = await p.locator('.barre-date').innerText();
       await p.reload();
       await p.locator('.bande-resultats a').waitFor();
