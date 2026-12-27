@@ -154,7 +154,7 @@ export const Porteur = (Base) =>
         y = V.by,
         pr = p.press,
         risk = T.risk,
-        keep = T.plan.keep + (risk < 0 ? 0.005 : risk > 0 ? -0.004 * risk : 0),
+        keep = T.plan.keep * (1 - C.usure.garde * T.usure) + (risk < 0 ? 0.005 : risk > 0 ? -0.004 * risk : 0),
         SU = C.value.suite,
         simple = pr > 0.5 && !p.dice.cool,
         ct = this.t < T.counter;
@@ -212,7 +212,8 @@ export const Porteur = (Base) =>
         if (cnt && fw > 6) mul *= T.plan.vertical;
         if (risk > 0 && fw > 5) mul *= 1.06 * risk;
         if (D < 14) mul *= (p.n.short || 1) * (T.plan.court || 1);
-        if (fw > 5) mul *= T.plan.avant || 1;
+        if (fw > 5) mul *= (T.plan.avant || 1) * (1 + C.usure.avant * T.usure);
+        else if (fw < 0) mul *= 1 - C.usure.arriere * T.usure;
         if (D < 14 && fw < 2 && this.lastPass && this.lastPass.to === p) mul *= p.n.lay || 1;
         const thr = p.n.through || 1;
         if (dead === 'throw') {

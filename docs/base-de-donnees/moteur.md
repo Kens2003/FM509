@@ -59,4 +59,17 @@ Campagne du 26 décembre 2026 : 240 matchs, 24 par championnat, entre clubs du m
 
 L'ensemble tient dans les repères. Pris seuls, trois championnats de deuxième division tirent un peu moins que prévu (12,3 à 13,5 tirs) et quatre championnats marquent un peu moins de deux buts ; sur 24 matchs, une moyenne de buts varie d'environ ± 0,3 par le seul hasard.
 
-Limite actuelle : le moteur ne connaît qu'un placement (4-2-3-1). La formation préférée des clubs est enregistrée mais pas encore jouée.
+Campagne du 27 décembre 2026, avec les notes corrigées et le système de chaque entraîneur : 406 matchs entre grands clubs (`npm run affiches`).
+
+| Mesure                                | Résultat | Repère        |
+| ------------------------------------- | -------: | ------------- |
+| Buts                                  |     2,95 | 2,9 à 3,1     |
+| Tirs                                  |     18,2 | 14 à 22       |
+| Passes                                |      390 | 330 à 500     |
+| Passes réussies                       |     85 % | 76 à 90 %     |
+| Fautes                                |     16,1 | 9 à 17        |
+| Possession la plus haute sur un match |     72 % | moins de 75 % |
+
+### Possession
+
+Une équipe qui n'avançait pas pouvait garder le ballon derrière sans limite, face à un seul joueur au pressing. Les formations sans ailiers (cinq défenseurs, losange, 4-3-2-1) en profitaient le plus : 61 à 70 % à effectif égal. `usure` (`src/moteur/config.js`) mesure cette possession stérile. Passé la patience du plan, le porteur cherche davantage vers l'avant et l'adversaire sort à deux. Une équipe plus technique que l'autre tient plus longtemps. À effectif égal, les quinze formations se situent maintenant entre 35 et 53 % ; le 4-2-4, qui saute le milieu, est le plus bas.

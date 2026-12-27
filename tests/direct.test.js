@@ -6,7 +6,9 @@ import { ouvrirBase } from '../src/donnees/services/lecteurNode.js';
 import { cataloguer } from '../src/interface/sources/base.js';
 import { creerMatch, compteRendu } from '../src/interface/match/adaptateur.js';
 import { appliquerStyle } from '../src/interface/tactique/composition.js';
-import { equipesLibres } from '../src/interface/match/libre.js';
+import { connaitreCoachs, equipesLibres } from '../src/interface/match/libre.js';
+import { jouerTout } from '../outils/affiches.js';
+import { consignesDe } from '../src/tactique/styles.js';
 import { placesMoteur, planMoteur } from '../src/tactique/terrain.js';
 import { FORMATIONS } from '../src/tactique/formations.js';
 import { creerCoach, relire } from '../src/tactique/coach.js';
@@ -257,4 +259,44 @@ test('temps forts : 150 secondes à 5 près, chaque but montré, même match', a
   assert.ok(Math.abs(t - 150) <= 5, `${t} secondes`);
   assert.equal(vus.size, m.goals.length);
   assert.equal(resume(m), resume(jouer(creerMatch(21, eq))));
+});
+
+test('à effectif égal, aucune formation ne confisque le ballon', async () => {
+  const neutre = consignesDe(),
+    systemes = ['5-3-2', '4-4-2 losange'].filter((f) => f in FORMATIONS),
+    taches = systemes.flatMap((f) =>
+      [0, 1, 2, 3].map((i) => {
+        const choix = [
+          { formation: f, consignes: neutre },
+          { formation: '4-3-3', consignes: neutre },
+        ];
+        return {
+          cote: i % 2,
+          clubs: ['Barcelona', 'Barcelona'],
+          choix: i % 2 ? choix.reverse() : choix,
+          graine: 500 + i,
+        };
+      }),
+    ),
+    r = await jouerTout(taches);
+  assert.ok(systemes.length === 2, 'formations connues');
+  for (const [k, f] of systemes.entries()) {
+    const l = r.slice(k * 4, k * 4 + 4).map((x, i) => x.stats[i % 2].possPct),
+      m = l.reduce((s, v) => s + v, 0) / 4;
+    /* avant correction : 61 % à cinq défenseurs, 70 % en losange */
+    assert.ok(m > 38 && m < 58, `${f} : ${m} %`);
+  }
+});
+test('un club joue avec le système de son entraîneur, dans le match test aussi', async () => {
+  const profils = JSON.parse(await readFile(new URL('../src/donnees/coachs/profils.json', import.meta.url), 'utf8')),
+    id = base.club(A).sportif.entraineurId;
+  connaitreCoachs(profils);
+  const [e] = await equipes();
+  assert.equal(
+    e.formation,
+    creerCoach(
+      id,
+      profils.find((p) => p.id === id),
+    ).formation,
+  );
 });

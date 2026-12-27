@@ -6,7 +6,7 @@ import { h, brut } from '../noyau/html.js';
 import { maillot, ecusson, miniTerrain } from '../composants/dessins.js';
 import { bouton, carte, vide } from '../composants/elements.js';
 import { BASE, ouvrir } from '../sources/base.js';
-import { composerLibre, effectifLibre, equipesLibres } from '../match/libre.js';
+import { composerLibre, connaitreCoachs, effectifLibre, equipesLibres } from '../match/libre.js';
 import { FORMATIONS } from '../tactique/formations.js';
 import { STYLES, appliquerStyle } from '../tactique/composition.js';
 import { styleAttaque, styleDefense } from '../../tactique/styles.js';
@@ -22,7 +22,10 @@ const etat = { camps: [camp('C000048'), camp('C000100')], humain: '0', eliminati
 const effectifs = new Map();
 
 let base = null;
-const auto = (c) => composerLibre(base.club(c.clubId), effectifs.get(c.clubId), c.formation || null);
+const auto = (c) => {
+  const autre = etat.camps.find((x) => x !== c);
+  return composerLibre(base.club(c.clubId), effectifs.get(c.clubId), c.formation || null, effectifs.get(autre.clubId));
+};
 const composition = (c) => {
   const a = auto(c);
   return { ...a, onze: c.onze ?? a.onze, consignes: c.style ? appliquerStyle(c.style) : a.consignes };
@@ -114,6 +117,7 @@ export function matchTest(ctx) {
     ouvrir()
       .then((r) => {
         base = r.base;
+        connaitreCoachs(r.profils);
         return Promise.all(manque.map(async (id) => effectifs.set(id, await effectifLibre(base, id))));
       })
       .then(ctx.redessiner)

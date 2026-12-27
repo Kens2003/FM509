@@ -118,9 +118,11 @@ export function planMoteur(formation, consignes, n = 11) {
       /* avec ballon : risque accepté, jeu court, passes vers l'avant, centres */
       vertical: entre(c.verticalite * 0.6 + c.tempo * 0.4, 0.95, 1.25),
       /* à trois derrière, faire tourner entre centraux ne mène à rien : on cherche plus tôt un joueur devant */
-      avant: entre(c.verticalite * 0.6 + c.tempo * 0.4, 0.96, 1.04) + (pistons ? 0.09 : 0),
+      avant: entre(c.verticalite * 0.6 + c.tempo * 0.4, 0.92, 1.12) + (pistons ? 0.09 : 0),
       keep: entre(c.soutien, 0.0185, 0.0225) - (pistons ? 0.002 : 0),
-      court: entre(c.soutien, 0.96, 1.05),
+      /* secondes de possession avant de devoir avancer : longue pour qui aime le ballon, courte pour qui va vite */
+      patience: entre(c.soutien * 0.5 + (100 - c.verticalite) * 0.3 + (100 - c.tempo) * 0.2, 5, 28),
+      court: entre(c.soutien, 0.92, 1.08),
       centres: entre(c.centres, 0.86, 1.14),
     },
   };

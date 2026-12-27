@@ -1,4 +1,5 @@
 /** Pas de décision et place de chacun dans le bloc équipe. */
+import { CONFIG as C } from './config.js';
 import { L, W, CY, clamp, lerp, hyp, smooth } from './outils.js';
 
 export const Bloc = (Base) =>
@@ -41,6 +42,16 @@ export const Bloc = (Base) =>
       T.by = this.fy(t, A.y);
       T.nx = this.fx(t, N.x);
       T.ny = this.fy(t, N.y);
+      /* ballon gardé sans avancer : au-delà de la patience du plan, il faut jouer vers l'avant, et l'adversaire sort */
+      if (!att || !T.plan.patience) T.usure = 0;
+      else {
+        /* mieux passer que l'adversaire permet de garder plus longtemps sans être pris */
+        if (this.n % 40 === 1 || T.aise === undefined) T.aise = this.aisance(T) - this.aisance(o);
+        const temps = T.plan.patience * clamp(1 + C.usure.niveau * T.aise, 0.3, 2.5),
+          loin = 1 - smooth(62, 80, T.bx),
+          long = clamp((this.t - T.recT - temps) / temps, 0, 1);
+        T.usure += clamp(long * loin - T.usure, -0.1, 0.05);
+      }
       const m = this.clock / 60,
         df = this.score[t] - this.score[1 - t];
       T.risk = df < 0 ? (m > 80 ? 2 : m > 65 ? 1 : 0) : df > 0 && m > 55 ? -1 : 0;
@@ -77,6 +88,11 @@ export const Bloc = (Base) =>
         ol = Math.max(52.5, xs[1] || 0, this.fx(t, this.b.x));
       T.offl = ol;
       T.offS = T.offS === undefined ? ol : T.offS + (ol - T.offS) * 0.5;
+    }
+    /** Passe, technique et vision des joueurs de champ, sur 20. */
+    aisance(T) {
+      const l = T.ps.filter((p) => !p.gk);
+      return l.reduce((s, p) => s + p.pas + p.tec + p.vis, 0) / (3 * l.length);
     }
     /** Un nouveau système s'installe en marchant : chaque repère glisse, aucun joueur n'est déplacé d'un coup. */
     glisserPlan(T) {

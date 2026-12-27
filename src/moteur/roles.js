@@ -1,4 +1,5 @@
 /** Chasseur, presseurs et marquages. */
+import { CONFIG as C } from './config.js';
 import { L, W, CY, hyp } from './outils.js';
 import { ttr, valF } from './evaluation.js';
 
@@ -98,7 +99,12 @@ export const Roles = (Base) =>
         (p.kind === 'ST' && cx < 42 ? 1.2 : 0) +
         (p.kind === 'W' && p.def < 9 ? 0.3 : 0) +
         (p.res < 0.25 ? 2.5 : 0);
-      const two = this.t < T.trig || this.t < T.cpress || (T.plan.deux && !T.chaser && cx > 34 && cx < T.plan.pressH),
+      const two =
+          this.t < T.trig ||
+          this.t < T.cpress ||
+          (T.plan.deux && !T.chaser && cx > 34 && cx < T.plan.pressH) ||
+          /* possession stérile en face : le bloc se décide à sortir à deux */
+          (O.usure > C.usure.sortie && !T.chaser && cx > 26 && cx < T.plan.pressH + C.usure.recul),
         L0 = T.ps
           .filter((p) => !p.gk && p !== T.chaser && this.t >= p.stun)
           .map((p) => ({ p, c: cost(p) }))

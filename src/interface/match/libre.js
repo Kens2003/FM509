@@ -15,13 +15,25 @@ export async function effectifLibre(base, clubId) {
     })
     .filter((v) => v.complet);
 }
+/** Entraîneurs importés, par identifiant : le match test les connaît aussi bien que la carrière. */
+const PROFILS = new Map();
+export const connaitreCoachs = (profils) => profils.forEach((p) => PROFILS.set(p.id, p));
 export const coachLibre = (club, formation = null) => {
-  const c = creerCoach(club.id, null, { formation: club.sportif?.formation, style: club.sportif?.style });
+  const id = club.sportif?.entraineurId ?? `X${club.id}`;
+  const c = creerCoach(id, PROFILS.get(id) ?? null, { formation: club.sportif?.formation, style: club.sportif?.style });
   return formation ? { ...c, formation, variante: formation } : c;
 };
+/** Niveau des onze meilleurs, pour qu'un entraîneur se situe face à l'autre. */
+const niveau = (vues) =>
+  vues
+    .map((v) => v.moy)
+    .sort((a, b) => b - a)
+    .slice(0, 11)
+    .reduce((s, n) => s + n / 11, 0);
 /** Proposition automatique : { formation, onze: [{ poste, id }], banc: [id], consignes }. */
-export function composerLibre(club, vues, formation = null) {
-  const p = preparer(coachLibre(club, formation), vues, { cle: ['match test'] });
+export function composerLibre(club, vues, formation = null, autres = null) {
+  const forces = autres ? { nous: niveau(vues), eux: niveau(autres) } : {},
+    p = preparer(coachLibre(club, formation), vues, { cle: ['match test'], forces });
   return {
     ...{ formation: p.formation, consignes: p.consignes },
     ...{ onze: p.onze.map((x) => ({ poste: x.poste, id: x.j.id })), banc: p.banc.map((j) => j.id) },
@@ -35,7 +47,7 @@ export async function equipesLibres(base, choix) {
   return choix.map((c, i) => {
     const vues = effectifs[i],
       fiches = new Map(vues.map((v) => [v.id, v.fiche])),
-      auto = composerLibre(clubs[i], vues, c.formation),
+      auto = composerLibre(clubs[i], vues, c.formation, effectifs[1 - i]),
       onze = c.onze ?? auto.onze,
       banc = c.banc
         ? c.banc

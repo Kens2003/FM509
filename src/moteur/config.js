@@ -5,10 +5,10 @@ export const CONFIG = {
   dice: { period: 24, noise: 0.2, calm: 0.03 },
   hold: { min: 0.3, max: 2.5, patience: 4 },
   engage: { min: 1.0, gain: 1.15 },
-  shot: { base: 0.034, bonus1: 0.02, bonus2: 0.03, maxDist: 31, sigma: 0.066, sigmaSkill: 0.095 },
+  shot: { base: 0.029, bonus1: 0.02, bonus2: 0.03, maxDist: 31, sigma: 0.108, sigmaSkill: 0.085 },
   pass: { sigma: 0.033, sigmaSkill: 0.08, arrive: 6.8, max: 25 },
-  tackle: { base: 0.25, min: 0.26, cd: 1.5, foul: 0.27, boxFoul: 0.18 },
-  keeper: { reach: 1.44, dive: 7.3, react: 0.16, base: 0.72, reflex: 0.022 },
+  tackle: { base: 0.25, min: 0.26, cd: 1.5, foul: 0.225, boxFoul: 0.18 },
+  keeper: { reach: 1.62, dive: 7.6, react: 0.16, base: 0.75, reflex: 0.022 },
   ball: { rayon: 0.11, k0: 0.8, k1: 0.25, bounce: 0.56, drag: 0.0075, post: 0.17, postE: 0.62 },
   sight: { base: 1.22, vis: 0.052, near: 2.6, memBase: 0.9, memVis: 0.1, foes: 1.5 }, // champ de vision (rad) et mémoire (s)
   body: { dist: 1.05 },
@@ -17,4 +17,5 @@ export const CONFIG = {
   radius: { GK: 2, CB: 4, DM: 6, FB: 8, CM: 10, W: 12, AM: 12, ST: 12 },
   subs: { max: 3, from: 55 },
   injury: 0.007,
+  usure: { avant: 0.2, arriere: 0.35, garde: 0.45, sortie: 0.4, recul: 10, niveau: 1.5 }, // possession qui n'avance pas
 };

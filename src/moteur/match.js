@@ -106,6 +106,7 @@ export class Match extends Complet {
         by: 34,
         offl: 60,
         push: 0,
+        usure: 0,
         tok: [],
         nextDepth: 0,
         nextDrop: 4 + R() * 5,
