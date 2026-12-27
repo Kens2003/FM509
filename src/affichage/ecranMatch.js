@@ -119,11 +119,11 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     if (!resume) {
       voiler('Repérage des temps forts…');
       if (!eclaireur.avancer(44)) return null;
-      const { fin: terme, moments, prolongation } = eclaireur.resultat,
+      const { fin: terme, moments, prolongation, temps } = eclaireur.resultat,
         passe = eclaireur.passe ?? 0;
       resume = {
         ...{ terme, passe, ordres: eclaireur.ordres, attente: 0 },
-        moments: choisirMoments(moments, terme, m.pas, { deja: passe, prolongation }),
+        moments: choisirMoments(moments, terme, m.pas, { deja: passe, prolongation, temps }),
       };
     }
     resume.passe += dt;

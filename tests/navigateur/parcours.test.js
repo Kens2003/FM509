@@ -5,10 +5,10 @@ import { chromium } from 'playwright';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { build, createServer, preview } from 'vite';
-import { CLUB, passerUnJour, preparer } from '../../outils/saisonControle.js';
-import { Monde } from '../../src/carriere/monde.js';
-import { changerDeSaison, saisonFinie } from '../../src/carriere/saisons.js';
 
 let serveur, navigateur, base;
 before(async () => {
@@ -440,6 +440,8 @@ describe('parcours', { concurrency: 4 }, () => {
         await p.setViewportSize({ width: largeur, height: 844 });
         for (const r of ['preparation?onglet=entrainement', 'personnel', 'finances']) {
           await aller(p, `#/carriere/${r}`);
+          /* la mise en page suit le changement de largeur ; un vrai débordement, lui, reste */
+          await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
           await net(`${r} ${largeur}`);
           if (process.env.CAPTURES)
             await p.screenshot({ path: `${process.env.CAPTURES}/${r.split('?')[0]}-${largeur}.png`, fullPage: true });
@@ -630,38 +632,12 @@ describe('parcours', { concurrency: 4 }, () => {
     'Ballon d’or : nommés, cérémonie pas à pas, reprise, classement et éditions passées',
     { timeout: 120000 },
     async () => {
-      /* une vraie saison jouée hors écran, puis une sauvegarde prise en octobre */
-      const m = new Monde({ ...(await preparer()), graine: 509, date: '2026-07-01', moi: CLUB });
-      while (!saisonFinie(m) || m.date < '2027-07-01') passerUnJour(m);
-      changerDeSaison(m);
-      while (m.date < '2027-10-24') passerUnJour(m);
-      const [r] = m.recompenses;
-      assert.equal(r.etat, 'nommes');
-      /* une édition plus ancienne, fabriquée pour ce test */
-      m.recompenses.unshift({
-        ...structuredClone(r),
-        ...{ annee: 2025, saison: '2025-2026', etat: 'archive', etape: 14 },
-        classement: r.nommes.map((n, i) => ({
-          id: n.id,
-          position: i + 1,
-          points: 900 - i * 30,
-          premieres: i ? 0 : 100,
-        })),
-      });
-      const sauvegarde = JSON.stringify({
-        ...{ format: 'fm509-carriere', version: 3, id: 'essai-prix', nom: 'Carrière de Alex Test' },
-        manager: { nom: 'Alex Test', nationalite: 'FRA', age: 40 },
-        ...{
-          clubId: CLUB,
-          clubNom: 'Barcelona',
-          date: m.date,
-          saison: '2027-2028',
-          creeLe: 1,
-          sauveLe: 2,
-          tempsJeu: 1,
-        },
-        donnees: { monde: m.enregistrer() },
-      });
+      /* une vraie saison, jouée dans un autre processus pour ne pas figer les autres parcours */
+      const { stdout: sauvegarde } = await promisify(execFile)(
+        process.execPath,
+        [fileURLToPath(new URL('./saisonPrete.js', import.meta.url))],
+        { maxBuffer: 64e6 },
+      );
       await ouvrir('#/menu', {}, async (p) => {
         p.setDefaultTimeout(30000);
         const photo = (nom) =>

@@ -27,6 +27,8 @@ export function eclairer(creer) {
     penalty = null,
     arrets = 0,
     tacles = 0;
+  /* secondes de lecture cumulées à chaque pas : le ballon arrêté défile plus vite que le jeu */
+  const temps = [0];
   const pasDe = (t) => Math.round(m.pas - (m.t - t) * 20),
     /* on remonte au début de l'action : récupération, corner, coup franc, avec un minimum et un maximum */
     debut = (min, max) => Math.max(0, m.pas - Math.min(max, Math.max(min, m.pas - pasDe(m.phaseJeu?.t ?? m.t) + 24)));
@@ -87,12 +89,14 @@ export function eclairer(creer) {
     tacles = t;
   }
   return {
-    resultat: { fin: 0, moments },
+    resultat: { fin: 0, moments, temps },
     avancer(ms) {
       const limite = performance.now() + ms;
       while (m.phase !== 'end') {
         for (let k = 0; k < 50 && m.phase !== 'end'; k++) {
           m.step();
+          temps[m.pas] =
+            (temps[m.pas - 1] ?? 0) + 1 / (m.mode === 'dead' && m.phase === 'play' ? LECTURE.arret : LECTURE.action);
           lire();
         }
         if (performance.now() > limite) return false;
@@ -115,16 +119,17 @@ const reunir = (l) => {
   return r;
 };
 /** Durée de lecture des actions qui restent, transitions comprises. */
-export const dureeDe = (l, depuis = 0) =>
+export const dureeDe = (l, depuis = 0, temps = []) =>
   l.reduce((s, x) => {
-    const n = Math.max(0, x.a - Math.max(x.de, depuis));
-    return n ? s + n / LECTURE.action + TRANSITION : s;
+    const de = Math.max(x.de, depuis),
+      n = Math.max(0, x.a - de);
+    return n ? s + (temps[x.a] - temps[de] || n / LECTURE.action) + TRANSITION : s;
   }, 0);
 /**
  * Actions à montrer après `depuis`. Les buts, penalties et expulsions passent toujours ; les autres selon leur intérêt,
  * qui baisse quand une action du même genre est déjà là. `deja` : secondes de résumé déjà regardées.
  */
-export function choisirMoments(moments, fin, depuis, { deja = 0, prolongation = false } = {}) {
+export function choisirMoments(moments, fin, depuis, { deja = 0, prolongation = false, temps } = {}) {
   const max = Math.max(20, DUREE.max + (prolongation ? DUREE.prolongation : 0) - deja),
     part = Math.max(0, 1 - depuis / Math.max(1, fin)),
     borner = (x) => ({ ...x, de: Math.max(x.de, depuis), a: Math.min(x.a, fin) }),
@@ -138,16 +143,24 @@ export function choisirMoments(moments, fin, depuis, { deja = 0, prolongation = 
     const x = restants.shift(),
       essai = [...gardes, borner(x)],
       plan = reunir(essai),
-      long = dureeDe(plan),
+      long = dureeDe(plan, 0, temps),
       actuel = reunir(gardes);
     if (long > max || plan.length > NOMBRE.max) continue;
     /* assez d'actions et assez de temps : seule une vraie occasion s'ajoute encore */
-    const assez = actuel.length >= NOMBRE.min * part && dureeDe(actuel) >= DUREE.min * part;
+    const assez = actuel.length >= NOMBRE.min * part && dureeDe(actuel, 0, temps) >= DUREE.min * part;
     if (assez && valeur(x) < 1.9) break;
     vus.set(x.cle, (vus.get(x.cle) ?? 0) + 1);
     gardes = essai;
   }
-  return reunir(gardes);
+  /* match pauvre en occasions : on montre plus longtemps la construction de chacune */
+  let plan = reunir(gardes);
+  for (let k = 0; k < 8 && plan.length && dureeDe(plan, 0, temps) < DUREE.min * part; k++) {
+    gardes = gardes.map((x) => ({ ...x, de: Math.max(depuis, x.de - 30) }));
+    const long = reunir(gardes);
+    if (dureeDe(long, 0, temps) > max) break;
+    plan = long;
+  }
+  return plan;
 }
 /** Où en est la lecture : { montre, pas: pas par seconde, vers: pas du prochain moment ou de la fin }. */
 export function rythme(m, moments, fin) {

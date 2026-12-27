@@ -239,8 +239,8 @@ test('mené 0 à 1 à la 70e : l’audacieux passe en 4-2-4, le prudent corrige 
 function regarder(graine, eq) {
   const e = eclairer(() => creerMatch(graine, eq));
   while (!e.avancer(1e6));
-  const { fin, moments } = e.resultat,
-    choisis = choisirMoments(moments, fin, 0),
+  const { fin, moments, temps } = e.resultat,
+    choisis = choisirMoments(moments, fin, 0, { temps }),
     m = creerMatch(graine, eq),
     vus = new Set(),
     fautes = new Set();
