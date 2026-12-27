@@ -120,6 +120,7 @@ Une édition par saison (`src/carriere/recompenses/`). C'est un prix du jeu, san
 Tout ce qui suit ne concerne que le club dirigé (`src/carriere/entrainement.js` et `personnel.js`).
 
 - **Entraînement** : une séance par jour, du lundi au dimanche. La veille d'un match, le jour même et le lendemain sont réservés. Une séance forte fait baisser la condition et peut blesser, le repos la fait remonter, la tactique améliore la maîtrise du système. À la fin de la saison, la répartition entre physique, technique et mental décale la progression d'un point au plus : ce qu'un domaine gagne, les autres le perdent.
+- **Travail individuel** : cinq joueurs au plus installent ou effacent une habitude de jeu. L'âge, l'ambition, la condition et l'adjoint fixent le rythme ; un message annonce chaque palier.
 - **Staff** : onze postes. L'effet se mesure par rapport au staff trouvé en arrivant : le garder ne change rien, recruter mieux aide, un poste vide coûte. Quatre candidats par poste vacant, renouvelés chaque mois. La direction limite le coût du staff à une fois et demie celui de départ. Un départ coûte le reste du contrat, six mois au plus ; un contrat terminé est reconduit d'un an.
 - **Comptes** : la billetterie tombe à chaque match de championnat à domicile ; droits, partenaires, commerce, salaires, staff et fonctionnement sont passés le dernier jour du mois. Chaque clôture vérifie que la trésorerie suit les mouvements.
 
@@ -139,4 +140,6 @@ Tout ce qui suit ne concerne que le club dirigé (`src/carriere/entrainement.js`
 
 `donnees.monde` contient la saison en cours, l'état des joueurs et des clubs, les négociations, les messages et les archives. Une saison passée est réduite à ses classements, ses finales et ses statistiques, avec les noms du jour : une finale ne change pas quand un joueur part. Compter 2 à 5 Mo par carrière. `programme`, `travail`, `staff`, `clauses`, `memoires`, `pourparlers` et `recompenses` sont facultatifs : une sauvegarde plus ancienne les reçoit à l'ouverture. Si le navigateur est plein, le jeu le dit et la partie continue : il faut alors exporter ou supprimer une carrière.
 
-Le format de `codage.js` est figé. Pour le changer, augmenter `VERSION` dans `src/interface/noyau/sauvegardes.js` et écrire la migration.
+`habits` (écart avec les habitudes naturelles) et `apprend` (travail en cours) sont gardés par joueur, seulement s'ils existent.
+
+Le format de `codage.js` est figé, sauf la liste des formations, qui s'allonge par la fin. Pour le changer, augmenter `VERSION` dans `src/interface/noyau/sauvegardes.js` et écrire la migration.

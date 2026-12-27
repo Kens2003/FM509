@@ -19,7 +19,7 @@ import {
   filtres,
 } from '../composants/elements.js';
 import { filtrePoste, auPoste } from './effectif.js';
-import { evolution, gravite, plage } from './joueur.js';
+import { evolution, gravite, plage, travailler } from './joueur.js';
 
 const ONGLETS = [
   ['ensemble', 'Vue d’ensemble'],
@@ -54,6 +54,23 @@ const programme = (s) => {
         h`<label class="champ"><span>${majuscule(JOURS_SEMAINE[i])}</span><select data-a-change="seance" data-jour="${i}">${s.seances.map((x) => h`<option value="${x.id}"${x.id === k ? brut(' selected') : ''}>${x.nom}</option>`)}</select></label>`,
     )}</div><p class="doux">La veille d’un match, le jour même et le lendemain restent réservés. Une séance forte fatigue et fait progresser le physique ; le repos rend de la condition. La répartition choisie oriente la progression de fin de saison.</p>`,
     { ic: 'faDumbbell' },
+  );
+};
+/** Habitudes de jeu travaillées joueur par joueur. */
+const individuel = (s, ef) => {
+  const pris = s.enTravail.map((id) => s.joueur(id));
+  return carte(
+    'Travail individuel',
+    h`${
+      pris.length
+        ? h`<ul class="simple">${pris.map((j) => {
+            const { travail: w, choix: c } = s.habitudes(j.id),
+              t = [...c.apprendre, ...c.oublier].find((y) => y.id === w.id);
+            return h`<li>${ligneJoueur(s, j, { sous: `${w.sens === 'oublier' ? 'Corrige' : 'Travaille'} : ${t?.nom.toLowerCase() ?? 'une habitude'}` })}<small>Palier dans ${pluriel(w.semaines, 'semaine')}</small>${bouton('Changer', { action: 'habitude', id: j.id })}</li>`;
+          })}</ul>`
+        : h`<p class="doux">Aucun joueur ne travaille son jeu à part.</p>`
+    }${ef.length > 0 && pris.length < 5 && h`<label class="champ"><span>Ajouter un joueur</span><select data-a-change="habitude"><option value="">Choisir un joueur</option>${ef.filter((j) => !pris.includes(j) && !s.refus('habitude', { joueurId: j.id })).map((j) => h`<option value="${j.id}">${j.nom} (${j.poste})</option>`)}</select></label>`}`,
+    { ic: 'faDumbbell', sous: `${pris.length} sur 5` },
   );
 };
 const JOURS_SEMAINE = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
@@ -95,7 +112,7 @@ export function preparation(ctx) {
       return h`${carte('La semaine', jours(true), { ic: 'faCalendarWeek', action: lienCarte('Détail', lien('preparation?onglet=entrainement')) })}<div class="grille"><div class="c4">${carte('Disponibilité', suivi ? h`<ul class="groupes-court">${g.map(([n, ic, t, l]) => h`<li><i class="${t}">${icone(ic)}</i><span>${n}</span><b>${l.length}</b></li>`)}</ul>` : vide('faHeartPulse', ef.length ? 'Condition des joueurs non disponible.' : 'Aucun effectif.'), { action: lienCarte('Condition', lien('preparation?onglet=condition')) })}</div><div class="c4">${carte('En progrès', p.length ? h`<ul class="simple">${p.map(([j, v]) => h`<li>${ligneJoueur(s, j, { sous: `${ans(j)}` })}<b class="ton-bon">${signe(v, 1)}</b></li>`)}</ul>` : vide('faArrowTrendUp', 'Aucune progression mesurée.'), { sous: 'Moyenne sur 100, depuis la saison passée', action: lienCarte('Tout voir', lien('preparation?onglet=progression')) })}</div><div class="c4">${carte('Prochaine échéance', m ? h`<p class="gros-texte">${ecartJours(s.date, m.date) ? `Dans ${pluriel(ecartJours(s.date, m.date), 'jour')}` : 'Aujourd’hui'}</p><p>${s.club(m.dom).nom} – ${s.club(m.ext).nom}</p>${lienCarte('Préparer', lien('match/' + m.id))}` : vide('faCalendarDays', 'Aucun match à venir.'))}</div></div>`;
     },
     entrainement: () =>
-      h`${jours(false)}${s.programme ? programme(s) : h`<p class="doux">Le staff organise les séances.</p>`}`,
+      h`${jours(false)}${s.programme ? programme(s) : h`<p class="doux">Le staff organise les séances.</p>`}${s.enTravail && individuel(s, ef)}`,
     condition: () => {
       const l = ef.filter((j) => auPoste(j, ctx.q.poste));
       if (ef.length && ef.every((j) => j.condition === null))
@@ -135,6 +152,10 @@ export function preparation(ctx) {
     corps: h`${onglets(ONGLETS, o)}${panneau(vues[o](), o)}`,
     actions: {
       seance: (c) => choisir(s.programme.map((k, i) => (i === +c.dataset.jour ? c.value : k))),
+      habitude: async (b) => {
+        const id = b.dataset.id ?? b.value;
+        if (id && !(await travailler(ctx, s.joueur(id)))) ctx.redessiner();
+      },
       programme: (b) => choisir(s.programmes.find((p) => p.id === b.dataset.id).jours),
     },
   };

@@ -4,8 +4,10 @@
  */
 import { SourceSaison } from './saison.js';
 import * as R from './raccordement.js';
-import { preparerMatch } from '../../donnees/adaptateurs/adaptateurMoteur.js';
+import { anneeDe, preparerMatch } from '../../donnees/adaptateurs/adaptateurMoteur.js';
 import { equipeDuPlan, planDeCompo, vueDe } from '../match/adaptateur.js';
+import { replier } from '../../donnees/configuration/attributs.js';
+import { habitudesDe } from '../../tactique/traits.js';
 import { creerCoach, preparer } from '../../tactique/coach.js';
 
 export class SourceBase extends SourceSaison {
@@ -61,6 +63,16 @@ export class SourceBase extends SourceSaison {
   saisonsJoueur(id) {
     return this.fiches.get(id)?.saisons ?? [];
   }
+  /** Caractéristiques de jeu : la même lecture que dans une carrière, sans travail individuel. */
+  habitudes(id) {
+    const f = this.origines.get(id),
+      j = this.joueur(id);
+    if (!f?.caracteristiques || !j?.poste) return null;
+    return {
+      liste: habitudesDe(replier(f.caracteristiques), j.poste, id, { annee: anneeDe(f.identite?.dateNaissance) }),
+      ...{ choix: null, travail: null },
+    };
+  }
   /** Fiches de la base des joueurs qu'un club peut aligner. */
   fichesDuClub(clubId) {
     return [...this.origines.values()].filter((j) => j.clubActuelId === clubId);
@@ -92,6 +104,7 @@ export class SourceBase extends SourceSaison {
           numero: j.numero,
           cond: j.condition ?? 100,
           forme: this.monde?.joueurs.get(id)?.forme,
+          acquis: this.monde?.joueurs.get(id)?.habits ?? null,
         };
       };
     return clubs.map((_, i) => {

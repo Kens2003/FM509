@@ -34,6 +34,17 @@ export const blessure = (m, j, b) =>
       'La date de retour reste une estimation.',
     ],
   });
+/** Un travail individuel vient d'aboutir ; `niveau` : fréquence atteinte, ou null si l'habitude a disparu. */
+export const habitude = (m, j, quoi, niveau, sens) =>
+  poster(m, {
+    ...{ type: 'staff', de: 'Entraîneur adjoint', lien: `joueur/${j.id}` },
+    objet: niveau ? `${j.nom} change son jeu` : `${j.nom} a perdu une habitude`,
+    corps: [
+      niveau
+        ? `Le travail avec [[j:${j.id}]] ${sens === 'oublier' ? 'réduit' : 'installe'} une habitude : « ${quoi.toLowerCase()} », ${niveau} désormais.`
+        : `[[j:${j.id}]] ne montre plus cette habitude : « ${quoi.toLowerCase()} ».`,
+    ],
+  });
 export const staff = (m, p, poste, arrive) =>
   poster(m, {
     ...{ type: 'staff', de: 'Direction', lien: 'personnel', lu: true },

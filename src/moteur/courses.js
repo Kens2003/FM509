@@ -6,7 +6,11 @@ export const Courses = (Base) =>
   class extends Base {
     /** Envie d'une course : celle du joueur (`k`), multipliée par ce que sa place demande dans ce système. */
     envie(p, type, defaut) {
-      return (p.k[type] === undefined ? defaut : p.k[type]) * (this.T[p.team].plan.roles?.[p.cle]?.[type] ?? 1);
+      return (
+        (p.k[type] === undefined ? defaut : p.k[type]) *
+        (p.e[type] ?? 1) *
+        (this.T[p.team].plan.roles?.[p.cle]?.[type] ?? 1)
+      );
     }
     /* jetons de course */
     tokens(T, c) {
@@ -81,7 +85,7 @@ export const Courses = (Base) =>
           .sort((a, z) => this.envie(z, 'depth', 0.7) * z.res - this.envie(a, 'depth', 0.7) * a.res + (R() - 0.5))[0];
         if (w) {
           const y = this.fy(t, w.y),
-            inn = R() < 0.5;
+            inn = R() < 0.5 + w.e.interieur + (w.e.alterne ? (Math.sin(this.t / 40 + w.id) > 0 ? 0.3 : -0.3) : 0);
           add(w, 'wing', 3.6, { y: inn ? lerp(y, CY, 0.5) : y < CY ? 9 : W - 9 });
           T.nextWing = this.t + 4 + R() * 5;
         }
@@ -100,7 +104,7 @@ export const Courses = (Base) =>
           this.fx(t, s.x) > cx - 20 &&
           R() < 0.35 * this.envie(s, 'overlap', 1)
         ) {
-          add(s, 'overlap', 5, { left });
+          add(s, 'overlap', 5, { left, dedans: s.e.dedansOverlap > 0.5 });
           T.nextSide = this.t + 6;
         }
       }
@@ -128,7 +132,8 @@ export const Courses = (Base) =>
         let best = null,
           bw = 0.45;
         for (const p of T.ps) {
-          if (!free(p) || !['CM', 'AM', 'DM'].includes(p.kind) || (p.kind === 'DM' && !p.k.box)) continue;
+          if (!free(p) || !['CM', 'AM', 'DM'].includes(p.kind) || (p.kind === 'DM' && !p.k.box && p.e.box <= 1.05))
+            continue;
           const w = this.envie(p, 'box', 0.6) * (0.5 + R() * 0.7);
           if (w > bw) {
             bw = w;

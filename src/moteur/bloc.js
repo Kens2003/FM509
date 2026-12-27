@@ -117,17 +117,20 @@ export const Bloc = (Base) =>
         s = T.shape;
       if (p.gk) return this.keeperPlace(p, T);
       const po = p.pl.off || [0, 0],
-        pd = p.pl.def || [0, 0];
+        pd = p.pl.def || [0, 0],
+        e = p.e,
+        /* « vers l'axe » dépend du côté où il joue ; un joueur axial n'a pas de côté */
+        vers = (y) => (y < CY - 6 ? 1 : y > CY + 6 ? -1 : 0);
       const fx = this.fx(p.team, p.x),
         fy = this.fy(p.team, p.y),
         nearW = clamp((15 - hyp(fx - T.nx, fy - T.ny)) / 15, 0, 1) * 0.5;
       const bx = lerp(T.bx, T.nx, nearW),
         by = lerp(T.by, T.ny, nearW);
-      let up = o[0] + po[0];
+      let up = o[0] + po[0] + e.offX;
       if (T.plan.lateralGaucheOffensif && S === 'LB') up = lerp(4, 23, smooth(38, 62, bx));
       else if (S === 'LB' || S === 'RB') up *= lerp(0.55, 1, smooth(25, 55, bx));
       let xo = T.line + up * clamp((103 - T.line) / 44, 0.8, 1),
-        yo = o[1] + po[1] + (by - CY) * (p.kind === 'W' || p.kind === 'FB' ? 0.08 : 0.22);
+        yo = o[1] + po[1] + vers(o[1]) * e.offY + (by - CY) * (p.kind === 'W' || p.kind === 'FB' ? 0.08 : 0.22);
       if (s > 0.3) {
         const low = 1 - smooth(26, 42, bx),
           side = yo < CY ? -1 : 1,
@@ -154,7 +157,7 @@ export const Bloc = (Base) =>
           if (S === 'ST')
             q = p.rang
               ? [95.5, CY - w * 5.5]
-              : p.tr.near || Math.sin(this.t / 5) > 0
+              : (e.poteau ? e.poteau > 0 : p.tr.near || Math.sin(this.t / 5) > 0)
                 ? [98.5, CY + w * 3.5]
                 : [96, CY - w * 1];
           else if (p.kind === 'W' && side !== w) q = [97, CY - w * 6.5];
@@ -168,8 +171,8 @@ export const Bloc = (Base) =>
         }
       }
       const deep = clamp((T.bx - 6) / 24, 0.55, 1);
-      let xd = T.line + (d[0] + pd[0]) * deep,
-        yd = d[1] + pd[1] + (by - CY) * (T.bx < 22 ? 0.3 : 0.42);
+      let xd = T.line + (d[0] + pd[0] + e.defX) * deep,
+        yd = d[1] + pd[1] + vers(d[1]) * e.defY + (by - CY) * (T.bx < 22 ? 0.3 : 0.42);
       if (T.risk > 0 && p.kind === 'FB') xo += 3;
       if (p.kind === 'ST') xo = Math.max(xo, lerp(xo, T.offS - 1.5, 0.65));
       else if (p.kind === 'W') xo = Math.max(xo, lerp(xo, T.offS - 3, 0.4));

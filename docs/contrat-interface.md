@@ -29,11 +29,14 @@ Un écran appelle `agir(action, donnees)`. `refus(action, donnees)` rend la rais
 | `liste`, `pret`, `rappel`, `suivre`  | Mettre en vente, prêter, rappeler un prêt, observer                                                |
 | `lire`, `message`                    | Messagerie et décisions                                                                            |
 | `programme`                          | Choisir la séance de chaque jour : `{ jours }`, sept clés du lundi au dimanche                     |
+| `habitude`                           | Travail individuel d'un joueur : `{ joueurId, id, sens }`, sans `id` pour l'arrêter                |
 | `embaucher`, `separer`               | Recruter un candidat du mois, se séparer d'un membre du staff : `{ id }`                           |
 | `basculerBudget`, `demanderSalaires` | Déplacer une somme entre transferts et salaires, demander un effort à la direction : `{ montant }` |
 | `ceremonie`, `passerCeremonie`       | Dévoiler l'étape suivante du Ballon d'or, ou afficher les résultats : `{ annee, etape }`           |
 
 `ballonDor` rend les éditions du prix, la plus récente en premier : `{ annee, saison, etat, etape, nommes, devoiles, finalistes, laureat }`. Une place ou un nombre de points n'y figure qu'une fois dévoilé.
+
+`habitudes(id)` rend `{ liste, choix, travail }` : caractéristiques de jeu avec leur fréquence, puis, pour nos joueurs, ce qui peut se travailler et le travail en cours.
 
 `interet(id)` rend `{ etat, motif }` avec `inconnu`, `interesse`, `hesite` ou `refuse`. « Inconnu » n'est jamais présenté comme un refus. Aucune méthode ne rend le potentiel.
 

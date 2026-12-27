@@ -14,6 +14,7 @@ import {
   maitrises,
 } from '../configuration/postes.js';
 import { qualitePoste } from '../services/calculNiveau.js';
+import { effetsDe, habitudesDe } from '../../tactique/traits.js';
 
 export const DIVISEUR = 5;
 export const vers20 = (note) => Math.round((note / DIVISEUR) * 100) / 100;
@@ -62,8 +63,11 @@ export const gestesPrecis = (notes) =>
     }).map(([k, poids]) => [k, vers20(combiner(notes, poids))]),
   );
 
-/** Petites habitudes du moteur, déduites des points forts. Aucun nom, aucun club : seulement les notes. */
-export function traits(notes, emplacement, id) {
+/**
+ * Petites habitudes du moteur, déduites des points forts. Aucun nom, aucun club : seulement les notes. `profil` :
+ * { poste, annee, acquis } ajoute les caractéristiques de jeu du joueur (src/tactique/traits.js).
+ */
+export function traits(notes, emplacement, id, profil = null) {
   const n = (c) => notes[RANG[c]],
     fort = (c, seuil, pente) => Math.max(0, (n(c) - seuil) * pente),
     t = { cle: id, n: {}, k: {} };
@@ -89,6 +93,8 @@ export function traits(notes, emplacement, id) {
   if (n('tirsLoin') >= 74) t.n.long = Math.round(Math.min(0.014, fort('tirsLoin', 70, 0.0006)) * 1e4) / 1e4;
   if (n('passesCourtes') >= 84) t.n.short = 1.1;
   if (n('passesLongues') >= 85) t.n.switch = 1.15;
+  const e = profil && effetsDe(habitudesDe(notes, profil.poste, id, profil));
+  if (e) t.e = e;
   return t;
 }
 
@@ -192,6 +198,9 @@ export function affecter(valeurs) {
   return r;
 }
 
+/** Année de naissance, ou null. */
+export const anneeDe = (naissance) => +(naissance ?? '').slice(0, 4) || null;
+
 /** Accepte une fiche de la base (joueur complet) ou une fiche de carrière (notes compactes). */
 function lisible(j) {
   const p = j.profilSportif,
@@ -205,6 +214,7 @@ function lisible(j) {
     numero: p ? p.numero : j.numero,
     pied: j.identite.piedFort,
     faible: p?.mauvaisPied ?? j.mauvaisPied ?? undefined,
+    annee: anneeDe(j.identite.dateNaissance),
     poste,
     secondaires,
     notes,
@@ -282,7 +292,7 @@ export function equipeMoteur(club, joueurs, { maillot } = {}) {
     name: nomCourtDe(j),
     a: notesMoteur(j.notes, j.poste, piedSuppose(j)),
     ...{ q: gestesPrecis(j.notes), faible: j.faible },
-    tr: traits(j.notes, emplacement, j.id),
+    tr: traits(j.notes, emplacement, j.id, { poste: j.poste, annee: j.annee }),
   });
   /* nom de famille sur le terrain ; nom usuel si deux coéquipiers portent le même */
   const feuille = [...onze.map((x) => x.joueur), ...banc],

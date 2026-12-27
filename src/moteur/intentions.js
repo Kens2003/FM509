@@ -62,7 +62,7 @@ export const Intentions = (Base) =>
         b = this.b,
         pl = this.place(p);
       p.adjT = this.t;
-      const Rm = p.pl.r || C.radius[p.kind],
+      const Rm = (p.pl.r || C.radius[p.kind]) * p.e.rayon,
         att = this.poss === t,
         op = this.opps(p).map((o) => {
           const s = this.see(p, o);

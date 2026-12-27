@@ -96,9 +96,14 @@ export const Porteur = (Base) =>
         if (k > 0.15) near++;
       };
       if (loft) {
-        T = kind === 'throw' ? 0.45 + d * 0.035 : 0.85 + d * 0.031;
+        T =
+          kind === 'throw'
+            ? 0.45 + d * 0.035
+            : 0.85 + d * (kind === 'loft' && d > 30 && Math.abs(Y - oy) > 28 ? C.pass.vol : 0.031);
         if (d > (kind === 'throw' ? 24 : 62)) return null;
-        const te = Math.max(T, tm) + 0.15,
+        /* un changement d'aile laisse à l'adversaire le temps de venir : il faut un partenaire vraiment libre */
+        const large = kind === 'loft' && d > 30 && Math.abs(Y - oy) > 28,
+          te = Math.max(T, tm) + 0.15 + (large ? C.pass.marge : 0),
           big = kind === 'cross' || X > 88;
         for (const o of V.op) {
           if (kind !== 'throw') {
@@ -113,6 +118,7 @@ export const Porteur = (Base) =>
           }
         }
         /* une longue transversale est un geste difficile : on ne la tente que vers un joueur vraiment seul */
+        if (large) cut *= 1 - C.pass.gene * p.press;
         cut *= 0.96 - d * 0.0018 - (kind === 'loft' ? Math.max(0, d - 28) * 0.007 * (1.7 - p.pas / 20) : 0);
         if (run) cut *= 0.8;
       } else {
@@ -158,7 +164,8 @@ export const Porteur = (Base) =>
         keep = T.plan.keep * (1 - C.usure.garde * T.usure) + (risk < 0 ? 0.005 : risk > 0 ? -0.004 * risk : 0),
         SU = C.value.suite,
         simple = pr > 0.5 && !p.dice.cool,
-        ct = this.t < T.counter;
+        ct = this.t < T.counter,
+        e = p.e;
       const held = this.t - p.recv,
         old = 1 + Math.max(0, held - C.hold.patience) * 0.12,
         cnt = this.t < T.counter;
@@ -177,12 +184,14 @@ export const Porteur = (Base) =>
             dead !== 'goalkick';
         if (off) continue;
         const tryP = (kind, X, Y, run, mul, key) => {
-          const e = this.evalPass(V, m, kind, X, Y, run);
-          if (!e || e.P < 0.12) return;
+          const q = this.evalPass(V, m, kind, X, Y, run);
+          /* personne ne traverse le terrain en espérant : trop incertain, il garde ou joue plus près */
+          const aile = q && kind !== 'cross' && !run && q.d > 30 && Math.abs(Y - y) > 28;
+          if (!q || q.P < (aile ? C.pass.sureAile : 0.12)) return;
           const mx = (x + X) / 2,
             my = (y + Y) / 2;
           let n = note(
-            e.P,
+            q.P,
             X,
             Y,
             this.suite(V, X, Y, m.id),
@@ -190,7 +199,7 @@ export const Porteur = (Base) =>
             lerp(my, Y, 0.5),
             m.gk ? keep * 0.5 : keep,
           );
-          if (n > 0) n *= mul * this.noise(p, m.id * 9 + key);
+          if (n > 0) n *= mul * (1 + e.surete * (q.P - 0.75)) * this.noise(p, m.id * 9 + key);
           S.push({
             type: 'pass',
             kind: run && kind !== 'cross' ? 'deep' : kind,
@@ -200,23 +209,33 @@ export const Porteur = (Base) =>
             Y,
             tx: this.fx(t, X),
             ty: this.fy(t, Y),
-            T: e.T,
-            v0: e.v0,
-            P: e.P,
-            d: e.d,
+            T: q.T,
+            v0: q.v0,
+            P: q.P,
+            d: q.d,
             note: n,
-            sw: Math.abs(Y - y) > 28 && e.d > 30,
+            sw: Math.abs(Y - y) > 28 && q.d > 30,
           });
         };
         let mul = old;
         const fw = m.x - x;
-        if (cnt && fw > 6) mul *= T.plan.vertical;
+        if (cnt && fw > 6) mul *= T.plan.vertical * e.transition;
         if (risk > 0 && fw > 5) mul *= 1.06 * risk;
-        if (D < 14) mul *= (p.n.short || 1) * (T.plan.court || 1);
-        if (fw > 5) mul *= (T.plan.avant || 1) * (1 + C.usure.avant * T.usure);
-        else if (fw < 0) mul *= 1 - C.usure.arriere * T.usure;
-        if (D < 14 && fw < 2 && this.lastPass && this.lastPass.to === p) mul *= p.n.lay || 1;
-        const thr = (p.n.through || 1) * (T.plan.risque || 1);
+        if (D < 14) mul *= (p.n.short || 1) * (T.plan.court || 1) * e.court;
+        else if (D > 28) mul *= e.long;
+        if (fw > 5) mul *= (T.plan.avant || 1) * (1 + C.usure.avant * T.usure) * e.avant;
+        else if (fw < 0) mul *= (1 - C.usure.arriere * T.usure) * e.recycle;
+        if (this.lastPass && this.lastPass.to === p) {
+          if (D < 14 && fw < 2) mul *= (p.n.lay || 1) * e.remise;
+          if (tok && this.lastPass.from !== m.q) mul *= e.troisieme;
+        }
+        /* celui qui dicte le rythme se fait donner le ballon */
+        mul *= m.q.e.appui;
+        if (m.y < CY !== y < CY && Math.abs(m.y - y) > 14) mul *= e.oppose;
+        if (e.lignes !== 1 && fw > 4 && fw < 25 && V.op.filter((o) => !o.gk && o.x > x + 1 && o.x < m.x).length > 2)
+          mul *= e.lignes;
+        if (p.gk) mul *= m.q.kind === 'CB' ? e.centraux : m.q.kind === 'ST' || m.q.kind === 'W' ? e.pointes : 1;
+        const thr = (p.n.through || 1) * (T.plan.risque || 1) * e.profondeur;
         if (dead === 'throw') {
           tryP('throw', m.x + m.vx * 0.5, m.y + m.vy * 0.5, false, 1, 1);
           continue;
@@ -236,7 +255,7 @@ export const Porteur = (Base) =>
             X,
             clamp(Y, 4.5, W - 4.5),
             false,
-            mul * (sw ? 1.1 * (T.plan.renversements || 1) : 1) * (sw || D > 28 ? p.n.switch || 1 : 1),
+            mul * (sw ? 1.1 * (T.plan.renversements || 1) * e.renverse : 1) * (sw || D > 28 ? p.n.switch || 1 : 1),
             2,
           );
         }
@@ -254,22 +273,38 @@ export const Porteur = (Base) =>
               YY = clamp(lerp(m.y, lerp(gy, CY, 0.15), clamp(a / 13, 0, 1)), 4, 64);
             tryP('foot', XX, YY, true, mul * thr, 3);
             if (a > 7 && D > (p.vis > 15 ? 8 : 14) && hyp(XX - x, YY - y) < 44)
-              tryP('loft', XX, YY, true, mul * thr, 4);
+              tryP('loft', XX, YY, true, mul * thr * e.pique, 4);
           }
         } else if (rn) {
           const k = tok.type === 'overlap';
           tryP('foot', Math.min(m.x + 6, 101), k ? m.y : lerp(m.y, tok.y, 0.5), true, mul * thr, 3);
         } else if (hyp(m.vx, m.vy) > 3 && m.vx > 1)
           tryP('foot', Math.min(m.x + m.vx * 1.1, V.line + 8), m.y + m.vy, true, mul, 5);
-        if (x > 74 && Math.abs(y - CY) > 12 && m.x > 83 && Math.abs(m.y - CY) < 13) {
+        if (x > 74 - e.precoce && Math.abs(y - CY) > 12 && m.x > 83 && Math.abs(m.y - CY) < 13) {
           const XX = clamp(m.x + 1.6 + m.vx * 0.45, 89, 99.5),
             YY = lerp(m.y + m.vy * 0.4, CY, 0.15),
             wd = ['W', 'FB'].includes(p.kind) ? 1.22 : 1.1;
-          tryP('cross', XX, YY, false, mul * (p.n.cross || 1) * (T.plan.centres || 1) * wd * 1.08, 6); // centre tendu vers la tête
-          if (x > 90) tryP('foot', clamp(m.x - 1, 84, 96), YY, false, mul * 1.18, 7); // centre en retrait
+          tryP(
+            'cross',
+            XX,
+            YY,
+            false,
+            mul *
+              (p.n.cross || 1) *
+              (T.plan.centres || 1) *
+              wd *
+              1.08 *
+              e.centre *
+              (x < 84 ? e.recule : 1) *
+              (x < 92 ? 2 - e.fond : e.fond),
+            6,
+          ); // centre tendu vers la tête
+          if (x > 90) tryP('foot', clamp(m.x - 1, 84, 96), YY, false, mul * 1.18 * e.retrait, 7); // centre en retrait
         }
       }
       if (dead) return { S, V };
+      /* face au gardien, certains préfèrent le contourner */
+      const seul = e.contourne && V.op.some((o) => o.gk && o.x > x && hyp(o.x - x, o.y - y) < 9);
       /* tir */
       const g = hyp(L - x, y - CY);
       if (g < C.shot.maxDist && x < L - 0.5 && !p.gk) {
@@ -282,17 +317,18 @@ export const Porteur = (Base) =>
           if (w < lim) cone += o.x - x < 8 ? 1 : 0.6;
         }
         const sk = g > 18 ? p.loi : p.tir,
-          e = xg * Math.pow(0.8, cone) * (1 - 0.35 * pr) * (0.7 + sk * 0.02),
+          val = xg * Math.pow(0.8, cone) * (1 - 0.35 * pr) * (0.7 + sk * 0.02),
           fw = Math.cos(p.face) * this.dir[t];
         if (xg > 0.014 && (fw > 0.1 || g < 9)) {
           let n =
-            e +
+            val +
             C.shot.base +
-            (e > 0.15 ? C.shot.bonus1 : 0) +
-            (e > 0.3 ? C.shot.bonus2 : 0) +
-            (g > 17 ? (p.n.long || 0) + (T.plan.tirs || 0) : 0) -
+            (val > 0.15 ? C.shot.bonus1 : 0) +
+            (val > 0.3 ? C.shot.bonus2 : 0) +
+            (g > 17 ? (p.n.long || 0) + (T.plan.tirs || 0) + e.loin : 0) -
             (cone > 2 ? 0.012 : 0);
           if (g > 25) n -= (g - 25) * 0.003;
+          if (n > 0) n *= e.tirer * (val < 0.12 ? 1 - e.attente : 1) * (seul ? 1 - e.contourne * 0.3 : 1);
           S.push({
             type: 'shot',
             note: n * this.noise(p, 501) * (risk > 0 ? 1.06 : 1),
@@ -328,7 +364,10 @@ export const Porteur = (Base) =>
         if (n > 0)
           n *=
             (worst > 0.3 ? p.n.dribble || 1 : pr < 0.2 && p.n.dribble && X > 60 ? lerp(1, p.n.dribble, 0.6) : 1) *
-            this.noise(p, 600 + i);
+            this.noise(p, 600 + i) *
+            this.gout(p, a, y, Y, worst, held) *
+            (x > 80 && Math.abs(y - CY) > 14 && Math.abs(a) < 1 ? e.fond : 1) *
+            (seul && a && Math.abs(a) < 1 ? 1 + e.contourne : 1);
         if (simple && worst > 0.3) n *= 0.8;
         S.push({
           type: 'run',
@@ -340,7 +379,7 @@ export const Porteur = (Base) =>
         });
       });
       /* provoquer : attaquer son vis-à-vis, en sachant qu'on peut y laisser le ballon */
-      if ((p.tr.prov || this.t < p.flair) && x > 46 && this.t > p.skCd) {
+      if ((p.tr.prov || e.duel > 1.05 || this.t < p.flair) && x > 46 && this.t > p.skCd) {
         let o = null,
           n6 = 0;
         for (const q of V.op) {
@@ -349,14 +388,17 @@ export const Porteur = (Base) =>
           if (d < 6) n6++;
           if (d < 3.8 && q.x > x - 0.6 && (!o || d < o.d)) o = { d, q };
         }
-        if (o && n6 <= 2) {
+        if (o && n6 <= 2 + (e.serre > 0.5 ? 1 : 0)) {
           const s = y < 9 ? 1 : y > W - 9 ? -1 : o.q.y > y ? -1 : 1,
             X = Math.min(o.q.x + 4.5, 101),
             Y = clamp(y + s * 3.2, 4, W - 4),
             /* partir du côté de son mauvais pied se fait moins bien */
             pied = p.pied === 'B' || s * this.dir[t] > 0 === (p.pied === 'D') ? 0 : 0.08 * (1 - p.faible),
-            P = clamp(0.52 + (p.dri - o.q.q.def) * 0.03 + (this.t < p.flair ? 0.15 : 0) - pied, 0.3, 0.85);
-          const n = note(P, X, Y, this.suite(V, X, Y, -1), x, y, keep) * 1.2 * (p.tr.prov || 1) * this.noise(p, 640);
+            /* on passe par le dribble, par la vitesse ou par la technique, selon ce que l'on fait le mieux */
+            force = p.dri + e.parVitesse * (p.vit - p.dri) * 0.5 + e.parTechnique * (p.tec - p.dri) * 0.5,
+            P = clamp(0.52 + (force - o.q.q.def) * 0.03 + (this.t < p.flair ? 0.15 : 0) - pied, 0.3, 0.85);
+          const n =
+            note(P, X, Y, this.suite(V, X, Y, -1), x, y, keep) * 1.2 * (p.tr.prov || 1) * e.duel * this.noise(p, 640);
           S.push({
             type: 'skill',
             note: n,
@@ -371,10 +413,27 @@ export const Porteur = (Base) =>
       S.push({
         type: 'hold',
         note:
-          note(0.97 - 0.4 * pr, x, y, this.suite(V, x, y, -1) * 0.55, x, y, keep) * (1 - Math.max(0, held - 3) * 0.06),
+          note(0.97 - 0.4 * pr, x, y, this.suite(V, x, y, -1) * 0.55, x, y, keep) *
+          (1 - Math.max(0, held - 3) * 0.06) *
+          e.garde,
       });
-      if (x < 32 && pr > 0.3) S.push({ type: 'clear', note: 0.4 * 0.035 - 0.6 * 0.026 + pr * 0.006 });
+      if (x < 32 && pr > 0.3)
+        S.push({ type: 'clear', note: 0.4 * 0.035 - 0.6 * 0.026 + pr * 0.006 + e.degage * 0.004 });
       return { S, V };
+    }
+    /** Goût du joueur pour une conduite : direction, risque, et élan juste après son contrôle. */
+    gout(p, a, y, Y, worst, held) {
+      const e = p.e,
+        rentre = Math.abs(y - CY) - Math.abs(Y - CY),
+        vague = e.alterne ? 1 + e.alterne * (Math.sin(this.t / 40 + p.id) > 0 ? 1 : -1) : 1;
+      return (
+        e.porter *
+        (a ? 1 : e.axe) *
+        (Y < y - 1 ? e.gauche : Y > y + 1 ? e.droite : 1) *
+        (rentre > 1 ? e.dedans * vague : rentre < -1 ? e.dehors / vague : 1) *
+        (worst > 0.3 ? e.osee : 1) *
+        (held < 0.6 ? e.elan : 1)
+      );
     }
     bestPass(k, dead) {
       k.press = 0;
@@ -418,14 +477,14 @@ export const Porteur = (Base) =>
           const f = S.filter((s) => s.type === 'pass' && s.P > 0.42 && this.fx(p.team, s.tx) > 38).sort(
             (a, z) => z.note - a.note,
           )[0];
-          if (f && f.note > q.note * 0.72) o = f;
+          if (f && f.note > (q.note * 0.72) / p.e.contre) o = f;
         }
       }
       if (o.type === 'skill') {
         p.skill = this.t + 1.1;
         this.noterGeste(p, this.feinteDe(p, o.pres));
         p.skCd = this.t + 6 + this.R() * 7;
-        p.carry = { tx: o.tx, ty: o.ty, sp: p.vm * 0.82, until: this.t + 1.1, note: o.note };
+        p.carry = { tx: o.tx, ty: o.ty, sp: p.vm * (0.82 + 0.08 * p.e.parVitesse), until: this.t + 1.1, note: o.note };
         return;
       }
       if (o.type === 'run') {
@@ -449,7 +508,7 @@ export const Porteur = (Base) =>
       p.act = {
         at:
           this.t +
-          (o.type === 'shot' ? 0.18 : this.t < (p.one || 0) ? 0.02 : 0.08) +
+          (o.type === 'shot' ? 0.18 - p.e.vite : this.t < (p.one || 0) ? 0.02 : 0.08) +
           (this.t < p.flair || this.t < (p.one || 0) ? 0 : clamp(turn - 1.2, 0, 2) * 0.16),
         opt: o,
       };
@@ -458,7 +517,7 @@ export const Porteur = (Base) =>
     feinteDe(p, pres) {
       const l = [
         ['crochet', 3],
-        ['feinte', 2.5],
+        ['feinte', 2.5 * p.e.feinte],
         ['passement', p.dri > 14 ? 1.5 : 0],
         ['doubleContact', p.dri > 15.5 ? (p.dri - 15) * 0.8 : 0],
         ['petitPont', pres < 2.2 && p.dri > 15.5 ? (p.dri - 15) * 0.5 : 0],

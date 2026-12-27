@@ -1,6 +1,7 @@
 /** Transforme une fiche de joueur en joueur sur le terrain. */
 import { CONFIG as C } from './config.js';
 import { W, clamp } from './outils.js';
+import { habitudes } from './habitudes.js';
 
 export const KIND = {
   GK: 'GK',
@@ -48,6 +49,7 @@ export function mkPlayer(d, team, slot, R) {
     n: d.tr.n || {},
     k: d.tr.k || {},
     pl: d.tr.pl || {},
+    e: habitudes(d.tr.e),
     role: d.slot,
     vit,
     acc,

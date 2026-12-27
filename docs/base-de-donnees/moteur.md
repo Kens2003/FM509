@@ -85,4 +85,16 @@ Buteurs : avant-centre 47 %, ailiers 40 %, milieux 11 %, défenseurs 2 %. Resten
 
 ### Possession
 
-Une équipe qui n'avançait pas pouvait garder le ballon derrière sans limite, face à un seul joueur au pressing. Les formations sans ailiers (cinq défenseurs, losange, 4-3-2-1) en profitaient le plus : 61 à 70 % à effectif égal. `usure` (`src/moteur/config.js`) mesure cette possession stérile. Passé la patience du plan, le porteur cherche davantage vers l'avant et l'adversaire sort à deux. Une équipe plus technique que l'autre tient plus longtemps. À effectif égal, les quinze formations se situent maintenant entre 35 et 53 % ; le 4-2-4, qui saute le milieu, est le plus bas. Les vingt-trois systèmes ajoutés ensuite vont de 42 à 54 % (Barcelona contre Real Madrid en 4-3-3, deux matchs chacun).
+Une équipe qui n'avançait pas pouvait garder le ballon derrière sans limite, face à un seul joueur au pressing. Les formations sans ailiers (cinq défenseurs, losange, 4-3-2-1) en profitaient le plus : 61 à 70 % à effectif égal. `usure` (`src/moteur/config.js`) mesure cette possession stérile. Passé la patience du plan, le porteur cherche davantage vers l'avant et l'adversaire sort à deux. Une équipe plus technique que l'autre tient plus longtemps. À effectif égal, les quinze formations se situent maintenant entre 35 et 53 % ; le 4-2-4, qui saute le milieu, est le plus bas. Les vingt-trois systèmes ajoutés ensuite vont de 42 à 54 % (Barcelona contre le Paris Saint-Germain en 4-3-3, deux matchs chacun).
+
+## Caractéristiques de jeu
+
+Une note dit ce qu'un joueur réussit ; une caractéristique dit ce qu'il cherche à faire. `src/tactique/traits.js` en contient 96, en six familles : balle au pied, passes et création, devant le but, couloirs, défense, gardien. Elles ne sont écrites pour aucun joueur précis : les qualités comparées à celles du poste (`profilsPostes.js`), la génération et une part personnelle fixe les attribuent, de zéro à neuf par joueur, sans contradiction, avec trois fréquences (parfois, souvent, très souvent).
+
+`effetsDe` les traduit en penchants que le moteur lit dans `p.e` (`src/moteur/habitudes.js`) : choix entre passe, course et tir, type de passe, centre, appel, position avec et sans le ballon, pressing, tacle, sortie du gardien. Elles pèsent sur les décisions, jamais sur la réussite. Un joueur sans caractéristique garde le comportement neutre. Le calcul rapide des autres matchs ne s'en sert pas.
+
+`src/carriere/habitudes.js` les fait évoluer : travail individuel (cinq joueurs à la fois, un palier en quelques mois), style de l'entraîneur chaque mois pour les joueurs du club dirigé qui jouent, expérience en fin de saison pour un cadre sur quatre partout ailleurs.
+
+## Changements d'aile
+
+Un changement d'aile est une passe à la main du joueur (jeu courant ou coup franc) qui traverse le terrain vers l'autre couloir. Il est compté une seule fois, à la première issue : reçu par l'équipe, intercepté, contrôle manqué, sorti, autre perte. Avec cette définition, un tiers échouait avant réglage. Le choix dépend maintenant du passeur, de la gêne, de la distance et de l'espace côté opposé ; `npm run analyser` affiche le taux d'échec, dont la cible est de 14 %.

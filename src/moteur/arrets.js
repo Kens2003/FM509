@@ -7,8 +7,17 @@ import { xgF } from './evaluation.js';
 export const Arrets = (Base) =>
   class extends Base {
     /* ================= ARRÊTS DE JEU ================= */
+    /** Deux ailiers changent de côté pendant un arrêt : ils rejoignent leur nouvelle place en marchant. */
+    echanger(T) {
+      const [a, b] = T.ps.filter((p) => p.kind === 'W');
+      if (!b || !(a.e.echange || b.e.echange) || this.t < (T.nextEchange ?? 420)) return;
+      T.nextEchange = this.t + 600 + this.R() * 900;
+      for (const k of ['cle', 'slot', 'rang']) [a[k], b[k]] = [b[k], a[k]];
+      a.adjT = b.adjT = -9;
+    }
     dead(type, team, x, y, min, max) {
       const b = this.b;
+      this.suivreRenversement(['throw', 'goalkick', 'corner'].includes(type) ? 'renvSortis' : 'renvAutres');
       this.endSeq();
       this.adv = null;
       if (b.owner) b.owner.act = null;
@@ -20,6 +29,7 @@ export const Arrets = (Base) =>
       this.mode = 'dead';
       this.poss = team;
       this.rs = { type, team, x, y, t0: this.t, min, max, taker: null, spot: false };
+      if (['goalkick', 'throw', 'freekick'].includes(type)) for (const T of this.T) this.echanger(T);
       for (const T of this.T) {
         T.tok = [];
         T.marks = [];

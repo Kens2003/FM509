@@ -138,6 +138,7 @@ export const Gardien = (Base) =>
         if (free) r = d * 0.42;
       }
       if (this.poss === p.team && d > 25) r = clamp(d * 0.2, 5, 17);
+      r *= p.e.avance;
       return { x: clamp((bx / d) * r, 0.5, 18), y: clamp(CY + ((by - CY) / d) * r, CY - 6, CY + 6) };
     }
 

@@ -91,7 +91,7 @@ export const Contacts = (Base) =>
         haut = z > 0.3;
       if (xg < (haut ? 0.055 : 0.07) || Math.cos(p.face) * this.dir[p.team] < -0.35) return null;
       const q = haut ? (p.q.volee + p.tec) / 2 : p.tir;
-      if (this.R() > clamp(0.32 + (q - 13) * 0.05 + pr * 0.2, 0.12, 0.75)) return null;
+      if (this.R() > clamp(0.32 + (q - 13) * 0.05 + pr * 0.2 + (haut ? p.e.volee : 0), 0.12, 0.75)) return null;
       return { direct: true, volee: haut ? (z > 0.6 ? 'volee' : 'demiVolee') : null };
     }
     control(p, d, v) {
@@ -107,7 +107,9 @@ export const Contacts = (Base) =>
       if (foe) {
         /* une balle qui arrive hors du champ de vision est très dure à intercepter */
         const back = Math.abs(angDiff(p.face, Math.atan2(-b.vy, -b.vx))) > p.fov,
-          c = (back ? 0.55 : 1) * clamp(1.02 - Math.max(0, v - 8) * 0.04 + (p.def - 12) * 0.022 - d * 0.3, 0.15, 0.96);
+          c =
+            (back ? 0.55 : 1) *
+            clamp(1.02 - Math.max(0, v - 8) * 0.04 + (p.def - 12) * 0.022 + p.e.coupe * 0.04 - d * 0.3, 0.15, 0.96);
         if (R() > c) {
           p.noTouch = this.t + 0.6;
           if (R() < 0.4) {
@@ -125,6 +127,8 @@ export const Contacts = (Base) =>
           (b.z > 0.35 ? 0.05 : 0) +
           (this.mauvaisCote(p, b.x - b.vx, b.y - b.vy) ? 0.02 * (1 - p.faible) : 0) +
           (foe ? 0.04 : 0) +
+          /* un long ballon qui traverse le terrain s'amortit moins bien, surtout en courant ou pressé */
+          (bp?.sw && !foe ? C.pass.amorti * (1.7 - q) * (1 + pr + hyp(p.vx, p.vy) * 0.08) : 0) +
           (hyp(p.vx, p.vy) > 6 ? 0.02 : 0);
       if (R() > diff) {
         const one =
@@ -132,7 +136,12 @@ export const Contacts = (Base) =>
           !p.gk &&
           v < 17 &&
           pr > 0.12 &&
-          R() < 0.1 + (p.tec - 12) * 0.022 + ((p.n.lay || 1) > 1 || p.k.give ? 0.16 : 0) + (this.t < p.flair ? 0.3 : 0);
+          R() <
+            0.1 +
+              (p.tec - 12) * 0.022 +
+              ((p.n.lay || 1) > 1 || p.k.give ? 0.16 : 0) +
+              p.e.premiere +
+              (this.t < p.flair ? 0.3 : 0);
         const vif = this.reprise(p, bp, b.z, pr),
           pris = this.own(p);
         if (pris && vif) {
@@ -153,6 +162,7 @@ export const Contacts = (Base) =>
         s = long ? 3 + R() * 2.2 : v * 0.5,
         edge = (p.y < 5 && Math.sin(a0) < 0) || (p.y > W - 5 && Math.sin(a0) > 0),
         a = edge && R() < 0.8 ? -a0 : a0;
+      if (this.renverse?.t === p.team) this.renverse.cause = 'controle';
       if (bp && bp.team === p.team && bp.from !== p) {
         bp.from.s.ok++;
         this.T[p.team].s.ok++;
@@ -174,7 +184,7 @@ export const Contacts = (Base) =>
         bw = -9;
       const near = this.pl.filter((p) => this.t >= p.noTouch && !p.gk && hyp(p.x - b.x, p.y - b.y) < 1.5);
       for (const p of near) {
-        const w = p.tet * 0.06 + R() * 0.9 - hyp(p.x - b.x, p.y - b.y) * 0.35;
+        const w = p.tet * 0.06 + p.e.tete + R() * 0.9 - hyp(p.x - b.x, p.y - b.y) * 0.35;
         if (w > bw) {
           bw = w;
           best = p;
@@ -197,10 +207,12 @@ export const Contacts = (Base) =>
         bp = b.pass,
         own = bp && bp.team === t && bp.from !== p;
       if (own) {
+        this.suivreRenversement('renvReussis');
         bp.from.s.ok++;
         this.T[t].s.ok++;
         this.recue(bp, p);
       } else if (bp && bp.team !== t) {
+        this.suivreRenversement('renvInterceptes');
         p.s.inter++;
         bp.from.s.lost++;
       }
@@ -228,7 +240,7 @@ export const Contacts = (Base) =>
       /* devant le but : il tente ; dos au but, il préfère souvent remiser */
       const back = Math.cos(p.face) * this.dir[t] < -0.15,
         zone = x > 88 && Math.abs(y - CY) < 12 && xgF(x, y) > 0.035;
-      if (zone && (!back || !tgt || R() < 0.42)) {
+      if (zone && (!back || !tgt || R() < 0.42 + p.e.tete)) {
         this.shoot(p, { head: true, back });
         return;
       }

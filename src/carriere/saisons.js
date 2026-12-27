@@ -8,6 +8,7 @@ import { deplier } from '../donnees/configuration/attributs.js';
 import { estimerPotentiel } from '../donnees/services/calculPotentiel.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { progression, travailNeuf } from './entrainement.js';
+import * as habitudes from './habitudes.js';
 import { effet } from './personnel.js';
 import { EXTERNES, inventer, noter, reserve } from '../competitions/externes.js';
 import { creerBarrage, creerEpreuves } from '../competitions/epreuves.js';
@@ -441,6 +442,7 @@ function evoluer(m) {
     if (j.retraite) continue;
     const part = j.matchsEquipe ? Math.min(1, j.minutes / (90 * j.matchsEquipe)) : 0.3,
       fini = J.vieillir(j, m.date, part, m.graine, progression(m, j));
+    habitudes.saison(m, j, part);
     if (!j.fictif && (fini || (!j.clubId && J.ageDe(j, m.date) > 30))) {
       if (j.clubId === m.moi) vie.retraite(m, j);
       const de = j.clubId;

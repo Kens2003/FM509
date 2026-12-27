@@ -6,9 +6,13 @@ export const CONFIG = {
   hold: { min: 0.3, max: 2.5, patience: 4 },
   engage: { min: 1.0, gain: 1.15 },
   shot: { base: 0.037, bonus1: 0.02, bonus2: 0.03, maxDist: 31, sigma: 0.119, sigmaSkill: 0.085 },
-  pass: { sigma: 0.033, sigmaSkill: 0.08, arrive: 6.8, max: 25, renverse: 0.75 },
-  tackle: { base: 0.25, min: 0.26, cd: 1.5, foul: 0.225, boxFoul: 0.18 },
-  keeper: { reach: 1.62, dive: 8.2, react: 0.15, base: 0.78, reflex: 0.022 },
+  pass: {
+    ...{ sigma: 0.033, sigmaSkill: 0.08, arrive: 6.8, max: 25, renverse: 0.75 },
+    /* changement d'aile : précision, amorti, liberté demandée au receveur (s), gêne sous pression, durée du vol (s/m) */
+    ...{ transversale: 0.45, amorti: 0.03, marge: 0.1, gene: 0.4, vol: 0.028, sureAile: 0.68 },
+  },
+  tackle: { base: 0.25, min: 0.26, cd: 1.5, foul: 0.205, boxFoul: 0.18 },
+  keeper: { reach: 1.62, dive: 8.2, react: 0.15, base: 0.797, reflex: 0.022 },
   ball: { rayon: 0.11, k0: 0.8, k1: 0.25, bounce: 0.56, drag: 0.0075, post: 0.17, postE: 0.62 },
   sight: { base: 1.22, vis: 0.052, near: 2.6, memBase: 0.9, memVis: 0.1, foes: 1.5 }, // champ de vision (rad) et mémoire (s)
   body: { dist: 1.05 },

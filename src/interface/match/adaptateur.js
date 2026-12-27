@@ -1,5 +1,5 @@
 /** Prépare une rencontre pour le moteur : deux onze, deux bancs, deux plans de jeu et leurs entraîneurs. */
-import { gestesPrecis, notesMoteur, traits } from '../../donnees/adaptateurs/adaptateurMoteur.js';
+import { anneeDe, gestesPrecis, notesMoteur, traits } from '../../donnees/adaptateurs/adaptateurMoteur.js';
 import { VERS_MOTEUR } from '../../donnees/configuration/postes.js';
 import { replier, CLES_ATTRIBUTS } from '../../donnees/configuration/attributs.js';
 import { FORMATIONS } from '../tactique/formations.js';
@@ -33,7 +33,7 @@ export const vueDe = (f) => ({
 /**
  * Équipe au format du moteur. `base` : nom, code et couleurs. `plan` : { formation, consignes, onze: [{ poste, id }],
  * banc: [id], tireur?, coach? } ; sans `coach`, l'équipe est dirigée par un humain. `ficheDe(id)` : fiche de la base ;
- * `etatDe(id)` : { nom, court, numero, cond }.
+ * `etatDe(id)` : { nom, court, numero, cond, acquis? }.
  */
 export function equipeDuPlan(base, plan, ficheDe, etatDe) {
   const { onze, banc, formation, consignes } = plan,
@@ -67,7 +67,9 @@ export function equipeDuPlan(base, plan, ficheDe, etatDe) {
       ...{ q: gestesPrecis(v.notes), faible: ficheDe(id).profilSportif.mauvaisPied ?? undefined },
       forme: etats.get(id).forme,
       a: notesMoteur(v.notes, gardien ? 'GK' : 'CM', pied).map((n) => (typeof n === 'number' ? n * k : n)),
-      tr: traits(v.notes, slot.split(' ')[0], id),
+      tr: traits(v.notes, slot.split(' ')[0], id, {
+        ...{ poste: v.poste, annee: anneeDe(ficheDe(id).identite.dateNaissance), acquis: etats.get(id).acquis },
+      }),
       ...plus,
     };
   };

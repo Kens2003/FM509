@@ -266,6 +266,8 @@ const MOBILES = [
   'potentiel',
   'niveau',
   'cote',
+  'habits',
+  'apprend',
 ];
 /** Ce qui a changé depuis la fiche de départ, et rien d'autre. */
 export function ecrire(j, depart) {

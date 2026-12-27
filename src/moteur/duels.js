@@ -62,7 +62,7 @@ export const Duels = (Base) =>
         if (d > (cb && home ? 1.6 : 1.45) || this.t < p.tackCd || this.t < p.stun) continue;
         if (!(D.press.includes(p) || p.intent === 'mark' || p.intent === 'chase' || d < 0.9)) continue;
         const dc = hyp(b.x - c.x, b.y - c.y),
-          shield = hyp(p.x - c.x, p.y - c.y) < d - 0.15 ? 0.17 : 0,
+          shield = hyp(p.x - c.x, p.y - c.y) < d - 0.15 ? 0.17 + 0.03 * c.e.corps : 0,
           box = this.inBox(t, b.x, b.y);
         const ch =
           C.tackle.base +
@@ -74,14 +74,18 @@ export const Duels = (Base) =>
           (this.t < c.recv + 0.4 ? 0.06 : 0) +
           (cb && home ? 0.07 : 0) +
           (sk ? (fl ? -0.16 : 0.05) : 0) +
-          (this.age(c, p) > 0.4 ? 0.09 : 0); /* venu dans son dos */
+          (this.age(c, p) > 0.4 ? 0.09 : 0) /* venu dans son dos */ +
+          /* poussé vers son mauvais pied */
+          (p.e.piedFaible && this.mauvaisCote(c, c.x + this.dir[c.team] * 5, c.y + c.vy)
+            ? p.e.piedFaible * 0.03 * (1 - c.faible)
+            : 0);
         const tact =
           D.lossT > this.t - 5 &&
           this.T[c.team].counter > this.t &&
           this.fx(c.team, b.x) > 35 &&
           this.fx(c.team, b.x) < 75;
         if (
-          ch < C.tackle.min - (p.def < 11 ? 0.08 : 0) - (cb && home ? 0.08 : 0) &&
+          ch < C.tackle.min - 0.04 * p.e.tacle - (p.def < 11 ? 0.08 : 0) - (cb && home ? 0.08 : 0) &&
           !(tact && p.tr.tactical) &&
           R() > (sk ? 0.45 : 0.1)
         )
@@ -118,12 +122,14 @@ export const Duels = (Base) =>
           (tact && p.tr.tactical ? 1.6 : 1) *
           (0.7 + c.dri * 0.022) *
           (cb ? 1.2 : 1) *
-          (sk ? 1.25 : 1);
+          (sk ? 1.25 : 1) *
+          c.e.faute *
+          (1 + 0.12 * p.e.tacle);
         if (R() < pf) {
           this.foul(p, c, tact);
           return;
         }
-        p.stun = this.t + (sk ? 0.85 : 0.55) + R() * 0.35;
+        p.stun = this.t + ((sk ? 0.85 : 0.55) + R() * 0.35) * (1 - 0.25 * p.e.appuis);
         if (cb && home && R() < 0.4) c.stun = this.t + 0.22;
         c.wake = true;
         return;

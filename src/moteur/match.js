@@ -143,6 +143,12 @@ export class Match extends Complet {
           counter: 0,
           renversements: 0,
           renversementsDehors: 0,
+          /* issue de chaque changement d'aile, une seule par tentative : voir suivreRenversement() */
+          renvReussis: 0,
+          renvInterceptes: 0,
+          renvControles: 0,
+          renvSortis: 0,
+          renvAutres: 0,
           unedeux: 0,
           troisieme: 0,
           triangle: 0,

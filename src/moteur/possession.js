@@ -13,6 +13,10 @@ export const Possession = (Base) =>
         this.offside(p);
         return false;
       }
+      if (this.renverse)
+        this.suivreRenversement(
+          p.team === this.renverse.t ? 'renvReussis' : this.renverse.cause ? 'renvControles' : 'renvInterceptes',
+        );
       if (bp) {
         if (bp.team === p.team && bp.from !== p) {
           bp.from.s.ok++;
@@ -94,10 +98,10 @@ export const Possession = (Base) =>
       p.holdT =
         this.t +
         (p.gk
-          ? this.t < this.T[p.team].counter && this.R() < 0.75
+          ? this.t < this.T[p.team].counter && this.R() < 0.75 + 0.15 * p.e.main
             ? 0.15
-            : 1 + this.R() * 1.2
-          : clamp(lerp(C.hold.min, C.hold.max, s) * (0.55 + this.R() * 0.5) * (p.tr.hold || 1), 0.15, 2.6));
+            : (1 + this.R() * 1.2) * (this.score[p.team] > this.score[1 - p.team] ? p.e.mene : 1) * (1 - 0.3 * p.e.main)
+          : clamp(lerp(C.hold.min, C.hold.max, s) * (0.55 + this.R() * 0.5) * (p.tr.hold || 1) * p.e.tempo, 0.15, 2.6));
     }
     /** D'où vient l'action : coup de pied arrêté récent, ballon récupéré haut, contre, ou construction. */
     origine(t) {

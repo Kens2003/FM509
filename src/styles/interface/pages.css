@@ -2394,14 +2394,40 @@ section[id] {
 .repliable > .carte-corps {
   padding-top: 0;
 }
-.habitudes li {
+.trait-famille {
+  margin: 14px 0 4px;
+  color: var(--texte-2);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.traits {
+  margin-bottom: 12px;
+}
+.traits li {
   display: flex;
-  gap: 8px;
+  gap: 12px;
   align-items: center;
+  justify-content: space-between;
   min-height: 30px;
 }
-.habitudes .ic {
-  color: var(--orange);
+.trait-force {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+}
+.trait-force i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--trait, #d9d9d9);
+}
+.trait-force i.plein {
+  background: var(--orange);
+}
+.alerte.info {
+  margin-bottom: 12px;
+  background: var(--orange-doux);
+  color: inherit;
 }
 .alerte.urgente {
   background: var(--orange-doux);

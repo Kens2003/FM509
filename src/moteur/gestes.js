@@ -38,9 +38,9 @@ export const Gestes = (Base) =>
           !talon &&
           d > 9 &&
           p.faible < 0.7 &&
-          p.q.effet > 16 &&
+          p.q.effet > (p.e.exterieur ? 14.5 : 16) &&
           this.mauvaisCote(p, o.tx, o.ty) &&
-          this.R() < 0.3,
+          this.R() < 0.3 + p.e.exterieur,
         s =
           (C.pass.sigma + C.pass.sigmaSkill * (1 - qualite / 20)) *
           p.forme *
@@ -49,8 +49,17 @@ export const Gestes = (Base) =>
           (o.loft ? 1.25 : 1) *
           (dead ? 0.8 : 1) *
           (this.t < p.flair ? 0.6 : 1);
-      const a = Math.atan2(Y0, X0) + this.gauss() * s,
-        k = 1 + this.gauss() * s * (o.sw ? C.pass.renverse : 1.3);
+      /* une transversale demande plus que de la précision : la voir partir, être bien orienté, viser un joueur calme */
+      const large =
+        o.sw && !dead
+          ? C.pass.transversale *
+            (1 + 0.3 * clamp(tour - 0.5, 0, 2)) *
+            (1.4 - (p.vis + p.tec) / 80) *
+            (1 + 0.25 * clamp((d - 34) / 20, 0, 1)) *
+            (1 + 0.03 * hyp(o.m.vx, o.m.vy))
+          : 1;
+      const a = Math.atan2(Y0, X0) + this.gauss() * s * large,
+        k = 1 + this.gauss() * s * (o.sw ? C.pass.renverse * large : 1.3);
       if (talon) this.noterGeste(p, 'talonnade');
       if (exterieur) this.noterGeste(p, 'exterieur');
       if (o.kind === 'cross') p.s.cross++;
@@ -64,8 +73,8 @@ export const Gestes = (Base) =>
         let X = b.x + Math.cos(a) * D,
           Y = b.y + Math.sin(a) * D,
           /* une transversale descend sur la poitrine : elle s'amortit, au lieu de rebondir par-dessus le receveur */
-          Z = cr ? (d < 17 ? 1.5 : 1.9) : d > 22 && o.kind === 'loft' ? 0.95 : 0,
-          F = o.T * (cr && d < 17 ? 0.88 : 1),
+          Z = cr ? (d < 17 ? 1.5 : 1.9) - 0.15 * p.e.tendu : d > 22 && o.kind === 'loft' ? 0.95 : 0,
+          F = o.T * (cr && d < 17 ? 0.88 : 1) * (cr ? 1 - 0.05 * p.e.tendu : 1),
           cu = cr ? (this.R() < 0.5 ? 3.5 : -3.5) : d > 30 ? (this.R() - 0.5) * 4 : 0;
         if (cr && x > 82 && this.R() < 0.05) {
           X = this.fx(t, L + 0.4);
@@ -78,6 +87,8 @@ export const Gestes = (Base) =>
       } else this.kick(p, Math.cos(a) * o.v0 * k, Math.sin(a) * o.v0 * k, 0, 0);
       this.regPass(p, o.m, o.tx, o.ty, o.T, o.kind, dead === 'throw' || dead === 'goalkick' || dead === 'corner');
       this.b.pass.sw = o.sw;
+      if (o.sw && !p.gk && (o.kind === 'foot' || o.kind === 'loft') && (!dead || dead === 'freekick'))
+        this.renverse = { t: p.team, cause: null };
       /* une-deux : la course suit la passe */
       const x = this.fx(p.team, p.x);
       if (
@@ -103,6 +114,16 @@ export const Gestes = (Base) =>
         T.nextDepth = this.t + 3;
         p.wake = true;
       }
+    }
+    /**
+     * Issue d'un changement d'aile, comptée une seule fois : le ballon arrive à un coéquipier qui le garde, l'adversaire
+     * l'intercepte, le contrôle est manqué puis perdu, le ballon sort, ou le jeu s'arrête (hors-jeu, faute).
+     */
+    suivreRenversement(issue) {
+      const r = this.renverse;
+      if (!r) return;
+      this.renverse = null;
+      this.T[r.t].s[issue]++;
     }
     regPass(p, m, X, Y, T, kind, noOff) {
       const b = this.b,
@@ -200,7 +221,10 @@ export const Gestes = (Base) =>
       const sig =
         (C.shot.sigma + C.shot.sigmaSkill * (1 - sk / 20)) *
         (m.pen ? 0.7 : (1 + 0.7 * p.press + 0.03 * v + 0.3 * (1 - p.st)) * wp * (m.volee ? 1.25 : 1)) *
-        p.forme;
+        p.forme *
+        /* placer son tir ou l'appuyer : la précision et la vitesse s'échangent */
+        (1 - p.e.place) *
+        (1 + (p.e.puissance - 1) * 0.8);
       const gd = g ? hyp(this.fx(t, g.x) - x, this.fy(t, g.y) - y) : 99,
         chip =
           !m.head &&
@@ -212,7 +236,7 @@ export const Gestes = (Base) =>
           gd < 13 &&
           d > 9 &&
           p.tec > 14 &&
-          R() < (this.t < p.flair ? 0.7 : 0.25),
+          R() < (this.t < p.flair ? 0.7 : 0.25 * p.e.lob),
         pan = m.pen && p.tec > 17 && R() < 0.08,
         /* plat du pied enroulé : rentré sur son pied fort, loin du gardien */
         enroule =
@@ -229,7 +253,7 @@ export const Gestes = (Base) =>
           Math.abs(y - CY) > 2.5 &&
           y < CY === (p.pied !== 'G') &&
           p.q.effet > 14.5 &&
-          R() < (p.q.effet - 13) * 0.2,
+          R() < (p.q.effet - 13) * 0.2 * p.e.enroule,
         plonge = m.head && vz0 < 1.55 && v > 3.5 && p.q.detente > 12 && R() < 0.35;
       const gy = g ? this.fy(t, g.y) : CY,
         side = (gy > CY + 0.4 ? -1 : gy < CY - 0.4 ? 1 : R() < 0.5 ? -1 : 1) * (R() < 0.78 ? 1 : -1),
@@ -244,6 +268,8 @@ export const Gestes = (Base) =>
               : m.pen
                 ? 23 + R() * 3
                 : clamp(20 + sk * 0.4 + this.gauss() * 1.6, 17, 30) *
+                  p.e.puissance *
+                  (1 - p.e.place) *
                   (talon ? 0.62 : enroule ? 0.93 : autre && !ext ? 0.9 + 0.1 * p.faible : 1),
         D = hyp(L - x, ay - y),
         F = D / sp,

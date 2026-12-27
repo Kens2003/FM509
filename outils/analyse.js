@@ -104,6 +104,15 @@ if (!isMainThread && workerData === 'analyse') {
     ...{ dehors: T('renversementsDehors'), reussis: T('switch'), unedeux: T('unedeux'), troisieme: T('troisieme') },
     ...{ triangles: T('triangle'), gestes: moy((x) => x.gestes.length), cartons: deux('jaunes') },
   });
+  const issues = { reussis: 'renvReussis', interceptes: 'renvInterceptes', controles: 'renvControles' },
+    parIssue = Object.fromEntries(
+      Object.entries({ ...issues, sortis: 'renvSortis', autres: 'renvAutres' }).map(([k, v]) => [
+        k,
+        r.reduce((n, x) => n + x.T[0][v] + x.T[1][v], 0),
+      ]),
+    ),
+    suivis = Object.values(parIssue).reduce((a, b) => a + b, 0);
+  console.log('Changements d’aile', suivis, parIssue, `échecs ${((1 - parIssue.reussis / suivis) * 100).toFixed(1)} %`);
   console.log('Buteurs', compter(postes('buts')));
   console.log(
     'Passeurs',

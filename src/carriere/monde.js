@@ -37,6 +37,7 @@ import * as vie from './vie.js';
 import * as ballonOr from './recompenses/ballonOr.js';
 import { banc } from './banc.js';
 import * as entrainement from './entrainement.js';
+import * as habitudes from './habitudes.js';
 import * as personnel from './personnel.js';
 
 export const VERSION_MONDE = 1;
@@ -529,6 +530,7 @@ export class Monde {
     if (this.desordre) this.reindexer();
     for (const j of this.joueurs.values()) J.repos(j, this.date);
     entrainement.jour(this);
+    habitudes.jour(this);
     this.administrer();
     return joues;
   }
@@ -700,6 +702,7 @@ export class Monde {
         vie.clausePayee(this, c);
     if (op.montant) payer(a.fin, v?.fin, op.montant, this.date, op.versements ?? 1);
     this.deplacer(j, op.vers);
+    j.apprend = null;
     j.liste = false;
     j.recrute = this.date;
     j.minutes = 0;

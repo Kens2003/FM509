@@ -29,6 +29,7 @@ import { STATUTS } from '../../carriere/joueurs.js';
 import { INTERETS } from './transferts.js';
 import { POSTES, LIEUX } from '../tactique/formations.js';
 import { aptitude } from '../tactique/composition.js';
+import { FAMILLES, INTENSITES } from '../../tactique/traits.js';
 import { NOMS_MOY } from '../../donnees/services/calculMoyenne.js';
 
 const ONGLETS = [
@@ -70,6 +71,7 @@ export function joueur(ctx) {
         ctx.avis(s.observation(j.id).suivi ? 'Nos recruteurs vont observer ses matchs' : 'Suivi arrêté');
         ctx.redessiner();
       },
+      habitude: () => travailler(ctx, j),
       preter: () => preter(ctx, j),
       rappeler: async () => {
         if (
@@ -256,12 +258,68 @@ const VUES = {
     return h`<div class="grille"><div class="c7">${carte('Transferts', t.length ? h`<ul class="simple">${[...t].sort((a, b) => (a.date < b.date ? 1 : -1)).map((x) => h`<li><time>${date(x.date)}</time><span class="de-vers">${ecusson(s.club(x.de), 24)}${s.club(x.de)?.court ?? 'Non connu'}${icone('faArrowRight')}${ecusson(s.club(x.vers), 24)}${s.club(x.vers)?.court ?? 'Non connu'}</span><b>${x.montant ? euros(x.montant) : x.type}</b></li>`)}</ul>` : vide('faRightLeft', 'Aucun transfert enregistré.'))}</div><div class="c5">${carte('Distinctions', distinctions.length ? h`<ul class="simple">${distinctions.map((d) => h`<li>${icone('faMedal')}<span>${d.nom}</span><small>${d.saison}</small></li>`)}</ul>` : vide('faMedal', 'Aucune distinction.'))}</div></div>`;
   },
 };
+/** Traits de comportement par famille : trois points disent à quelle fréquence. */
+const traitsGroupes = (l) =>
+  h`${Object.entries(FAMILLES)
+    .map(([k, nom]) => [nom, l.filter((t) => t.famille === k)])
+    .filter(([, t]) => t.length)
+    .map(
+      ([nom, t]) =>
+        h`<h3 class="trait-famille">${nom}</h3><ul class="traits">${t.map((y) => h`<li>${y.nom}<span class="trait-force" role="img" aria-label="${INTENSITES[y.niveau]}" title="${INTENSITES[y.niveau]}">${[1, 2, 3].map((n) => h`<i class="${n <= y.niveau ? 'plein' : ''}"></i>`)}</span></li>`)}</ul>`,
+    )}`;
+function caracteristiques(s, j) {
+  const x = s.habitudes?.(j.id);
+  if (!x) return '';
+  const w = x.travail && nomTrait(x, x.travail.id);
+  return h`${x.liste.length ? traitsGroupes(x.liste) : h`<p class="doux">Jeu simple, sans habitude marquée.</p>`}${w && h`<p class="alerte info">${icone('faDumbbell')}<span>${x.travail.sens === 'oublier' ? 'Il corrige' : 'Il travaille'} : ${w.toLowerCase()}. Prochain palier dans ${x.travail.semaines} semaine${x.travail.semaines > 1 ? 's' : ''} environ.</span></p>`}${x.choix && bouton(w ? 'Changer le travail' : 'Travailler une habitude', { action: 'habitude', id: j.id, icone: 'faDumbbell', raison: s.refus('habitude', { joueurId: j.id }) })}`;
+}
+const nomTrait = (x, id) => [...x.choix.apprendre, ...x.choix.oublier].find((t) => t.id === id)?.nom ?? 'habitude';
+/** Choix du travail individuel. Rend vrai si quelque chose a changé. */
+export async function travailler(ctx, j) {
+  const { s } = ctx,
+    x = s.habitudes(j.id),
+    options = (l) =>
+      Object.entries(FAMILLES)
+        .map(([k, nom]) => [nom, l.filter((t) => t.famille === k)])
+        .filter(([, t]) => t.length)
+        .map(
+          ([nom, t]) =>
+            h`<optgroup label="${nom}">${t.map((y) => h`<option value="${y.id}">${y.nom}${y.niveau ? ` (${INTENSITES[y.niveau].toLowerCase()})` : ''}</option>`)}</optgroup>`,
+        );
+  let choix = null;
+  const r = await ctx.fenetre({
+    titre: `Travail individuel de ${j.court}`,
+    corps: h`<p>Une habitude s’installe ou s’efface en quelques mois. L’âge, le caractère et l’adjoint comptent.</p><label class="champ"><span>Installer ou renforcer</span><select name="apprendre"><option value="">Rien</option>${options(x.choix.apprendre)}</select></label>${x.choix.oublier.length > 0 && h`<label class="champ"><span>Ou réduire une habitude</span><select name="oublier"><option value="">Rien</option>${options(x.choix.oublier)}</select></label>`}`,
+    boutons: [
+      { id: 'non', nom: 'Annuler' },
+      ...(x.travail ? [{ id: 'arreter', nom: 'Arrêter le travail' }] : []),
+      { id: 'oui', nom: 'Commencer', genre: 'fort' },
+    ],
+    monter(d) {
+      const l = [...d.querySelectorAll('select')];
+      l.forEach((a) => a.addEventListener('change', () => a.value && l.forEach((b) => b !== a && (b.value = ''))));
+    },
+    async surAction(id, d) {
+      if (id === 'non') return true;
+      const a = d.querySelector('[name=apprendre]').value,
+        o = d.querySelector('[name=oublier]')?.value;
+      if (id === 'oui' && !a && !o) throw new Error('Choisissez une habitude.');
+      choix = id === 'arreter' ? {} : { id: a || o, sens: a ? 'apprendre' : 'oublier' };
+      await ctx.agir('habitude', { joueurId: j.id, ...choix });
+      return true;
+    },
+  });
+  if (!choix || !r) return false;
+  ctx.avis(choix.id ? 'Le travail individuel commence lundi' : 'Travail individuel arrêté');
+  ctx.redessiner();
+  return true;
+}
 /** Rôle et habitudes déduits des qualités, puis ce que savent nos recruteurs. */
 const profil = (s, j) => {
   const x = s.signature?.(j.id),
     vu = s.observation?.(j.id),
     avis = vu && s.interet(j.id);
-  return h`${x && carte('Son jeu', h`<p class="gros-texte">${x.role}</p>${x.habitudes.length > 0 && h`<ul class="habitudes">${x.habitudes.map((t) => h`<li>${icone('faCheck')}${t.charAt(0).toUpperCase() + t.slice(1)}</li>`)}</ul>`}`)}${
+  return h`${x && carte('Son jeu', h`<p class="gros-texte">${x.role}</p>${caracteristiques(s, j)}`)}${
     vu &&
     carte(
       'Recrutement',

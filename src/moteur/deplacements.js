@@ -175,7 +175,8 @@ export const Deplacements = (Base) =>
         }
       } else if (k.type === 'overlap') {
         X = Math.min(T.offS - 0.6, cx + 12);
-        Y = k.left ? 5 : W - 5;
+        /* par l'extérieur, ou entre l'ailier et l'axe */
+        Y = k.left ? (k.dedans ? 19 : 5) : W - (k.dedans ? 19 : 5);
         sp = p.vm * 0.84;
       } else if (k.type === 'drop') {
         const d = hyp(x - cx, y - cy) || 1;

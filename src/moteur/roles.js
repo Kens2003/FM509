@@ -45,7 +45,7 @@ export const Roles = (Base) =>
           if (b.pass && bp.team !== t) {
             const r = bp.to,
               q = r.meet || this.intercept(r, 1);
-            ok = best.q.t < q.t + (b.z > 1 || b.vz > 2 ? 0.6 : 0.05);
+            ok = best.q.t < q.t + (b.z > 1 || b.vz > 2 ? 0.6 : 0.05) + 0.06 * best.p.e.coupe;
           }
           if (b.shot && !best.p.gk) ok = false;
           const old = T.chaser;
@@ -94,6 +94,7 @@ export const Roles = (Base) =>
         ttr(p, q.x + ux * 2, q.y + uy * 2, 0.5) +
         (this.fx(t, p.x) > cx + 1 ? 0.6 : 0) -
         (p.tr.press || 0) -
+        p.e.presse -
         (T.press.includes(p) ? 0.55 : 0) +
         (p.kind === 'CB' && cx > T.line + 13 ? 0.9 : 0) +
         (p.kind === 'ST' && cx < 42 ? 1.2 : 0) +
@@ -182,7 +183,7 @@ export const Roles = (Base) =>
           continue;
         } /* il court après, même si le ballon doit sortir */
         if (p.gk) {
-          if (!this.inBox(p.team, q.x, q.y) && this.fx(p.team, q.x) > (p.tr.sweep ? 30 : 26)) continue;
+          if (!this.inBox(p.team, q.x, q.y) && this.fx(p.team, q.x) > (p.tr.sweep ? 30 : 26) + 3 * p.e.sort) continue;
           let m = 99;
           for (const o of this.T[1 - T.t].ps) m = Math.min(m, ttr(o, q.x, q.y, 0.7));
           if (
@@ -190,13 +191,15 @@ export const Roles = (Base) =>
               Math.max(q.t, ttr(p, q.x, q.y, 1)) +
                 (air && this.fx(p.team, q.x) < 9.5 && Math.abs(q.y - CY) < 10
                   ? (p.dice.cool ? 0.05 : 0.35) - (p.sor - 15) * 0.06
-                  : 0.5 - p.sor * 0.01 - (p.tr.sweep || 0)) &&
+                  : 0.5 - p.sor * 0.01 - (p.tr.sweep || 0) - 0.12 * p.e.sort) &&
             !(b.freeT > 2)
           )
             continue;
           if (air) return { p, q };
         }
-        if (!best || q.t < best.q.t) best = { p, q };
+        /* ballon qui traîne : certains le sentent avant les autres */
+        const flair = b.pass ? 0 : p.e.rebond;
+        if (!best || q.t - flair < best.q.t - (b.pass ? 0 : best.p.e.rebond)) best = { p, q };
       }
       return best;
     }

@@ -22,6 +22,7 @@ import { etatDefi, lancerDefi } from '../../carriere/defis.js';
 import { lireObjectifs } from '../../carriere/objectifs.js';
 import * as entrainement from '../../carriere/entrainement.js';
 import * as ballonOr from '../../carriere/recompenses/ballonOr.js';
+import * as H from '../../carriere/habitudes.js';
 import * as personnel from '../../carriere/personnel.js';
 import { changerDeClub, nomDe } from '../../carriere/banc.js';
 import { besoins, statutPour } from '../../carriere/marche.js';
@@ -434,6 +435,21 @@ export class SourceCarriere extends SourceBase {
     const j = this.monde?.joueurs.get(id);
     return j ? signature(j.notes, j.poste) : null;
   }
+  /** Caractéristiques de jeu, avec le travail individuel en cours pour nos joueurs. */
+  habitudes(id) {
+    const m = this.monde,
+      j = m?.joueurs.get(id);
+    if (!j) return null;
+    const mien = m.moi && j.clubId === m.moi;
+    return {
+      liste: H.habitudesDuJoueur(j),
+      choix: mien ? H.travaillables(j) : null,
+      travail: mien && j.apprend ? { ...j.apprend, semaines: H.semainesRestantes(m, j) } : null,
+    };
+  }
+  get enTravail() {
+    return this.monde ? H.enTravail(this.monde).map((j) => j.id) : [];
+  }
   /** Vrai si le joueur peut signer sans indemnité : libre, ou à moins de six mois de la fin de son contrat. */
   libreDeSigner(id) {
     const j = this.monde?.joueurs.get(id);
@@ -566,6 +582,8 @@ export class SourceCarriere extends SourceBase {
         return N.refusRappel(m, x.joueurId);
       case 'suivre':
         return E.refusSuivi(m, x.joueurId);
+      case 'habitude':
+        return H.refusHabitude(m, j, x);
       case 'programme':
         return entrainement.refusProgramme(m, x.jours);
       case 'embaucher':
@@ -661,6 +679,9 @@ export class SourceCarriere extends SourceBase {
         break;
       case 'suivre':
         E.suivre(m, x.joueurId);
+        break;
+      case 'habitude':
+        H.travailler(m, m.joueurs.get(x.joueurId), x);
         break;
       case 'programme':
         entrainement.choisirProgramme(m, x.jours);
