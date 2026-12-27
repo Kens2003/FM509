@@ -24,7 +24,7 @@ export function creerVitesse(el) {
   bascule.type = 'button';
   bascule.className = 'forts';
   bascule.textContent = 'Temps forts';
-  bascule.title = 'Tout le match en deux minutes et demie';
+  bascule.title = 'Le résumé du match en trois à cinq minutes';
   bascule.onclick = () => api.basculer(!forts);
   el.append(bascule);
   const api = {

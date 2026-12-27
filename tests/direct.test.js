@@ -12,7 +12,7 @@ import { consignesDe } from '../src/tactique/styles.js';
 import { placesMoteur, planMoteur } from '../src/tactique/terrain.js';
 import { FORMATIONS } from '../src/tactique/formations.js';
 import { creerCoach, relire } from '../src/tactique/coach.js';
-import { choisirMoments, eclairer, rythme } from '../src/affichage/tempsForts.js';
+import { TRANSITION, choisirMoments, dureeDe, eclairer, rythme } from '../src/affichage/tempsForts.js';
 import { seanceFinie } from '../src/saison/tirsAuBut.js';
 
 let base;
@@ -235,30 +235,66 @@ test('mené 0 à 1 à la 70e : l’audacieux passe en 4-2-4, le prudent corrige 
   assert.ok(a.motif && p.motif);
 });
 
-test('temps forts : 150 secondes à 5 près, chaque but montré, même match', async () => {
-  const eq = await equipes(),
-    e = eclairer(() => creerMatch(21, eq));
+/** Regarde le résumé d'un match à 60 images par seconde, sans attendre. */
+function regarder(graine, eq) {
+  const e = eclairer(() => creerMatch(graine, eq));
   while (!e.avancer(1e6));
   const { fin, moments } = e.resultat,
-    choisis = choisirMoments(moments, fin, 0, 150),
-    m = creerMatch(21, eq);
-  /* horloge à 60 images par seconde, sans attendre */
+    choisis = choisirMoments(moments, fin, 0),
+    m = creerMatch(graine, eq),
+    vus = new Set(),
+    fautes = new Set();
   let t = 0,
-    du = 0;
-  const vus = new Set();
+    du = 0,
+    premier = null;
   while (m.phase !== 'end') {
-    const r = rythme(m.pas, choisis, fin, 150 - t);
-    du += r.pas / 60;
-    t += 1 / 60;
-    for (; du >= 1 && m.phase !== 'end'; du--) {
-      m.step();
-      if (r.montre) for (const g of m.goals) vus.add(g);
+    const r = rythme(m, choisis, fin);
+    if (!r.montre) {
+      while (m.pas < r.vers && m.phase !== 'end') m.step();
+      if (m.phase !== 'end') t += TRANSITION;
+      premier ??= t;
+      continue;
     }
-    assert.ok(t < 200);
+    premier ??= t;
+    t += 1 / 60;
+    for (du += r.pas / 60; du >= 1 && m.phase !== 'end'; du--) {
+      m.step();
+      for (const g of m.goals) vus.add(g);
+      if (m.rs?.type === 'penalty') fautes.add(m.rs);
+    }
+    assert.ok(t < 400);
   }
-  assert.ok(Math.abs(t - 150) <= 5, `${t} secondes`);
-  assert.equal(vus.size, m.goals.length);
-  assert.equal(resume(m), resume(jouer(creerMatch(21, eq))));
+  return { t, vus, fautes, premier, choisis, moments, m };
+}
+test('temps forts : trois à cinq minutes, chaque but montré avec son action, même match', async () => {
+  const eq = await equipes();
+  for (const g of [21, 23]) {
+    const { t, vus, premier, choisis, moments, m } = regarder(g, eq);
+    assert.ok(t >= 175 && t <= 305, `${Math.round(t)} secondes`);
+    assert.ok(choisis.length >= 7 && choisis.length <= 16, `${choisis.length} actions`);
+    assert.ok(premier < 2, 'la première action arrive tout de suite');
+    assert.equal(vus.size, m.goals.length);
+    for (const b of m.goals)
+      assert.ok(
+        choisis.some((x) => x.de <= b.pas - 200 && x.a > b.pas),
+        'on voit la construction du but',
+      );
+    for (const p of moments.filter((x) => x.score >= 50 && x.a < m.pas))
+      assert.ok(choisis.some((x) => x.de <= p.de && x.a >= p.a, p.genre));
+    choisis.slice(1).forEach((x, i) => assert.ok(x.de > choisis[i].a, 'aucune action montrée deux fois'));
+    assert.equal(resume(m), resume(jouer(creerMatch(g, eq))));
+  }
+});
+test('temps forts : après un ordre, on ne remontre rien et le temps déjà vu compte', () => {
+  const l = Array.from({ length: 30 }, (_, i) => ({
+      de: i * 800,
+      a: i * 800 + 380,
+      score: 2 + (i % 5),
+      cle: `${i % 7}`,
+    })),
+    suite = choisirMoments(l, 24000, 12000, { deja: 120 });
+  assert.ok(suite.every((x) => x.de >= 12000));
+  assert.ok(dureeDe(suite) <= 170);
 });
 
 test('à effectif égal, aucune formation ne confisque le ballon', async () => {

@@ -5,7 +5,7 @@ import { creerTerrain } from './terrain.js';
 import { creerBandeau } from './bandeau.js';
 import { creerVitesse } from './vitesse.js';
 import { afficherBilan } from './bilan.js';
-import { DUREE, choisirMoments, eclairer, rythme } from './tempsForts.js';
+import { TRANSITION, choisirMoments, eclairer, rythme } from './tempsForts.js';
 
 const $ = (id) => document.getElementById(id);
 const graine = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -108,28 +108,38 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     voiler(null);
     if (oui) lireDavance();
   };
-  /** Pas à jouer pour cette image en temps forts, ou null pendant la lecture d'avance. */
+  /** Pas à jouer pour cette image en temps forts : { pas } ou { saut } ; `null` pendant la lecture d'avance. */
   function pasTempsForts(dt) {
     if (resume && resume.ordres !== m.journalOrdres.length) {
-      /* un ordre change la suite : on relit, sans remettre le temps écoulé à zéro */
+      /* un ordre change la suite : on relit, sans oublier le temps déjà regardé */
       const passe = resume.passe;
       lireDavance();
       eclaireur.passe = passe;
     }
     if (!resume) {
       voiler('Repérage des temps forts…');
-      if (!eclaireur.avancer(28)) return null;
-      const { fin: terme, moments } = eclaireur.resultat,
-        total = eclaireur.passe === undefined ? DUREE * (1 - m.pas / terme) : Math.max(4, DUREE - eclaireur.passe);
+      if (!eclaireur.avancer(44)) return null;
+      const { fin: terme, moments, prolongation } = eclaireur.resultat,
+        passe = eclaireur.passe ?? 0;
       resume = {
-        ...{ terme, total, moments: choisirMoments(moments, terme, m.pas, total) },
-        ...{ passe: eclaireur.passe === undefined ? DUREE - total : eclaireur.passe, ordres: eclaireur.ordres },
+        ...{ terme, passe, ordres: eclaireur.ordres, attente: 0 },
+        moments: choisirMoments(moments, terme, m.pas, { deja: passe, prolongation }),
       };
     }
     resume.passe += dt;
-    const r = rythme(m.pas, resume.moments, resume.terme, DUREE - resume.passe);
-    voiler(r.montre ? null : `${m.minute()}e minute`);
-    return r.pas * dt;
+    const r = rythme(m, resume.moments, resume.terme);
+    if (!r.montre) {
+      resume.attente = TRANSITION;
+      voiler(`${m.minute()}e minute`);
+      return { saut: r.vers };
+    }
+    if (resume.attente > 0) {
+      resume.attente -= dt;
+      voiler(`${m.minute()}e minute`);
+      return null;
+    }
+    voiler(null);
+    return { pas: r.pas * dt };
   }
 
   function image(maintenant) {
@@ -138,12 +148,16 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     dernier = maintenant;
     if (enCours) {
       /* les temps forts suivent l'horloge réelle, une image lente comprise ; un onglet caché ne compte pas */
-      const forts = vitesse.tempsForts && m.pause === false ? pasTempsForts(Math.min(0.4, ecoule)) : undefined;
+      const forts = vitesse.tempsForts && m.pause === false ? pasTempsForts(Math.min(0.25, ecoule)) : undefined;
       if (forts === undefined) voiler(null);
-      reste += forts === undefined ? dt * sim * vitesse.valeur : (forts ?? 0) * phys;
+      reste += forts === undefined ? dt * sim * vitesse.valeur : (forts?.pas ?? 0) * phys;
+      /* entre deux actions, tout ce qui tient dans l'image est joué d'un trait */
+      const saut = forts?.saut ?? -1,
+        limite = performance.now() + 30;
+      if (saut > m.pas) reste = phys;
       while (reste >= phys && m.phase !== 'end') {
         m.step();
-        reste -= phys;
+        if (m.pas >= saut || performance.now() > limite) reste -= phys;
         /* la pause est vue dès son premier pas, même si une image lente en regroupe beaucoup */
         if (suivi.mitemps && pause < m.half && m.phase === 'half') {
           reste = 0;
