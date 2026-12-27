@@ -169,7 +169,7 @@ test('classement : points, puis critères du règlement', () => {
 
 test('un match écrit avant la nature des buts se relit toujours', () => {
   const vieux =
-      "~#%#&c,'%w%P$%&H-)$u$W'%*37F~#C~9?`%=P3?~/P~:?`*Ij-H~'J~)Dj0BP$B`(>`+Lj2Jj3#=~$B~.C~,Cj3Ij0B~->`/@~&A`+Qt(^~9G`%E`1Dj*Fj'Et:'$)%.,#'4%'A*%B-('D&#G(+/P.&&V-#)V')V+)W)1`.+1`/)/`/%/`0)3`+1j0'1j1&/j1*/j2-#l1-1t2,",
+      "~%%#%&c,'%w%P$%&H-)$u$W'%*37F~#C~9?`%=P3?~/P~:?`*Ij-H~'J~)Dj0BP$B`(>`+Lj2Jj3#=~$B~.C~,Cj3Ij0B~->`/@~&A`+Qt(^~9G`%E`1Dj*Fj'Et:'$)%.,#'4%'A*%B-('D&#G(+/P.&&V-#)V')V+)W)1`.+1`/)/`/%/`0)3`+1j0'1j1&/j1*/j2-#l1-1t2,",
     m = lireMatch(vieux);
   assert.deepEqual(m.score, [2, 3]);
   assert.deepEqual(
