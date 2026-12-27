@@ -184,6 +184,10 @@ export const Bloc = (Base) =>
       else if (p.kind === 'W') xo = Math.max(xo, lerp(xo, T.offS - 3, 0.4));
       if (p.kind !== 'CB' && p.kind !== 'FB') xo = Math.min(xo, T.offS - 0.8);
       else xo = Math.min(xo, T.offS - 0.8);
+      if (p.ecart && this.t < p.ecart.fin) {
+        xo += p.ecart.x;
+        yo += p.ecart.y;
+      }
       return { x: clamp(lerp(xd, xo, s), 3, 102), y: clamp(lerp(yd, yo, s), 3, W - 3) };
     }
   };

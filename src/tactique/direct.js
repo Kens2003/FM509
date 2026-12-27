@@ -52,6 +52,8 @@ export function creerDirection(camps, { cle = [], enjeu = 0, cumul = null } = {}
     if (nous + eux < 200 || e.consignes.soutien < 40) return 0;
     return Math.max(0, Math.min(1, (0.44 - nous / (nous + eux)) / 0.12));
   };
+  /** Attaquants qui se marchent dessus : fois où l'un a dû s'écarter depuis dix minutes, de 0 à 1. */
+  const espaceGene = (m, t) => Math.min(1, (m.T[t].genes?.filter((x) => m.t - x < 160).length ?? 0) / 6);
   return {
     regles: REMPLACEMENTS,
     etat,
@@ -156,7 +158,7 @@ export function creerDirection(camps, { cle = [], enjeu = 0, cumul = null } = {}
           e.coach,
           {
             ...{ minute: min, ecart, formation: e.formation, hommes: T.ps.length, coteFaible: cote, danger },
-            ...{ derniere: e.derniere, enjeu, milieu: milieuPerdu(m, t, e) },
+            ...{ derniere: e.derniere, enjeu, milieu: milieuPerdu(m, t, e), gene: espaceGene(m, t) },
           },
           [...cle, t],
         ),

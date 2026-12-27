@@ -13,12 +13,15 @@ export const Inspirations = (Base) =>
       const I = C.inspiration;
       if (p.idee || this.t < (p.prochaine ?? 0)) return;
       const talent = Math.max(0, Math.max(p.tec, p.dri, p.vis) - 14),
+        /* celui qui allie vitesse et dribble au plus haut niveau fait exploser une aile à lui seul */
+        explosif = clamp((p.vit + p.dri) / 2 - 18, 0, 2),
         retard = this.score[1 - p.team] - this.score[p.team],
         moment =
           (retard === 1 ? 1.35 : retard === 0 && this.minute() > 70 ? 1.25 : 1) *
           (1 + 0.25 * Math.min(2, p.s.key + p.s.goal * 2)) *
           (0.5 + 0.5 * p.st);
-      if (this.R() < (I.base + I.talent * talent) * moment * (2 - p.forme)) p.idee = this.t + I.attente;
+      if (this.R() < (I.base + I.talent * talent + I.explosif * explosif) * moment * (2 - p.forme))
+        p.idee = this.t + I.attente;
     }
     /** Il vient de recevoir le ballon : si l'endroit s'y prête, l'idée devient un geste. */
     eclore(p) {

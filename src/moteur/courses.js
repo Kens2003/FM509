@@ -2,6 +2,9 @@
 import { CONFIG as C } from './config.js';
 import { L, W, CY, clamp, lerp, hyp } from './outils.js';
 
+/** Les postes qui se partagent les espaces derrière la défense. */
+const DEVANT = new Set(['W', 'ST', 'AM']);
+
 export const Courses = (Base) =>
   class extends Base {
     /** Envie d'une course : celle du joueur (`k`), multipliée par ce que sa place demande dans ce système. */
@@ -11,6 +14,59 @@ export const Courses = (Base) =>
         (p.e[type] ?? 1) *
         (this.T[p.team].plan.roles?.[p.cle]?.[type] ?? 1)
       );
+    }
+    /**
+     * Gêne d'un appel vers `gy` : un autre attaquant est déjà dans ce couloir, ou y court. L'appel reste possible, mais
+     * il attire moins : le joueur cherche un autre espace ou attend.
+     */
+    gene(T, c, p, gy) {
+      if (!this.direction) return 1;
+      const x = this.fx(T.t, p.x);
+      let g = 1;
+      for (const q of T.ps) {
+        if (q === p || q === c || !DEVANT.has(q.kind)) continue;
+        const k = T.tok.find((z) => z.p === q && z.y !== undefined);
+        if (k && Math.abs(k.y - gy) < C.espace.couloir) g = Math.min(g, C.espace.course);
+        else if (Math.abs(this.fy(T.t, q.y) - gy) < C.espace.couloir && Math.abs(this.fx(T.t, q.x) - x) < 9)
+          g = Math.min(g, C.espace.present);
+      }
+      return g;
+    }
+    /**
+     * Deux attaquants dans le même espace : s'ils y restent, l'un des deux s'adapte. Un avant-centre décroche, un joueur
+     * de côté s'écarte et libère l'intérieur, le latéral en profite pour dédoubler. Chacun garde sa place d'origine : ce
+     * n'est qu'un écart de quelques secondes.
+     */
+    partager(T, c) {
+      const l = T.ps.filter((p) => p !== c && DEVANT.has(p.kind)),
+        E = C.espace;
+      for (let i = 0; i < l.length; i++)
+        for (let j = i + 1; j < l.length; j++) {
+          const [a, b] = [l[i], l[j]],
+            cle = `${a.id}-${b.id}`,
+            serres = hyp(a.x - b.x, a.y - b.y) < E.distance,
+            n = Math.max(0, (T.serres.get(cle) ?? 0) + (serres ? 0.25 : -0.12));
+          if (n < E.patience) {
+            T.serres.set(cle, n);
+            continue;
+          }
+          T.serres.set(cle, 0);
+          T.genes.push(this.t);
+          /* celui à qui l'autre espace convient le mieux ; un peu de hasard, jamais un nom */
+          const large = [a, b].find((p) => p.kind === 'W'),
+            axe = [a, b].find((p) => p !== large),
+            decroche = this.envie(axe, 'drop', 0.35) * (0.6 + this.R() * 0.8),
+            ecarte = large ? (0.55 - large.e.interieur * 0.5) * (0.6 + this.R() * 0.8) : 0;
+          if (large && ecarte >= decroche) {
+            const cote = this.fy(T.t, large.y) < CY ? -1 : 1;
+            large.ecart = { x: 0, y: cote * E.large, fin: this.t + E.duree };
+            large.wake = true;
+          } else {
+            axe.ecart = { x: -E.recul, y: 0, fin: this.t + E.duree };
+            axe.wake = true;
+            T.nextSide = Math.min(T.nextSide, this.t + 0.5);
+          }
+        }
     }
     /* jetons de course */
     tokens(T, c) {
@@ -25,8 +81,9 @@ export const Courses = (Base) =>
       });
       if (!c || c.gk) return;
       const cx = this.fx(t, c.x),
-        cy = this.fy(t, c.y),
-        fwd = Math.cos(c.face) * this.dir[t];
+        cy = this.fy(t, c.y);
+      if (this.direction && cx > 50 && !this.rs) this.partager(T, c);
+      const fwd = Math.cos(c.face) * this.dir[t];
       const can = c.press < 0.75 && fwd > -0.35,
         ct = this.t < T.counter,
         free = (p) =>
@@ -67,6 +124,7 @@ export const Courses = (Base) =>
             (0.5 + gap / 9) *
             (0.5 + p.res / 2) *
             (ct ? 1.4 : 1) *
+            this.gene(T, c, p, gy) *
             (0.75 + R() * 0.5);
           if (w > bw) {
             bw = w;

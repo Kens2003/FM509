@@ -109,6 +109,11 @@ export const Roles = (Base) =>
           this.t < T.trig ||
           this.t < T.cpress ||
           (T.plan.deux && !T.chaser && cx > 34 && cx < T.plan.pressH) ||
+          /* face à une équipe bien moins à l'aise balle au pied, on vient la presser à deux jusque chez elle */
+          ((T.maitrise || 0) > C.force.chasse &&
+            !T.chaser &&
+            cx > 40 &&
+            cx < T.plan.pressH + C.force.haut * T.maitrise) ||
           /* possession stérile en face : le bloc se décide à sortir à deux */
           (O.usure > C.usure.sortie * (1 - 0.6 * (T.maitrise || 0)) &&
             !T.chaser &&

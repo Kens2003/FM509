@@ -112,6 +112,9 @@ export class Match extends Complet {
         push: 0,
         usure: 0,
         tok: [],
+        /* temps passé trop près l'un de l'autre, par duo d'attaquants, et moments où l'un a dû s'adapter */
+        serres: new Map(),
+        genes: [],
         nextDepth: 0,
         nextDrop: 4 + R() * 5,
         nextSide: 0,

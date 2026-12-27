@@ -14,6 +14,7 @@ import { ouvrirBase } from '../src/donnees/services/lecteurNode.js';
 import { trouverClub } from '../src/donnees/services/rechercheClubs.js';
 import { connaitreCoachs, equipesLibres } from '../src/interface/match/libre.js';
 import { creerMatch } from '../src/interface/match/adaptateur.js';
+import { statistiquesDuMatch } from '../src/donnees/adaptateurs/adaptateurMoteur.js';
 import { FRANCE } from '../src/donnees/equipes/france.js';
 import { BRESIL } from '../src/donnees/equipes/bresil.js';
 import { FORMATIONS } from '../src/tactique/formations.js';
@@ -36,12 +37,58 @@ export const AFFICHES = [
   ['Manchester City', 'Tottenham Hotspur'],
 ];
 
+/**
+ * Suit deux coéquipiers pendant que leur équipe attaque : écart moyen, part du temps où ils se gênent (moins de 9 m),
+ * appels lancés en même temps, et présence de quelqu'un dans le couloir gauche.
+ */
+function suivre(m, noms) {
+  const r = { n: 0, ecart: 0, proches: 0, ensemble: 0, couloir: 0, places: noms.map(() => [0, 0]) };
+  return {
+    voir() {
+      if (m.phase !== 'play' || m.mode === 'dead' || !m.b.owner) return;
+      const T = m.T[m.b.owner.team],
+        l = noms.map((n) => T.ps.find((p) => p.name === n));
+      if (l.includes(undefined) || m.fx(T.t, m.b.x) < 50) return;
+      const d = Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y);
+      r.n++;
+      r.ecart += d;
+      if (d < 9) r.proches++;
+      if (l.every((p) => T.tok.some((k) => k.p === p && k.type !== 'drop'))) r.ensemble++;
+      if (T.ps.some((p) => !p.gk && m.fy(T.t, p.y) < 14 && m.fx(T.t, p.x) > 50)) r.couloir++;
+      l.forEach((p, i) => {
+        r.places[i][0] += m.fx(T.t, p.x);
+        r.places[i][1] += m.fy(T.t, p.y);
+      });
+    },
+    r,
+  };
+}
 /** Une rencontre complète, réduite à ses chiffres. `equipes` vient de `equipesLibres`. */
-export function jouerAffiche(graine, equipes) {
-  const m = creerMatch(graine, equipes, { cle: ['affiche'] });
-  while (m.phase !== 'end') m.step();
+export function jouerAffiche(graine, equipes, { paire = null, detail = false } = {}) {
+  const m = creerMatch(graine, equipes, { cle: ['affiche'] }),
+    duo = paire && suivre(m, paire);
+  for (let i = 0; m.phase !== 'end'; i++) {
+    m.step();
+    if (duo && i % 20 === 0) duo.voir();
+  }
   const s = m.summary();
   return {
+    ...(duo ? { duo: duo.r } : {}),
+    ...(detail
+      ? {
+          joueurs: statistiquesDuMatch(m).map((x, i) => {
+            const p = s.teams.flatMap((t) => t.players)[i];
+            return {
+              id: x.joueurId,
+              nom: p.name,
+              place: p.cle,
+              clubId: x.clubId,
+              eclairs: m.gestes.filter((g) => g.nom === 'eclair' && g.name === p.name && g.team === p.team).length,
+              ...x.compteurs,
+            };
+          }),
+        }
+      : {}),
     noms: equipes.map((e) => e.name),
     formations: equipes.map((e) => e.formation),
     score: [...s.score],
@@ -49,10 +96,10 @@ export function jouerAffiche(graine, equipes) {
   };
 }
 const NEUTRE = consignesDe();
-async function executer(base, { clubs, choix, graine }) {
+async function executer(base, { clubs, choix, graine, paire, detail }) {
   if (!clubs) return jouerAffiche(graine, [FRANCE, BRESIL]);
   const l = clubs.map((n, i) => ({ clubId: trouverClub(base, n).id, ...choix?.[i] }));
-  return jouerAffiche(graine, await equipesLibres(base, l));
+  return jouerAffiche(graine, await equipesLibres(base, l), { paire, detail });
 }
 /** Répartit les rencontres entre les cœurs ; les résultats gardent l'ordre de la liste. */
 export async function jouerTout(taches) {

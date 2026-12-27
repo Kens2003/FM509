@@ -136,6 +136,11 @@ export function preparer(coach, effectif, { adverse = null, importance = 0.6, cl
   consignes.pression = borner(consignes.pression + pas, 10, 95);
   consignes.compacite = borner(consignes.compacite - pas * 0.8, 25, 95);
   consignes.soutien = borner(consignes.soutien + pas * 0.6, 10, 98);
+  /* contre un bloc bien plus faible, foncer tout droit rend le ballon : on l'installe, et on cherche l'ouverture */
+  if (pas > 2) {
+    consignes.verticalite = borner(consignes.verticalite - (pas - 2) * 5, 10, 95);
+    consignes.tempo = borner(consignes.tempo - (pas - 2) * 1.5, 30, 95);
+  } else if (pas < -2) consignes.verticalite = borner(consignes.verticalite - (pas + 2) * 2, 10, 95);
   return {
     formation,
     onze: onze.map(({ poste, j }) => ({ poste, j })),
@@ -298,7 +303,7 @@ export const REPOS_DECISION = 9;
 /**
  * Relecture du match à un arrêt utile. `situation` : { minute, ecart (nos buts moins les leurs), formation, hommes,
  * hommesAdverses, coteFaible ('DD' | 'DG' | null), danger (0 à 1, menace subie), milieu (0 à 1, contrôle perdu au
- * milieu), derniere (minute), blesses, enjeu }.
+ * milieu), gene (0 à 1, attaquants dans le même espace), derniere (minute), blesses, enjeu }.
  * Rend { type: 'conserver' | 'cote' | 'bloc' | 'systeme', formation?, consignes?, motif }.
  */
 export function relire(coach, s, cle = []) {
@@ -348,6 +353,16 @@ export function relire(coach, s, cle = []) {
       formation: MILIEU[s.formation],
       consignes: { soutien: 6, compacite: 5 },
     });
+  /* deux attaquants se gênent : écarter le jeu avant de toucher au système */
+  if ((s.gene ?? 0) > 0.5 && s.minute >= 20)
+    ajouter(
+      'bloc',
+      2 + s.gene * 5 + (s.ecart <= 0 ? 1 : -1),
+      'Les attaquants occupent le même espace : écarter le jeu.',
+      {
+        consignes: { largeur: 14 },
+      },
+    );
   /* un système sans joueur de couloir ne peut pas toujours régler une aile en changeant un seul homme */
   if (s.coteFaible && (s.danger ?? 0) > 0.55 && COULOIRS[s.formation])
     ajouter('systeme', 4.5 + s.danger * 6, 'Les couloirs sont trop exposés : doubler les côtés.', {

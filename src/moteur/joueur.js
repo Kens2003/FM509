@@ -111,6 +111,8 @@ export function mkPlayer(d, team, slot, R) {
     noTouch: 0,
     tackCd: 0,
     tokCd: 0,
+    /* écart passager pour laisser un espace à un partenaire : { x, y, fin } */
+    ecart: null,
     dice: { s: 0, lucid: true, vision: true, cool: true, until: R() * 12 },
     holdT: 0,
     recv: 0,

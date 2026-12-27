@@ -29,7 +29,7 @@ export const Gardien = (Base) =>
         const s = b.shot,
           ft = this.t - s.t,
           p = clamp(
-            C.keeper.base +
+            (this.direction ? C.keeper.club : C.keeper.base) +
               g.ref * C.keeper.reflex -
               Math.max(0, v - 20) * 0.014 -
               (ft < 0.35 ? 0.16 : 0) -
