@@ -11,7 +11,7 @@ export const CONFIG = {
     /* changement d'aile : précision, amorti, liberté demandée au receveur (s), gêne sous pression, durée du vol (s/m) */
     ...{ transversale: 0.45, amorti: 0.03, marge: 0.1, gene: 0.4, vol: 0.028, sureAile: 0.68 },
   },
-  tackle: { base: 0.25, min: 0.26, cd: 1.5, foul: 0.205, boxFoul: 0.18 },
+  tackle: { base: 0.25, min: 0.26, cd: 1.5, foul: 0.188, boxFoul: 0.18 },
   keeper: { reach: 1.62, dive: 8.2, react: 0.15, base: 0.797, reflex: 0.022 },
   ball: { rayon: 0.11, k0: 0.8, k1: 0.25, bounce: 0.56, drag: 0.0075, post: 0.17, postE: 0.62 },
   sight: { base: 1.22, vis: 0.052, near: 2.6, memBase: 0.9, memVis: 0.1, foes: 1.5 }, // champ de vision (rad) et mémoire (s)
