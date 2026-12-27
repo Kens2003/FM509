@@ -1,6 +1,6 @@
 /** Contrôles, interceptions, déviations et jeu de tête. */
 import { CONFIG as C } from './config.js';
-import { W, CY, G, clamp, hyp, angDiff, segDist } from './outils.js';
+import { L, W, CY, G, clamp, hyp, angDiff, segDist } from './outils.js';
 import { xgF } from './evaluation.js';
 
 export const Contacts = (Base) =>
@@ -47,6 +47,9 @@ export const Contacts = (Base) =>
           q.p.noTouch = this.t + 0.5;
           const cb = q.p.kind === 'CB';
           if (q.d < (cb ? 0.78 : 0.6) && b.z < 1.95 && this.R() < (q.p.team === b.last.team ? 0.3 : cb ? 0.86 : 0.72)) {
+            const t = b.shot.p.team;
+            if (b.shot.on && q.p.team !== t && this.fx(t, b.x) > L - 1.6 && Math.abs(b.y - CY) < 3.8)
+              this.ev('ligne', `${q.p.name} sauve sur sa ligne`, q.p.team);
             this.deflect(q.p, 0.6, 0.75);
             return;
           }
@@ -240,6 +243,10 @@ export const Contacts = (Base) =>
       /* devant le but : il tente ; dos au but, il préfère souvent remiser */
       const back = Math.cos(p.face) * this.dir[t] < -0.15,
         zone = x > 88 && Math.abs(y - CY) < 12 && xgF(x, y) > 0.035;
+      if (zone && back && b.z > 1.1 && this.retourne(p, solo)) {
+        this.shoot(p, { volee: 'retourne' });
+        return;
+      }
       if (zone && (!back || !tgt || R() < 0.42 + p.e.tete)) {
         this.shoot(p, { head: true, back });
         return;
@@ -259,7 +266,7 @@ export const Contacts = (Base) =>
           yy = this.fy(t, b.y) < CY ? -1 : 1,
           an = a + (x < 25 ? yy * (0.5 + R() * 0.5) : this.gauss() * 0.6) * 1,
           s = 7.5 + p.tet * 0.32 + R() * 2;
-        if (x < 10 && !solo && R() < 0.4) {
+        if (x < 13 && !solo && R() < 0.5) {
           /* gêné devant son but : il met le ballon en corner */
           const z0 = b.z;
           this.kick(p, -this.dir[t] * (7 + R() * 3), this.dir[t] * yy * (4 + R() * 4), 3 + R() * 2, 0);

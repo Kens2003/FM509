@@ -81,6 +81,9 @@ export function mkPlayer(d, team, slot, R) {
     skill: 0,
     skCd: 0,
     flair: 0,
+    /* éclair en attente (il viendra au prochain ballon utile), puis en cours */
+    idee: 0,
+    eclair: 0,
     jump: -9,
     down: 0,
     x: 0,

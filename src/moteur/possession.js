@@ -50,6 +50,7 @@ export const Possession = (Base) =>
       p.look = p.face;
       p.moving = true;
       this.setHold(p);
+      this.eclore(p);
       for (const Q of this.T) {
         Q.chaser = null;
       }
@@ -74,6 +75,7 @@ export const Possession = (Base) =>
         to: p,
         t: this.t,
         kind: bp.kind,
+        juste: !!bp.juste,
         avant,
         x: bp.x0,
         depart: bp.t,
@@ -92,6 +94,7 @@ export const Possession = (Base) =>
       q.tete = null;
     }
     setHold(p) {
+      const T = this.T[p.team];
       let m = 9;
       for (const o of this.opps(p)) m = Math.min(m, hyp(o.x - p.x, o.y - p.y));
       const s = clamp((m - 2) / 7, 0, 1);
@@ -101,7 +104,14 @@ export const Possession = (Base) =>
           ? this.t < this.T[p.team].counter && this.R() < 0.75 + 0.15 * p.e.main
             ? 0.15
             : (1 + this.R() * 1.2) * (this.score[p.team] > this.score[1 - p.team] ? p.e.mene : 1) * (1 - 0.3 * p.e.main)
-          : clamp(lerp(C.hold.min, C.hold.max, s) * (0.55 + this.R() * 0.5) * (p.tr.hold || 1) * p.e.tempo, 0.15, 2.6));
+          : clamp(
+              lerp(C.hold.min, C.hold.max, s) *
+                (0.55 + this.R() * 0.5) *
+                (p.tr.hold || 1) *
+                (p.e.tempo / (T.rythme || 1)),
+              0.15,
+              2.6,
+            ));
     }
     /** D'où vient l'action : coup de pied arrêté récent, ballon récupéré haut, contre, ou construction. */
     origine(t) {

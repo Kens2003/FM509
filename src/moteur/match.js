@@ -29,6 +29,7 @@ import { FINS } from './limites.js';
 import { Direction } from './direction.js';
 import { TirsAuBut } from './tirsAuBut.js';
 import { Arbitre } from './arbitre.js';
+import { Inspirations } from './inspirations.js';
 
 const Complet = [
   Vision,
@@ -50,6 +51,7 @@ const Complet = [
   Direction,
   TirsAuBut,
   Arbitre,
+  Inspirations,
 ].reduce((Base, ajouter) => ajouter(Base), class {});
 
 export class Match extends Complet {
@@ -94,6 +96,8 @@ export class Match extends Complet {
         fen: 0,
         formations: d.formation ? [{ min: 0, formation: d.formation }] : [],
         name: d.name,
+        /* cadence du championnat : 1 par défaut, le ballon circule un peu plus vite au-dessus */
+        rythme: d.rythme ?? 1,
         ps,
         all: ps.slice(),
         bench: d.bench.map((x) => mkPlayer(x, t, x.slot.split(' ')[0], R)),

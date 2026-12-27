@@ -87,7 +87,7 @@ export const Courses = (Base) =>
           const y = this.fy(t, w.y),
             inn = R() < 0.5 + w.e.interieur + (w.e.alterne ? (Math.sin(this.t / 40 + w.id) > 0 ? 0.3 : -0.3) : 0);
           add(w, 'wing', 3.6, { y: inn ? lerp(y, CY, 0.5) : y < CY ? 9 : W - 9 });
-          T.nextWing = this.t + 4 + R() * 5;
+          T.nextWing = this.t + 3.4 + R() * 4.2;
         }
       }
       /* latéral qui dédouble */
@@ -128,9 +128,9 @@ export const Courses = (Base) =>
         }
       }
       /* milieu qui se projette */
-      if (cnt('box') < 1 && this.t > T.nextBox && T.nx > 68) {
+      if (cnt('box') < (T.nx > 78 && T.siege > 0.6 ? 2 : 1) && this.t > T.nextBox && T.nx > 64) {
         let best = null,
-          bw = 0.45;
+          bw = 0.36;
         for (const p of T.ps) {
           if (!free(p) || !['CM', 'AM', 'DM'].includes(p.kind) || (p.kind === 'DM' && !p.k.box && p.e.box <= 1.05))
             continue;
@@ -142,7 +142,7 @@ export const Courses = (Base) =>
         }
         if (best) {
           add(best, 'box', 4, { y: CY + (R() < 0.5 ? -1 : 1) * (2 + R() * 6) });
-          T.nextBox = this.t + 5 + R() * 4;
+          T.nextBox = this.t + 3.5 + R() * 3.5;
         }
       }
     }

@@ -46,7 +46,7 @@ export const Bloc = (Base) =>
       if (!att || !T.plan.patience) T.usure = 0;
       else {
         /* mieux passer que l'adversaire permet de garder plus longtemps sans être pris */
-        if (this.n % 40 === 1 || T.aise === undefined) T.aise = this.aisance(T) - this.aisance(o);
+        if (this.n % 40 === 1 || T.aise === undefined) this.jauger(T, o);
         const temps = T.plan.patience * clamp(1 + C.usure.niveau * T.aise, 0.3, 2.5),
           loin = 1 - smooth(62, 80, T.bx),
           long = clamp((this.t - T.recT - temps) / temps, 0, 1);
@@ -88,6 +88,12 @@ export const Bloc = (Base) =>
         ol = Math.max(52.5, xs[1] || 0, this.fx(t, this.b.x));
       T.offl = ol;
       T.offS = T.offS === undefined ? ol : T.offS + (ol - T.offS) * 0.5;
+    }
+    /** Rapport de forces balle au pied : `maitrise` et `domine` vont de 0 à 1, jamais les deux à la fois. */
+    jauger(T, o) {
+      T.aise = this.aisance(T) - this.aisance(o);
+      T.maitrise = smooth(C.force.seuil, C.force.plein, T.aise);
+      T.domine = smooth(C.force.seuil, C.force.plein, -T.aise);
     }
     /** Passe, technique et vision des joueurs de champ, sur 20. */
     aisance(T) {

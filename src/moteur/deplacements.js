@@ -83,6 +83,7 @@ export const Deplacements = (Base) =>
       let x = q.x + p.adj.x * k,
         y = clamp(q.y + p.adj.y * k, 1.5, W - 1.5);
       const att = this.poss === t;
+      if (!att && p === T.axe) y = lerp(y, clamp(CY + (T.by - CY) * 0.35, 24, 44), 0.55);
       if (att) x = Math.min(x, T.offS - 0.5);
       else if (p.kind === 'CB' || p.kind === 'FB') x = clamp(x, T.line - 2, T.line + 2);
       const X = this.fx(t, clamp(x, 2, 103)),
@@ -184,7 +185,8 @@ export const Deplacements = (Base) =>
         Y = cy + ((y - cy) / d) * k.r;
         sp = Math.min(6, 1.5 + Math.max(0, d - k.r) * 0.5);
       } else {
-        X = Math.min(T.offS - 0.5, 95);
+        /* ballon débordé sur le côté : il s'arrête au point de penalty, là où la défense qui recule ne va plus */
+        X = Math.min(T.offS - 0.5, cx > 87 && Math.abs(cy - CY) > 9 ? 92 : 95.5);
         Y = k.y;
         sp = p.vm * 0.82;
       }

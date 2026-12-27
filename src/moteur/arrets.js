@@ -423,7 +423,7 @@ export const Arrets = (Base) =>
             cote = y < CY ? -1 : 1;
           for (const p of c) {
             const dy = (this.fy(t, p.y) - CY) * cote,
-              grand = p.kind === 'CB' ? 0.18 : 0,
+              grand = p.kind === 'CB' ? 0.26 : p.kind === 'CM' ? 0.08 : 0,
               ici = { premier: dy > 2.5, second: dy < -2.5, axe: Math.abs(dy) < 6, retrait: this.fx(t, p.x) < 94 }[
                 zone
               ],

@@ -137,6 +137,8 @@ export const Gestes = (Base) =>
         const s = new Set();
         for (const q of this.mates(p)) if (q !== p && this.fx(t, q.x) > l + 0.15) s.add(q.id);
         b.off = s.size ? s : null;
+        /* à quelques centimètres de la ligne : la vidéo regardera si l'action va au bout */
+        b.pass.juste = Math.abs(this.fx(t, m.x) - l) < C.ball.litige;
       }
       for (const q of this.opps(p)) if (hyp(q.x - X, q.y - Y) < 9) q.wake = true;
     }
@@ -146,7 +148,7 @@ export const Gestes = (Base) =>
         a = (y < CY ? -1 : 1) * (0.25 + this.R() * 0.6),
         T = 1.7 + this.R() * 0.6,
         v = 15 + this.R() * 6;
-      if (this.fx(t, p.x) < 9 && p.press > 0.45 && Math.abs(y - CY) > 5 && this.R() < 0.4) {
+      if (this.fx(t, p.x) < 9 && p.press > 0.4 && Math.abs(y - CY) > 5 && this.R() < 0.55) {
         /* sous pression près de sa ligne : corner plutôt que ballon perdu devant le but */
         this.kick(p, -this.dir[t] * 9, (y < CY ? -1 : 1) * this.dir[t] * 5, 1.5, 0);
         return;
@@ -330,7 +332,9 @@ export const Gestes = (Base) =>
                         : d > 20
                           ? 'loin'
                           : 'tir';
-      if (['panenka', 'tetePlongeante', 'talonnade', 'lob', 'pichenette', 'volee', 'demiVolee'].includes(type))
+      if (
+        ['panenka', 'tetePlongeante', 'talonnade', 'lob', 'pichenette', 'volee', 'demiVolee', 'retourne'].includes(type)
+      )
         this.noterGeste(p, type);
       else if (enroule || ext) this.noterGeste(p, type);
       b.shot = this.lastShot = {
@@ -345,6 +349,7 @@ export const Gestes = (Base) =>
               ? 'gauche'
               : 'droit',
         centre: !!passeur && lp.kind === 'cross',
+        juste: !!passeur && !!lp.juste,
         p,
         t: this.t,
         xg,

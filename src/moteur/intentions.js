@@ -53,6 +53,7 @@ export const Intentions = (Base) =>
       d.vision = R() < 0.35 + p.vis * 0.032;
       d.cool = R() < 0.3 + cool * 0.65;
       if (!p.gk && R() < (p.tec - 14.5) * C.flair) p.flair = this.t + 12; /* quelques fulgurances, rares et brèves */
+      if (!p.gk) this.songer(p);
     }
     /* petit ajustement autour de la place */
     adjust(p) {

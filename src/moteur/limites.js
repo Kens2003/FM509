@@ -27,7 +27,8 @@ export const Limites = (Base) =>
           s = X ? 1 : -1,
           oy = (dy - 3.72) / pr,
           oz = (b.z - 2.5) / pr;
-        let hit = false;
+        let hit = false,
+          barre = false;
         const passe = (x0 - X) * s <= 0;
         if (!passe) {
           /* montant déjà dépassé : il ne peut plus être touché par l'avant */
@@ -46,12 +47,12 @@ export const Limites = (Base) =>
           if (q < 0) {
             b.vx -= (1 + C.ball.postE) * q * nx;
             b.vz -= (1 + C.ball.postE) * q * oz;
-            hit = true;
+            hit = barre = true;
           }
         }
         if (hit) {
           this.T[att].s.post = (this.T[att].s.post || 0) + 1;
-          if (b.last) this.ev('poteau', `${b.last.name} : sur le poteau`, att);
+          if (b.last) this.ev('poteau', `${b.last.name} : ${barre ? 'sur la barre' : 'sur le poteau'}`, att);
           b.curl = 0;
           if (b.vx * s < 0) {
             const off = b.off;
@@ -72,6 +73,9 @@ export const Limites = (Base) =>
           this.goal(att);
           return;
         }
+        /* un tir à ras du montant finit dans le petit filet, côté extérieur */
+        if (b.shot && !hit && dy < 3.72 + C.ball.petitFilet && b.z < 2.2)
+          this.ev('filet', `${b.shot.p.name} trouve le petit filet extérieur`, b.shot.p.team);
         if (b.owner) b.owner.s.lost++;
         if (b.pass && b.pass.team !== undefined) b.pass.from.s.lost++;
         if (lt === def) {
@@ -141,9 +145,12 @@ export const Limites = (Base) =>
         ...{ prolongation: this.half > 2, pas: this.pas },
       });
       this.ev('goal', sc.name + (own ? ' (c.s.c.)' : tir?.pen ? ' (pen.)' : ''), t);
+      /* passe décisive à la limite du hors-jeu : la vidéo vérifie avant l'engagement */
+      const verifie = Boolean(as && (tir ? tir.juste : lp?.juste));
+      if (verifie) this.ev('var', 'Vérification du hors-jeu : but accordé', t);
       b.vx *= 0.25;
       b.vy *= 0.25;
-      this.dead('kickoff', 1 - t, 52.5, CY, 7, 9);
+      this.dead('kickoff', 1 - t, 52.5, CY, verifie ? 11 : 7, verifie ? 13 : 9);
       this.poss = 1 - t;
       for (const T of this.T) T.shape = 0.3;
     }

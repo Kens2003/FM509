@@ -2,7 +2,7 @@
 import { CONFIG as C } from './config.js';
 import { L, W, CY, clamp, lerp, hyp, smooth, angDiff, hash01, segDist } from './outils.js';
 import { groundV0 } from './ballon.js';
-import { ttr, valF, xgF } from './evaluation.js';
+import { angleOuvert, ttr, valF, xgF } from './evaluation.js';
 
 export const Porteur = (Base) =>
   class extends Base {
@@ -161,7 +161,16 @@ export const Porteur = (Base) =>
         y = V.by,
         pr = p.press,
         risk = T.risk,
-        keep = T.plan.keep * (1 - C.usure.garde * T.usure) + (risk < 0 ? 0.005 : risk > 0 ? -0.004 * risk : 0),
+        /* dominée, une équipe ne sait pas faire tourner derrière ; dominante, elle s'installe et attend l'ouverture */
+        F = C.force,
+        domine = x < 60 ? T.domine || 0 : 0,
+        maitrise = T.maitrise || 0,
+        keep =
+          T.plan.keep * (1 - C.usure.garde * T.usure) * (1 - F.garde * domine) * (x > 45 ? 1 + F.calme * maitrise : 1) +
+          (risk < 0 ? 0.005 : risk > 0 ? -0.004 * risk : 0),
+        /* ballon tout juste gagné haut, sans passe encore : chercher un partenaire vaut mieux que foncer seul */
+        chaud = !this.lastPass && x > 60 && this.t - T.recT < 5,
+        eclair = this.eclaire(p),
         SU = C.value.suite,
         simple = pr > 0.5 && !p.dice.cool,
         ct = this.t < T.counter,
@@ -222,9 +231,11 @@ export const Porteur = (Base) =>
         if (cnt && fw > 6) mul *= T.plan.vertical * e.transition;
         if (risk > 0 && fw > 5) mul *= 1.06 * risk;
         if (D < 14) mul *= (p.n.short || 1) * (T.plan.court || 1) * e.court;
-        else if (D > 28) mul *= e.long;
+        else if (D > 28) mul *= e.long * (1 + F.long * domine);
         if (fw > 5) mul *= (T.plan.avant || 1) * (1 + C.usure.avant * T.usure) * e.avant;
-        else if (fw < 0) mul *= (1 - C.usure.arriere * T.usure) * e.recycle;
+        else if (fw < 0) mul *= (1 - C.usure.arriere * T.usure) * (1 - F.retour * domine) * e.recycle;
+        if (chaud) mul *= 1.12;
+        if (eclair && fw > 6) mul *= 1.25;
         if (this.lastPass && this.lastPass.to === p) {
           if (D < 14 && fw < 2) mul *= (p.n.lay || 1) * e.remise;
           if (tok && this.lastPass.from !== m.q) mul *= e.troisieme;
@@ -262,7 +273,7 @@ export const Porteur = (Base) =>
         if (simple) continue;
         const rn = tok && tok.type !== 'drop';
         /* le milieu qui arrive lancé dans la surface est souvent oublié : on le cherche */
-        if (tok) mul *= tok.type === 'box' ? 1.28 : 1.06;
+        if (tok) mul *= tok.type === 'box' ? 1.38 : 1.06;
         if (
           (rn && (tok.type === 'depth' || tok.type === 'wing')) ||
           (cnt && ['ST', 'W'].includes(m.q.kind) && m.vx > 2)
@@ -299,7 +310,15 @@ export const Porteur = (Base) =>
               (x < 92 ? 2 - e.fond : e.fond),
             6,
           ); // centre tendu vers la tête
-          if (x > 90) tryP('foot', clamp(m.x - 1, 84, 96), YY, false, mul * 1.18 * e.retrait, 7); // centre en retrait
+          if (x > 90)
+            tryP(
+              'foot',
+              clamp(m.x - 1, 84, 96),
+              YY,
+              false,
+              mul * (m.q.kind === 'CM' || m.q.kind === 'AM' ? 1.4 : 1.2) * e.retrait,
+              7,
+            ); // centre en retrait
         }
       }
       if (dead) return { S, V };
@@ -307,7 +326,7 @@ export const Porteur = (Base) =>
       const seul = e.contourne && V.op.some((o) => o.gk && o.x > x && hyp(o.x - x, o.y - y) < 9);
       /* tir */
       const g = hyp(L - x, y - CY);
-      if (g < C.shot.maxDist && x < L - 0.5 && !p.gk) {
+      if (g < C.shot.maxDist + (eclair ? 6 : 0) && x < L - 0.5 && !p.gk) {
         const xg = xgF(x, y);
         let cone = 0;
         for (const o of V.op) {
@@ -317,9 +336,11 @@ export const Porteur = (Base) =>
           if (w < lim) cone += o.x - x < 8 ? 1 : 0.6;
         }
         const sk = g > 18 ? p.loi : p.tir,
-          val = xg * Math.pow(0.8, cone) * (1 - 0.35 * pr) * (0.7 + sk * 0.02),
+          /* presque sur la ligne de fond, le but ne s'ouvre plus : centrer, remettre en retrait ou garder */
+          ouvert = angleOuvert(x, y),
+          val = xg * Math.pow(0.8, cone) * (1 - 0.35 * pr) * (0.7 + sk * 0.02) * ouvert,
           fw = Math.cos(p.face) * this.dir[t];
-        if (xg > 0.014 && (fw > 0.1 || g < 9)) {
+        if (xg * ouvert > (eclair ? 0.006 : 0.014) && (fw > 0.1 || g < 9)) {
           let n =
             val +
             C.shot.base +
@@ -327,12 +348,19 @@ export const Porteur = (Base) =>
             (val > 0.3 ? C.shot.bonus2 : 0) +
             (g > 17 ? (p.n.long || 0) + (T.plan.tirs || 0) + e.loin : 0) -
             (cone > 2 ? 0.012 : 0);
-          if (g > 25) n -= (g - 25) * 0.003;
+          if (g > 25) n -= (g - 25) * (eclair ? 0.001 : 0.003);
+          n -= C.shot.base * (1 - ouvert);
+          /* une équipe qui tient le ballon ne gâche pas une attaque placée sur un tir bouché */
+          if (val < 0.07) n -= 0.004 * maitrise;
+          if (g > 16 && cone < 1 && ['CM', 'AM', 'DM'].includes(p.kind)) n += 0.01;
+          if (eclair && g > 16 && cone < 1.7) n += 0.022;
+          /* un partenaire nettement mieux placé, vu et accessible : le tir perd de son attrait */
+          if (!eclair && this.mieuxPlace(V, val)) n *= 0.84;
           if (n > 0) n *= e.tirer * (val < 0.12 ? 1 - e.attente : 1) * (seul ? 1 - e.contourne * 0.3 : 1);
           S.push({
             type: 'shot',
             note: n * this.noise(p, 501) * (risk > 0 ? 1.06 : 1),
-            xg: xg * Math.pow(0.8, cone) * (1 - 0.3 * pr),
+            xg: xg * ouvert * Math.pow(0.8, cone) * (1 - 0.3 * pr),
             tx: this.fx(t, L),
             ty: CY,
           });
@@ -366,6 +394,7 @@ export const Porteur = (Base) =>
             (worst > 0.3 ? p.n.dribble || 1 : pr < 0.2 && p.n.dribble && X > 60 ? lerp(1, p.n.dribble, 0.6) : 1) *
             this.noise(p, 600 + i) *
             this.gout(p, a, y, Y, worst, held) *
+            (eclair && Math.abs(a) < 1 ? 1.3 : 1) *
             (x > 80 && Math.abs(y - CY) > 14 && Math.abs(a) < 1 ? e.fond : 1) *
             (seul && a && Math.abs(a) < 1 ? 1 + e.contourne : 1);
         if (simple && worst > 0.3) n *= 0.8;
@@ -379,7 +408,11 @@ export const Porteur = (Base) =>
         });
       });
       /* provoquer : attaquer son vis-à-vis, en sachant qu'on peut y laisser le ballon */
-      if ((p.tr.prov || e.duel > 1.05 || this.t < p.flair) && x > 46 && this.t > p.skCd) {
+      if (
+        (p.tr.prov || e.duel > 1.05 || this.t < p.flair) &&
+        x > 46 &&
+        (this.t > p.skCd || (eclair && this.t > p.skill))
+      ) {
         let o = null,
           n6 = 0;
         for (const q of V.op) {
@@ -398,7 +431,11 @@ export const Porteur = (Base) =>
             force = p.dri + e.parVitesse * (p.vit - p.dri) * 0.5 + e.parTechnique * (p.tec - p.dri) * 0.5,
             P = clamp(0.52 + (force - o.q.q.def) * 0.03 + (this.t < p.flair ? 0.15 : 0) - pied, 0.3, 0.85);
           const n =
-            note(P, X, Y, this.suite(V, X, Y, -1), x, y, keep) * 1.2 * (p.tr.prov || 1) * e.duel * this.noise(p, 640);
+            note(P, X, Y, this.suite(V, X, Y, -1), x, y, keep) *
+            (eclair ? 1.5 : 1.2) *
+            (p.tr.prov || 1) *
+            e.duel *
+            this.noise(p, 640);
           S.push({
             type: 'skill',
             note: n,
@@ -417,9 +454,19 @@ export const Porteur = (Base) =>
           (1 - Math.max(0, held - 3) * 0.06) *
           e.garde,
       });
-      if (x < 32 && pr > 0.3)
-        S.push({ type: 'clear', note: 0.4 * 0.035 - 0.6 * 0.026 + pr * 0.006 + e.degage * 0.004 });
+      if (x < 32 + 8 * domine && pr > 0.3 - F.sortie * domine)
+        S.push({ type: 'clear', note: 0.4 * 0.035 - 0.6 * 0.026 + pr * 0.006 + e.degage * 0.004 + 0.006 * domine });
       return { S, V };
+    }
+    /** Un partenaire en jeu, démarqué, à qui la passe est ouverte, a-t-il une bien meilleure occasion ? */
+    mieuxPlace(V, val) {
+      return V.ma.some((m) => {
+        if (m.gk || m.x > V.line + 0.2 || m.x < 82) return false;
+        if (xgF(m.x, m.y) * angleOuvert(m.x, m.y) < Math.max(0.12, val * 1.5)) return false;
+        return V.op.every(
+          (o) => o.gk || (hyp(o.x - m.x, o.y - m.y) > 1.6 && segDist(o.x, o.y, V.bx, V.by, m.x, m.y) > 1.1),
+        );
+      });
     }
     /** Goût du joueur pour une conduite : direction, risque, et élan juste après son contrôle. */
     gout(p, a, y, Y, worst, held) {

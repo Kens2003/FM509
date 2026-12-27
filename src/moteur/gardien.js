@@ -87,8 +87,9 @@ export const Gardien = (Base) =>
         } /* main ferme autour du poteau */
         const side = Math.sign(b.y - g.y) || 1,
           sp = v * (0.22 + R() * 0.2);
-        b.vx = this.dir[g.team] * sp * (-0.55 + R() * 1.2);
-        b.vy = side * sp * (0.5 + R() * 0.6);
+        /* un bon gardien écarte le ballon de l'axe */
+        b.vx = this.dir[g.team] * sp * (-0.45 + R() * 1.15);
+        b.vy = side * sp * (0.7 + R() * 0.7 + (g.ref - 14) * 0.05);
         b.vz = R() * 2.5;
         b.curl = 0;
         b.last = g;

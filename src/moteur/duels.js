@@ -168,7 +168,11 @@ export const Duels = (Base) =>
     }
     offside(p) {
       this.T[p.team].s.off++;
-      if (this.b.pass) this.b.pass.from.s.lost++;
+      if (this.b.pass) {
+        this.b.pass.from.s.lost++;
+        if (this.b.pass.juste && this.fx(p.team, p.x) > 84)
+          this.ev('var', `Position de ${p.name} vérifiée, hors-jeu confirmé`, p.team);
+      }
       this.dead('freekick', 1 - p.team, p.x, p.y, 3.8, 7);
     }
   };

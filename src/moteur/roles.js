@@ -90,6 +90,10 @@ export const Roles = (Base) =>
         const side = Math.min(c.y, W - c.y);
         if (side < 5 && Math.cos(c.face) * this.dir[t] > 0.1 && c.press > 0.2) T.trig = Math.max(T.trig, this.t + 0.8);
       }
+      /* un central est sorti : celui qui reste garde l'axe tant que l'autre n'est pas revenu */
+      const centraux = T.ps.filter((p) => p.kind === 'CB'),
+        sortis = centraux.filter((p) => this.fx(t, p.x) > T.line + 5 || (T.press.includes(p) && this.fx(t, p.x) > 14));
+      T.axe = sortis.length && centraux.length - sortis.length === 1 ? centraux.find((p) => !sortis.includes(p)) : null;
       const cost = (p) =>
         ttr(p, q.x + ux * 2, q.y + uy * 2, 0.5) +
         (this.fx(t, p.x) > cx + 1 ? 0.6 : 0) -
@@ -97,6 +101,7 @@ export const Roles = (Base) =>
         p.e.presse -
         (T.press.includes(p) ? 0.55 : 0) +
         (p.kind === 'CB' && cx > T.line + 13 ? 0.9 : 0) +
+        (p === T.axe && cx > 12 ? 1.6 : 0) +
         (p.kind === 'ST' && cx < 42 ? 1.2 : 0) +
         (p.kind === 'W' && p.def < 9 ? 0.3 : 0) +
         (p.res < 0.25 ? 2.5 : 0);
@@ -105,7 +110,10 @@ export const Roles = (Base) =>
           this.t < T.cpress ||
           (T.plan.deux && !T.chaser && cx > 34 && cx < T.plan.pressH) ||
           /* possession stérile en face : le bloc se décide à sortir à deux */
-          (O.usure > C.usure.sortie && !T.chaser && cx > 26 && cx < T.plan.pressH + C.usure.recul),
+          (O.usure > C.usure.sortie * (1 - 0.6 * (T.maitrise || 0)) &&
+            !T.chaser &&
+            cx > 26 &&
+            cx < T.plan.pressH + C.usure.recul * (1 + (T.maitrise || 0))),
         L0 = T.ps
           .filter((p) => !p.gk && p !== T.chaser && this.t >= p.stun)
           .map((p) => ({ p, c: cost(p) }))
@@ -147,7 +155,7 @@ export const Roles = (Base) =>
             if (p.gk || used.has(p) || p === T.chaser || p.kind === 'ST' || (p.kind === 'W' && p.def < 9)) continue;
             const pl = this.place(p),
               dp = hyp(this.fx(t, mx) - pl.x, this.fy(t, my) - pl.y);
-            if (dp > 13) continue;
+            if (dp > (p === T.axe ? 5 : 13)) continue;
             const k = hyp(p.x - mx, p.y - my) + dp * 0.4 - (old && old.p === p ? 4 : 0);
             if (k < bc) {
               bc = k;
