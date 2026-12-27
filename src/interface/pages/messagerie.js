@@ -3,7 +3,8 @@ import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
 import { cle, date } from '../noyau/format.js';
-import { bouton, vide, filtres, choix, recherche, riche, puce } from '../composants/elements.js';
+import { nouvelle } from '../evenements.js';
+import { lienJoueur, nomClub, bouton, vide, filtres, choix, recherche, riche, puce } from '../composants/elements.js';
 
 const TYPES = {
   match: ['Matchs', 'faFutbol'],
@@ -85,8 +86,16 @@ export function messagerie(ctx) {
     },
   };
 }
+/** Une cible partie ailleurs depuis le message ne passe plus pour disponible. */
+const perimees = (s, m) => {
+  const l = s.ciblesPerimees?.(m.cibles) ?? [];
+  return (
+    l.length > 0 &&
+    h`<ul class="cibles-perdues">${l.map(({ joueurId, clubId }) => h`<li>${icone('faCircleInfo')}<span>${lienJoueur(s.joueur(joueurId))} n’est plus dans cette situation : ${clubId === s.clubId ? 'il est chez nous' : clubId ? h`il joue à ${nomClub(s.club(clubId))}` : 'il n’a plus de club'}.</span></li>`)}</ul>`
+  );
+};
 const lecture = (s, m) =>
-  h`<a class="btn-ic mobile" href="${lien('messagerie')}" aria-label="Retour à la liste">${icone('faArrowLeft')}</a><header><h2>${m.objet}</h2><p class="doux">${m.de} · ${date(m.date, 'longue')}</p></header>${m.corps.map((p) => h`<p>${riche(s, p)}</p>`)}${m.lien && h`<p>${bouton('Ouvrir le dossier', { href: lien(m.lien), icone: 'faArrowRight' })}</p>`}${
+  h`<a class="btn-ic mobile" href="${lien('messagerie')}" aria-label="Retour à la liste">${icone('faArrowLeft')}</a><header><h2>${m.objet}</h2><p class="doux">${m.de} · ${date(m.date, 'longue')}</p></header>${m.nouvelle ? nouvelle(s, m) : m.corps.map((p) => h`<p>${riche(s, p)}</p>`)}${perimees(s, m)}${m.lien && h`<p>${bouton('Ouvrir le dossier', { href: lien(m.lien), icone: 'faArrowRight' })}</p>`}${
     m.decision &&
     (m.decision.reponse
       ? h`<div class="decision close">${icone('faCheck')}<div><b>Décision prise</b><p>${m.decision.options.find((o) => o.id === m.decision.reponse)?.nom ?? (m.decision.reponse === 'expire' ? 'La proposition n’est plus valable' : 'Réponse donnée depuis le dossier')}</p></div></div>`

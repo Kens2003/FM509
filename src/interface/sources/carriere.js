@@ -17,8 +17,9 @@ import { empreinte } from '../../donnees/services/hasard.js';
 import { Monde } from '../../carriere/monde.js';
 import * as B from '../../carriere/budgets.js';
 import * as N from '../../carriere/negociations.js';
+import * as mercato from '../../carriere/mercato.js';
 import * as C from '../../carriere/competitions.js';
-import { changerDeSaison, moyennesParGroupe, saisonFinie } from '../../carriere/saisons.js';
+import { changerDeSaison, moyennesParGroupe, ordreParPays, saisonFinie } from '../../carriere/saisons.js';
 import { etatDefi, lancerDefi } from '../../carriere/defis.js';
 import { lireObjectifs } from '../../carriere/objectifs.js';
 import * as entrainement from '../../carriere/entrainement.js';
@@ -36,6 +37,8 @@ import { ageDe, ficheDe } from '../../carriere/joueurs.js';
 import * as formation from '../../carriere/formation.js';
 import * as mandats from '../../carriere/mandats.js';
 import * as budget from '../../carriere/direction.js';
+import * as courrier from '../../carriere/courrier.js';
+import * as europe from '../../carriere/europe.js';
 import * as contrats from '../../carriere/contrats.js';
 import * as valeurs from '../../carriere/valeurs.js';
 import * as prets from '../../carriere/prets.js';
@@ -57,10 +60,13 @@ function conditions(x) {
   for (const k of ['montant', 'bonus', 'option']) if (x[k] !== undefined) r[k] = x[k] * CENT;
   for (const k of ['revente', 'versements', 'condition', 'part']) if (x[k] !== undefined) r[k] = x[k];
   if (x.clauses) r.clauses = enCentimes(x.clauses);
+  if (x.tranches !== undefined) r.tranches = x.tranches?.map((v) => v * CENT) ?? null;
   return r;
 }
 /** Vitesse de circulation du ballon par pays, à peine différente : elle colore le match sans favoriser personne. */
 const RYTHMES = { ENG: 1.05, GER: 1.03, ITA: 0.98 };
+/** Choix du manager qui ne changent rien au monde : inutile de le relire ou de le réécrire. */
+const LEGERES = ['compo', 'planMatch', 'tactique', 'guide'];
 const PAUSE = () => new Promise((ok) => setTimeout(ok));
 /** Au-delà, « Continuer » rend la main même s'il ne s'est rien passé. */
 const JOURS_MAX = 10,
@@ -86,6 +92,8 @@ export class SourceCarriere extends SourceBase {
       tactiques: sauvegarde.donnees.tactiques || [],
       compo: sauvegarde.donnees.compo || null,
       planMatch: sauvegarde.donnees.planMatch || null,
+      /* premier jour : absent des carrières d'avant, qui n'ont rien à revoir */
+      guide: sauvegarde.donnees.guide || null,
       defi: null,
     });
     /* fiches au format de la base, calculées seulement pour les joueurs demandés */
@@ -187,7 +195,8 @@ export class SourceCarriere extends SourceBase {
     this.matchs = m.saison.matchs;
     this.messages = m.messages;
     this.articles = m.articles;
-    this.offres = m.dossiers.map(T.offre);
+    this.heure = N.dernierJour(m) ? (m.heure ?? N.PREMIERE_HEURE) : null;
+    this.offres = m.dossiers.map((o) => T.offre(m, o));
     this.histoire ??= [];
     this.transferts = [...m.transferts.map(T.transfert).reverse(), ...this.histoire];
     this.palmares = [...C.titres(m), ...this.passe];
@@ -448,6 +457,39 @@ export class SourceCarriere extends SourceBase {
     const semaines = Math.max(1, Math.round(joursEntre(this.date, this.monde.finSaison()) / 7));
     return { ...prets.cout({ salaire, accueil: part, frais: montant, semaines }), semaines };
   }
+  /** Joueurs cités par un message dont la situation a changé depuis. */
+  ciblesPerimees(cibles) {
+    return this.monde ? courrier.perimees(this.monde, cibles) : [];
+  }
+  /** Places européennes si la saison s'arrêtait aujourd'hui : club → { comp, acces, raison, provisoire }. */
+  /** Le marché des autres clubs : réactions en chaîne, dernières décisions et raisons des dossiers refermés. */
+  get mouvements() {
+    const m = this.monde,
+      { compte = {}, traces = [] } = m.mercato ?? {},
+      blocages = Object.fromEntries(
+        ['prix', 'salaire', 'interet', 'budget', 'surenchere', 'reglement'].flatMap((k) =>
+          compte[k] ? [[k, compte[k]]] : [],
+        ),
+      );
+    return {
+      chaines: mercato.chaines(m, 8).map((l) => l.map(T.transfert)),
+      reactions: traces
+        .map((x) => ({
+          ...x,
+          issue: String(x.issue).startsWith('Prêt') ? 'pret' : x.issue,
+          montant: R.enEuros(x.montant ?? 0),
+        }))
+        .filter((x) => ['interne', 'attente', 'surenchere', 'pret'].includes(x.issue))
+        .slice(-8)
+        .reverse(),
+      ...{ blocages, dossiers: Object.values(blocages).reduce((t, v) => t + v, 0) },
+    };
+  }
+  get placesEurope() {
+    return this.memo('placesEurope', () =>
+      this.monde ? europe.attribuer(this.monde, ordreParPays(this.monde)).infos : null,
+    );
+  }
   /** Raisons d'une mise à l'écart, et réactions possibles du joueur envoyé avec les jeunes. */
   get motifsEcart() {
     return Object.entries(formation.MOTIFS).map(([id, x]) => ({ id, nom: x.nom }));
@@ -659,12 +701,14 @@ export class SourceCarriere extends SourceBase {
     return this.bilanSaison && this.date >= `${this.monde.annee + 1}-07-01` && this.monClub ? { type: 'saison' } : null;
   }
   /** Avance jusqu'au prochain événement utile : match, message important, date du calendrier ou journée terminée. */
-  async avancer() {
+  async avancer(heure = true) {
     const m = this.monde,
       dates = new Set(this.evenements.map((e) => e.date)),
       message = m.messages[0]?.id;
     let matchs = 0;
     try {
+      /* dernier jour du marché : une heure, puis une demi-heure à la fois */
+      if (heure && !attentes(m).length && !m.matchDuJour && N.avancerHeure(m)) return { matchs, heure: m.heure };
       const h = m.moi ? m.horizon(m.moi) : null,
         /* les trois derniers jours du marché se jouent un par un ; marché fermé, on file au prochain fait utile */
         max = h?.ouvert && h.jours <= 3 ? 1 : h && !h.ouvert ? JOURS_CALMES : JOURS_MAX;
@@ -715,6 +759,7 @@ export class SourceCarriere extends SourceBase {
     switch (action) {
       case 'tactique':
       case 'compo':
+      case 'guide':
       case 'planMatch':
       case 'lire':
       case 'message':
@@ -744,6 +789,7 @@ export class SourceCarriere extends SourceBase {
       case 'offre':
         return N.refusOffre(m, x.joueurId);
       case 'repondreOffre':
+        if (x.choix === 'encherir') return N.refusEnchere(m, x.id);
         return N.refusReponse(m, x.id);
       case 'basculerBudget':
         return B.refusBascule(m, x.montant === undefined ? undefined : x.montant * CENT);
@@ -814,7 +860,7 @@ export class SourceCarriere extends SourceBase {
     const m = this.monde;
     if (action === 'avancer') {
       /* un second appel pendant l'avance attend le premier, sans avancer deux fois */
-      this.avance ??= this.avancer().finally(() => {
+      this.avance ??= this.avancer(!x.journee).finally(() => {
         this.avance = null;
         this.garder();
       });
@@ -830,6 +876,9 @@ export class SourceCarriere extends SourceBase {
         break;
       case 'tactique':
         this.tactiques = donnees;
+        break;
+      case 'guide':
+        this.guide = { ...this.guide, ...donnees };
         break;
       case 'lire':
         for (const y of m.messages) if (!x.id || y.id === x.id) y.lu = true;
@@ -859,6 +908,7 @@ export class SourceCarriere extends SourceBase {
       case 'liste': {
         const j = m.joueurs.get(x.joueurId);
         j.liste = !j.liste;
+        j.prixListe = j.liste && x.prix ? x.prix * CENT : null;
         break;
       }
       case 'offre':
@@ -958,9 +1008,9 @@ export class SourceCarriere extends SourceBase {
         break;
     }
     /* une composition ne change rien au monde : inutile de tout relire */
-    if (['compo', 'planMatch', 'tactique'].includes(action)) this.change();
+    if (LEGERES.includes(action)) this.change();
     else this.synchroniser();
-    this.garder(['compo', 'planMatch', 'tactique'].includes(action));
+    this.garder(LEGERES.includes(action));
     return retour;
   }
   repondre({ id, reponse }) {
@@ -1023,6 +1073,7 @@ export class SourceCarriere extends SourceBase {
         tactiques: this.tactiques,
         compo: this.compo,
         planMatch: this.planMatch,
+        guide: this.guide,
       },
     });
     this.ouvertA = t;

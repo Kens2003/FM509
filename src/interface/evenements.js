@@ -7,7 +7,8 @@ import { h } from './noyau/html.js';
 import { icone } from './noyau/icones.js';
 import { lien } from './noyau/routeur.js';
 import { date, ecartJours } from './noyau/format.js';
-import { bouton, riche } from './composants/elements.js';
+import { preferences, regler } from './noyau/preferences.js';
+import { bouton, ligneMatch, nomClub, riche } from './composants/elements.js';
 
 const ICONES = {
   ...{
@@ -21,11 +22,13 @@ const ICONES = {
 };
 /** Au-delà, l'événement appartient au passé : il reste au courrier sans fenêtre. */
 const FRAIS = 10,
-  CARTES = 3;
+  CARTES = 3,
+  ATTENTE = 8,
+  GROUPE = 4;
 const ouvert = (m) => m.decision && !m.decision.reponse;
 
 /** Événements à montrer : { fenetres, cartes, vus }, les plus anciens d'abord. Aucun accès à la page. */
-export function aMontrer(messages, aujourdhui) {
+export function aMontrer(messages, aujourdhui, { decision = false } = {}) {
   const l = messages
       .filter((m) => m.evenement && !m.evenement.vu)
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
@@ -33,10 +36,14 @@ export function aMontrer(messages, aujourdhui) {
     fenetres = l.filter((m) =>
       m.evenement.niveau === 'bloquant' ? ouvert(m) : m.evenement.niveau === 'choix' && ouvert(m) && frais.includes(m),
     );
+  /* les nouvelles des compétitions attendent d'être plusieurs, ou qu'une grande arrive, et cèdent la place aux décisions */
+  const lectures = l.filter((m) => m.evenement.niveau === 'lecture'),
+    ouvre = !decision && lectures.some((m) => m.nouvelle?.fort || ecartJours(m.date, aujourdhui) >= ATTENTE);
   return {
     fenetres,
+    lectures: ouvre ? lectures.slice(-GROUPE).reverse() : [],
     cartes: frais.filter((m) => m.evenement.niveau === 'info').slice(-CARTES),
-    vus: l.map((m) => m.id),
+    vus: l.filter((m) => ouvre || m.evenement.niveau !== 'lecture').map((m) => m.id),
   };
 }
 
@@ -86,12 +93,47 @@ async function ouvrir(ctx, m) {
   }
   return r;
 }
+/** Une nouvelle de compétition : le texte, les résultats, puis le haut du classement et notre place. */
+export function nouvelle(s, m) {
+  const { comp, matchs = [] } = m.nouvelle ?? {},
+    l = matchs.map((id) => s.match(id)).filter((x) => x?.score),
+    c = s.competition(comp),
+    /* un sacre et une finale se passent de classement */
+    cl = c && (l.length !== 1 || c.type === 'championnat') ? s.classement(comp) : null,
+    lignes = cl?.[0]?.mj ? cl.filter((x, i) => i < 5 || x.clubId === s.clubId) : [];
+  return h`${m.corps.map((p) => h`<p>${riche(s, p)}</p>`)}<div class="nouvelle-corps">${
+    l.length > 0 && h`<div class="liste-matchs">${l.map((x) => ligneMatch(s, x, { avecDate: false }))}</div>`
+  }${
+    lignes.length > 0 &&
+    h`<table class="tableau mini"><caption class="invisible">Classement, ${c.nom}</caption><thead><tr><th scope="col">Place</th><th scope="col">Club</th><th scope="col" class="num">Points</th></tr></thead><tbody>${lignes.map((x) => h`<tr class="${x.clubId === s.clubId ? 'nous' : ''}"><td>${x.place}</td><td>${nomClub(s.club(x.clubId), { court: true, taille: 20 })}</td><td class="num"><b>${x.pts}</b></td></tr>`)}</tbody></table>`
+  }</div>`;
+}
+async function ouvrirNouvelles(ctx, l) {
+  const r = await ctx.fenetre({
+    titre: l.length > 1 ? 'Nouvelles des compétitions' : l[0].objet,
+    cls: 'nouvelles',
+    large: true,
+    corps: h`${l.map((m) => h`<section class="nouvelle"><header>${icone('faTrophy')}${l.length > 1 && h`<h3>${m.objet}</h3>`}<small>${date(m.date)}</small></header>${nouvelle(ctx.s, m)}</section>`)}<label class="case"><input type="checkbox" name="plus-de-nouvelles" /><span>Ne plus ouvrir cette fenêtre. Les nouvelles resteront dans la messagerie.</span></label>`,
+    boutons: [
+      { id: 'archives', nom: 'Toutes les nouvelles' },
+      { id: 'fermer', nom: 'Fermer', genre: 'fort' },
+    ],
+    monter: (d) =>
+      d
+        .querySelector('[name=plus-de-nouvelles]')
+        .addEventListener('change', (e) => regler('nouvelles', !e.target.checked)),
+  });
+  if (r === 'archives') ctx.aller('messagerie?type=match');
+  return r;
+}
 let enCours = false;
 /** Montre ce qui attend. `ici` dit si l'écran est toujours le même : sinon la suite attendra le prochain. */
 export async function annoncer(ctx, ici) {
   const { s } = ctx;
   if (enCours || !s?.monde || document.querySelector('dialog[open]')) return;
-  const { fenetres, cartes, vus } = aMontrer(s.messages, s.date);
+  const { fenetres, lectures, cartes, vus } = aMontrer(s.messages, s.date, {
+    decision: ['decision', 'offre', 'presse'].includes(s.arret?.type),
+  });
   if (!vus.length) return;
   enCours = true;
   try {
@@ -103,6 +145,8 @@ export async function annoncer(ctx, ici) {
       await ctx.agir('evenementVu', { ids: [m.id] });
       if ([':voir', 'lien'].includes(await ouvrir(ctx, m))) return;
     }
+    /* jamais avant une décision : les nouvelles passent en dernier */
+    if (lectures.length && preferences.nouvelles && ici()) await ouvrirNouvelles(ctx, lectures);
   } finally {
     enCours = false;
   }

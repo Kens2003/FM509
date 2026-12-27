@@ -466,3 +466,371 @@
   display: block;
   margin-top: 3px;
 }
+
+/* ---------- Briefing du premier jour ---------- */
+.tete-briefing {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.tete-briefing :is(b, small) {
+  display: block;
+}
+.tete-briefing small {
+  color: var(--texte-2);
+}
+.onglets-briefing {
+  margin-bottom: 14px;
+}
+.fenetre.briefing {
+  height: min(86dvh, 760px);
+}
+.briefing .fenetre-corps h3 {
+  margin: 18px 0 8px;
+}
+.mot-ds {
+  font-size: var(--t-titre);
+}
+.objectifs-briefing {
+  display: grid;
+  gap: 6px;
+}
+.objectifs-briefing li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r1);
+  background: var(--pale);
+}
+.objectifs-briefing .ic {
+  color: var(--orange-texte);
+}
+.objectifs-briefing b {
+  flex: 1;
+}
+.objectifs-briefing small,
+.joueurs-briefing small,
+.moyens small {
+  color: var(--texte-2);
+}
+.moyens {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.moyens > div {
+  padding: 12px 14px;
+  border: 1px solid var(--bord);
+  border-radius: var(--r2);
+}
+.moyens dt {
+  color: var(--texte-2);
+  font-size: var(--t-petit);
+}
+.moyens dd {
+  font-size: 1.25rem;
+  font-weight: 720;
+}
+.deux-listes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 0 24px;
+}
+.joueurs-briefing {
+  display: grid;
+  gap: 4px;
+}
+.joueurs-briefing li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--bord);
+}
+.joueurs-briefing li > div {
+  flex: 1;
+  min-width: 0;
+}
+.joueurs-briefing :is(b, small) {
+  display: block;
+}
+.joueurs-briefing abbr {
+  min-width: 42px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--pale-2);
+  font-weight: 720;
+  text-align: center;
+}
+.conseil-formation {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+.briefing .conseil-formation h3 {
+  margin: 0 0 8px;
+  color: var(--noir);
+  font-size: var(--t-titre);
+}
+.conseil-formation .btn {
+  margin-top: 12px;
+}
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.roles button,
+.onglets-briefing button {
+  text-align: center;
+}
+.roles button {
+  min-width: 48px;
+  min-height: 40px;
+  border: 1px solid var(--bord-fort);
+  border-radius: var(--r1);
+  font-weight: 680;
+}
+.roles button[aria-pressed='true'] {
+  border-color: var(--noir);
+  background: var(--noir);
+  color: #fff;
+}
+
+/* ---------- Tutoriel ---------- */
+.tutoriel {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+}
+.tuto-cadre {
+  position: fixed;
+  border: 3px solid var(--orange);
+  border-radius: var(--r2);
+  box-shadow: 0 0 0 200vmax rgb(17 17 17 / 32%);
+  transition:
+    left var(--moyen) var(--elan),
+    top var(--moyen) var(--elan),
+    width var(--moyen) var(--elan),
+    height var(--moyen) var(--elan);
+}
+.tuto-bulle {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  width: min(330px, calc(100vw - 24px));
+  height: max-content;
+  padding: 12px 16px 16px;
+  border-radius: var(--r3);
+  background: #fff;
+  box-shadow: var(--o3);
+  pointer-events: auto;
+}
+.tuto-bulle[style] {
+  right: auto;
+  bottom: auto;
+}
+.tuto-bulle header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--texte-2);
+}
+.tuto-bulle h2 {
+  margin-bottom: 6px;
+  font-size: var(--t-titre);
+}
+.tuto-bulle p + p {
+  margin-top: 6px;
+}
+.tuto-reussi .ic {
+  margin-right: 6px;
+  color: var(--vert);
+}
+.tuto-points {
+  display: flex;
+  gap: 5px;
+  margin: 14px 0;
+}
+.tuto-points li {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--pale-2);
+}
+.tuto-points .fait {
+  background: var(--noir);
+}
+.tuto-points .ici {
+  background: var(--orange);
+}
+.tuto-bulle footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.essai-mention {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border-radius: var(--r1);
+  background: var(--pale-2);
+  font-weight: 620;
+}
+.essai-reponse:not(:empty) {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--r1);
+  background: var(--ambre-doux);
+  color: var(--ambre);
+  font-weight: 620;
+}
+.essai-reponse.oui {
+  background: var(--vert-doux);
+  color: var(--vert);
+}
+
+/* ---------- Paiement d'un transfert ---------- */
+.paiement {
+  display: grid;
+  gap: 12px;
+}
+.echeancier {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+.echeancier li {
+  padding: 10px 12px;
+  border: 1px solid var(--bord);
+  border-radius: var(--r1);
+  background: var(--pale);
+}
+.echeancier :is(small, b) {
+  display: block;
+}
+.echeancier small {
+  color: var(--texte-2);
+}
+.echeancier b {
+  font-size: var(--t-titre);
+}
+.echeancier-total {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin-top: 10px;
+}
+.echeancier-total > div {
+  display: flex;
+  gap: 8px;
+}
+.echeancier-total dt {
+  color: var(--texte-2);
+}
+.echeancier-total dd {
+  font-weight: 720;
+}
+.barre-heure {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--orange);
+  color: var(--noir);
+}
+@media (max-width: 700px) {
+  .conseil-formation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .conseil-formation .mini-terrain {
+    max-width: 150px;
+    margin-inline: auto;
+  }
+  .tuto-bulle {
+    inset: auto 12px calc(12px + env(safe-area-inset-bottom));
+    width: auto;
+  }
+  .en-haut .tuto-bulle {
+    top: 12px;
+    bottom: auto;
+  }
+}
+/* transferts : réactions en chaîne, raisons des refus, paiements à venir */
+.chaines > li + li {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--bord);
+}
+.chaines ol {
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+}
+.chaines ol li {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-width: 170px;
+}
+.chaines ol li + li::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: -19px;
+  width: 12px;
+  border-top: 2px solid var(--orange);
+}
+.chaines span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.chaines small {
+  color: var(--texte-2);
+}
+.blocages {
+  display: grid;
+  gap: 12px;
+}
+.blocages li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 12px;
+}
+.blocages i {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(var(--orange) 0 0) 0 / calc(var(--part) * 100%) 100% no-repeat var(--pale-2);
+}
+.echeances {
+  display: grid;
+  gap: 0 32px;
+}
+.echeances li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--bord);
+}
+.echeances time {
+  min-width: 130px;
+}
+.echeances b {
+  margin-left: auto;
+}
+.alerte .btn {
+  margin-left: auto;
+}

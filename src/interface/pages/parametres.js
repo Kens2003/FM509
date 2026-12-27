@@ -145,11 +145,15 @@ export function parametres(ctx) {
     notifications: () =>
       carte(
         'Notifications',
-        bascule(
+        h`${bascule(
           'notifications',
           'Compteur sur la cloche',
           'Les messages importants restent toujours dans la messagerie.',
-        ),
+        )}${bascule(
+          'nouvelles',
+          'Fenêtre des compétitions',
+          'Résultats, classements, finales et titres. Ils restent aussi dans la messagerie.',
+        )}`,
       ),
     sauvegardes: () =>
       h`${carte('Sauvegarde', h`${bascule('sauvegardeAuto', 'Sauvegarde automatique', 'Enregistre la carrière après chaque changement.')}${!stockageDisponible && h`<p class="erreur-bloc">Le navigateur refuse l’enregistrement. Exportez votre carrière avant de fermer la page.</p>`}<div class="rang">${c && ctx.s?.mode === 'carriere' ? bouton('Sauvegarder maintenant', { action: 'sauvegarder', genre: 'fort', icone: 'faFloppyDisk' }) : ''}${bouton('Importer', { action: 'importer', icone: 'faUpload' })}</div>`)}${ctx.s?.mode === 'apercu' ? carte(null, h`<p class="doux">Les carrières ne sont pas accessibles depuis l’aperçu.</p>`) : listeSauvegardes()}`,

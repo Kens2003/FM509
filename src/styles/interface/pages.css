@@ -2475,6 +2475,7 @@ section[id] {
 .formulaire[data-type='Libre'] .pour-somme,
 .formulaire[data-type]:not([data-type*='option'], [data-type*='obligation']) .pour-option,
 .formulaire[data-type]:not([data-type*='obligation']) .pour-obligation,
+.formulaire[data-type]:not([data-type*='Prêt']) .pour-pret,
 .formulaire[data-type]:not([data-type='Achat']) .pour-achat {
   display: none;
 }

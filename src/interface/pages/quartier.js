@@ -22,6 +22,8 @@ import {
   indisponible,
 } from '../composants/elements.js';
 
+import { badgeZone, zoneDe } from '../composants/zones.js';
+
 /** Quatre équipes devant et cinq derrière, décalées près du haut ou du bas. */
 export function fenetreClassement(l, clubId, avant = 4, apres = 5) {
   const i = l.findIndex((x) => x.clubId === clubId),
@@ -30,7 +32,6 @@ export function fenetreClassement(l, clubId, avant = 4, apres = 5) {
   const a = Math.max(0, Math.min(i - avant, l.length - n));
   return l.slice(a, a + n);
 }
-export const zoneDe = (comp, place) => comp?.zones?.find(([a, b]) => place >= a && place <= b);
 
 export const affiche = (s, m, { actions, cls = '' } = {}) => {
   const c = s.competition(m.comp),
@@ -103,7 +104,7 @@ export function quartier(ctx) {
           : vide('faFutbol', 'Aucun match joué cette saison.'),
         { ic: 'faClockRotateLeft', action: lienCarte('Calendrier', lien('calendrier')) },
       )}</div>
-      <div class="c4">${carte(comp?.nom || 'Classement', cl ? h`<table class="tableau mini"><thead><tr><th scope="col">Place</th><th scope="col">Club</th><th scope="col" class="num">Points</th><th scope="col" class="num">Diff.</th></tr></thead><tbody>${fenetreClassement(cl, c.id).map((x) => h`<tr class="${x.clubId === c.id ? 'nous' : ''}"><td><i class="zone ${(x.mj && zoneDe(comp, x.place)?.[3]) || ''}"></i>${x.mj ? x.place : '–'}</td><td>${nomClub(s.club(x.clubId), { court: true, taille: 20 })}</td><td class="num"><b>${x.pts}</b></td><td class="num">${signe(x.diff)}</td></tr>`)}</tbody></table>` : vide('faTableList', 'Classement non disponible.'), { ic: 'faTableList', action: comp && lienCarte('Complet', lien('competition/' + comp.id)) })}
+      <div class="c4">${carte(comp?.nom || 'Classement', cl ? h`<table class="tableau mini"><thead><tr><th scope="col">Place</th><th scope="col">Club</th><th scope="col" class="num">Points</th><th scope="col" class="num">Diff.</th></tr></thead><tbody>${fenetreClassement(cl, c.id).map((x) => h`<tr class="${x.clubId === c.id ? 'nous' : ''}"><td><span class="place-zone">${badgeZone(zoneDe(s, comp, x))}${x.mj ? x.place : '–'}</span></td><td>${nomClub(s.club(x.clubId), { court: true, taille: 20 })}</td><td class="num"><b>${x.pts}</b></td><td class="num">${signe(x.diff)}</td></tr>`)}</tbody></table>` : vide('faTableList', 'Classement non disponible.'), { ic: 'faTableList', action: comp && lienCarte('Complet', lien('competition/' + comp.id)) })}
       ${carte('Condition du groupe', ef.some((j) => j.condition !== null) ? h`<div class="trio">${groupes.map(([n, v, t]) => h`<div><strong>${v}</strong><i class="${t}"></i><span>${n}</span></div>`)}</div>` : vide('faHeartPulse', ef.length ? 'Condition des joueurs non disponible.' : 'Aucun effectif.'), { ic: 'faHeartPulse', action: lienCarte('Détail', lien('preparation?onglet=condition')) })}</div>
       <div class="c12">${matchsDuJour(s)}</div>
       <div class="c5">${carte('À surveiller', s.conseils.length ? h`<ul class="conseils">${s.conseils.slice(0, 4).map((x) => h`<li class="${x.priorite}">${icone(x.ic)}<div><b>${x.titre}</b><p>${riche(s, x.texte)}</p></div>${lienCarte(x.action, lien(x.lien))}</li>`)}</ul>` : vide('faClipboardCheck', 'Le staff n’a rien à signaler.'), { ic: 'faClipboardList', sous: 'Conseils du staff' })}</div>

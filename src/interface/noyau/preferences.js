@@ -14,6 +14,7 @@ export const DEFAUT = {
   formatDate: 'lettres',
   formatNombre: 'virgule',
   notifications: true,
+  nouvelles: true,
   sauvegardeAuto: true,
   effetsLegers: false,
   maillot: 'numero',

@@ -296,9 +296,16 @@
   font-stretch: 108%;
 }
 .pied-etapes {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   margin-top: 28px;
+  padding-block: 12px;
+  border-top: 1px solid var(--bord);
+  background: #fff;
 }
 .ou {
   margin-top: 16px;
@@ -347,6 +354,25 @@
   align-items: center;
   gap: 14px;
   padding: 14px 16px;
+}
+.choix-carte.club[aria-pressed='true'] {
+  border-width: 2px;
+  padding: 13px 15px;
+}
+.club-choisi {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--orange-texte);
+}
+.choix-garde {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: var(--r2);
+  background: var(--orange-doux);
 }
 .choix-carte.club > span {
   flex: 1;
@@ -664,14 +690,80 @@ label.reglage {
   margin-top: 3px;
   color: var(--orange);
 }
+.mt-tete > div {
+  flex: 1;
+  min-width: 0;
+}
+.choix-equipe {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.choix-equipe button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: 1px solid var(--bord);
+  border-radius: var(--r1);
+  text-align: left;
+}
+.choix-equipe button > span {
+  flex: 1;
+  min-width: 0;
+}
+.choix-equipe i {
+  font-style: normal;
+  font-weight: 720;
+  color: var(--texte-2);
+}
+.choix-equipe :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.choix-equipe small {
+  color: var(--texte-2);
+}
+.choix-equipe button[aria-expanded='true'] {
+  border-color: var(--orange);
+  box-shadow: inset 0 0 0 1px var(--orange);
+}
+.options-equipe {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.choix-carte.compacte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border-radius: var(--r2);
+}
+.choix-carte.compacte .drapeau {
+  margin: 0;
+}
+.choix-carte.compacte b {
+  flex: 1;
+  min-width: 0;
+}
+.choix-carte.compacte small {
+  flex-basis: 100%;
+}
+.choix-carte.compacte:disabled {
+  opacity: 0.55;
+}
 .mt-tete {
   display: flex;
-  align-items: end;
+  align-items: start;
   gap: 14px;
   margin-bottom: 12px;
-}
-.mt-tete .champ {
-  flex: 1;
 }
 .mt-compo {
   display: grid;
@@ -704,6 +796,9 @@ label.reglage {
   margin-top: 18px;
 }
 @media (max-width: 640px) {
+  .choix-equipe {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .mt-compo {
     grid-template-columns: minmax(0, 1fr);
   }

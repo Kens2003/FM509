@@ -41,6 +41,7 @@ export {
   faCircle,
   faCircleExclamation,
   faCircleInfo,
+  faCircleQuestion,
   faClipboardCheck,
   faClipboardList,
   faClock,

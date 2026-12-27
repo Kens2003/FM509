@@ -70,7 +70,12 @@ export function equipeDuPlan(base, plan, ficheDe, etatDe) {
       forme: etats.get(id).forme,
       a: notesMoteur(v.notes, gardien ? 'GK' : 'CM', pied).map((n) => (typeof n === 'number' ? n * k : n)),
       tr: traits(v.notes, slot.split(' ')[0], id, {
-        ...{ poste: v.poste, annee: anneeDe(ficheDe(id).identite.dateNaissance), acquis: etats.get(id).acquis },
+        ...{
+          poste: v.poste,
+          secondaires: v.secondaires,
+          annee: anneeDe(ficheDe(id).identite.dateNaissance),
+          acquis: etats.get(id).acquis,
+        },
       }),
       ...plus,
     };

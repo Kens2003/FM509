@@ -62,6 +62,15 @@ const salairesAVenir = (s, f) => {
     )}<div class="rang">${bouton('Transférer du budget', { action: 'basculer', icone: 'faRightLeft', raison: ouvert('basculerBudget') })}${bouton('Demander une rallonge', { action: 'rallonge', icone: 'faHandshake', raison: ouvert('demanderSalaires') })}${bouton('Contrats et salaires', { href: lien('effectif?onglet=contrats'), icone: 'faFileSignature' })}</div>`,
   );
 };
+/** Parts de transferts déjà signés, à payer ou à recevoir. */
+const paiements = (l) => {
+  const somme = (signe) => l.reduce((t, x) => t + Math.max(0, signe * x.montant), 0);
+  return carte(
+    'Paiements à venir',
+    h`<ul class="echeances">${[...l].sort((a, b) => (a.date < b.date ? -1 : 1)).map((x) => h`<li><time datetime="${x.date}">${date(x.date)}</time><span>${x.motif}</span><b class="${x.montant < 0 ? 'moins' : 'plus'}">${x.montant < 0 ? '−' : '+'}${euros(Math.abs(x.montant))}</b></li>`)}</ul>`,
+    { sous: `${euros(somme(-1))} à payer, ${euros(somme(1))} à recevoir` },
+  );
+};
 const ETATS = {
   attente: ['À l’étude', 'accent'],
   accorde: ['Acceptée', 'bon'],
@@ -145,7 +154,7 @@ export function finances(ctx) {
           { titre: 'Recettes et dépenses par mois', fmt: euros, min: 0 },
         ),
         { sous: 'Par mois' },
-      )}</div></div><p class="doux">${f.responsable ? `Comptes tenus par ${f.responsable}, responsable financier.` : 'Le poste de responsable financier est vacant.'} Montants simulés par le jeu, sans lien avec les comptes réels du club.</p>`,
+      )}</div>${f.echeances?.length ? h`<div class="c12">${paiements(f.echeances)}</div>` : ''}</div><p class="doux">${f.responsable ? `Comptes tenus par ${f.responsable}, responsable financier.` : 'Le poste de responsable financier est vacant.'} Montants simulés par le jeu, sans lien avec les comptes réels du club.</p>`,
     details: () => {
       const l = q.mois ? m.filter((x) => x.mois === q.mois) : m,
         av = q.mois ? m[m.findIndex((x) => x.mois === q.mois) - 1] : null;

@@ -48,7 +48,7 @@ export const pointsFormation = (nom, compo, s) =>
 const valeurDe = (j) => (j.niveau ?? Math.log10(j.valeur || 1) * 10) + (j.condition ?? 80) / 4;
 let annulations = { source: null, pile: [] };
 /** Ce que l'on regarde dans les consignes ; gardé d'une visite à l'autre, jamais enregistré. */
-const regard = { phase: 'construction', vue: 'avec', fins: false };
+const regard = { phase: 'construction', vue: 'avec', fins: false, avant: null };
 const NOMS_ATTRIBUTS = Object.assign({}, ...Object.values(ATTRIBUTS));
 /** Joueur tel que la lecture tactique le demande : ses notes affichées, rien d'autre. */
 const lisible = (j) => {
@@ -120,6 +120,7 @@ export function tactique(ctx) {
 
   /** Le terrain prend exactement la hauteur qui reste à l'écran : les onze joueurs se voient sans défiler. */
   function ajuster() {
+    if (volet === 'consignes') return;
     const t = el.querySelector('.terrain-tactique'),
       reste = innerHeight - (t.getBoundingClientRect().top + scrollY) - 14,
       haut = Math.max(330, Math.min(reste, t.clientWidth / 0.68));
@@ -225,7 +226,7 @@ export function tactique(ctx) {
   const carteAxe = ([axe, nom, choix]) => {
     const v = compo.consignes[axe],
       i = choixDe(axe, v);
-    return h`<fieldset class="consigne" data-axe="${axe}"><legend>${nom}${estFin(axe, v) && !styleConnu() && h` <span class="puce accent" title="Valeur réglée à la main, gardée telle quelle">Réglage fin : ${v}</span>`}</legend><div class="choix-consigne">${choix.map(
+    return h`<fieldset class="consigne" data-axe="${axe}"><legend>${nom}${estFin(axe, v) && !styleConnu() && h` <span class="puce accent" title="Valeur réglée à la main, gardée telle quelle">Réglage fin : ${v}</span>`}${regard.avant?.axe === axe && regard.avant.valeur !== v && h`<button type="button" class="revenir" data-a="revenirConsigne">${icone('faRotateLeft')}Revenir à « ${choix[choixDe(axe, regard.avant.valeur)][1]} »</button>`}</legend><div class="choix-consigne">${choix.map(
       ([, n], k) =>
         h`<label><input type="radio" name="${axe}" value="${k}" data-a-change="choixConsigne"${k === i ? brut(' checked') : ''} /><span>${schema(axe, k)}<b>${n}</b></span></label>`,
     )}</div><p class="effet" data-defaut="${choix[i][2]}">${choix[i][2]}</p>${
@@ -243,11 +244,13 @@ export function tactique(ctx) {
         compo.consignes,
         compo.xi.map((id) => lisible(de(id))),
       ).slice(0, 5);
-    return h`<section class="lecture" aria-label="Comportement attendu"><div class="lecture-terrain">${dessinApercu()}</div><div class="lecture-texte"><div class="segments compact" role="group" aria-label="Moment du jeu">${VUES.map(([k, n]) => h`<button type="button" data-a="vueConsignes" data-id="${k}" aria-pressed="${String(k === regard.vue)}">${n}</button>`)}</div><dl class="mesures">${chiffres(compo.formation, compo.consignes, regard.vue).map(([k, x]) => h`<div><dt>${k}</dt><dd>${x}</dd></div>`)}</dl></div></section>${signatures()}<ul class="avis-tactique" aria-live="polite">${avis.map((a) => h`<li class="ton-${a.ton}">${icone(TONS[a.ton])}<span>${a.texte}</span></li>`)}</ul>
-    <fieldset class="styles"><legend>Partir d’un style</legend>${Object.entries(C.STYLES).map(([k, x]) => h`<label title="${x.effet}"><input type="radio" name="style" value="${k}" data-a-change="style"${memes(compo.consignes, C.appliquerStyle(k)) ? brut(' checked') : ''} /><span><b>${x.nom}</b><small>${x.effet}</small></span></label>`)}</fieldset>
-    <div class="phases" role="group" aria-label="Phase de jeu">${PHASES.map((p, i) => h`<button type="button" data-a="phaseConsignes" data-id="${p.id}" aria-pressed="${String(p === phase)}"><i>${i + 1}</i>${p.nom}</button>`)}</div>
+    /* les choix d'abord, l'aperçu toujours visible à côté, le reste ensuite : rien ne défile dans un panneau */
+    return h`<div class="consignes-vue"><section class="lecture" aria-label="Comportement attendu"><div class="lecture-terrain">${dessinApercu()}</div><div class="lecture-texte"><div class="segments compact" role="group" aria-label="Moment du jeu">${VUES.map(([k, n]) => h`<button type="button" data-a="vueConsignes" data-id="${k}" aria-pressed="${String(k === regard.vue)}">${n}</button>`)}</div><dl class="mesures">${chiffres(compo.formation, compo.consignes, regard.vue).map(([k, x]) => h`<div><dt>${k}</dt><dd>${x}</dd></div>`)}</dl></div></section>
+    <div class="consignes-choix"><div class="phases" role="group" aria-label="Phase de jeu">${PHASES.map((p, i) => h`<button type="button" data-a="phaseConsignes" data-id="${p.id}" aria-pressed="${String(p === phase)}"><i>${i + 1}</i>${p.nom}</button>`)}</div>
     <div class="axes">${phase.axes.map(carteAxe)}</div>
-    <div class="rang pied-consignes"><label class="case"><input type="checkbox" data-a-change="reglagesFins"${regard.fins ? brut(' checked') : ''} /><span>Réglages précis</span></label>${bouton('Réinitialiser', { action: 'consignesNeuves', icone: 'faRotateLeft', genre: 'discret' })}</div>`;
+    <div class="rang pied-consignes"><label class="case"><input type="checkbox" data-a-change="reglagesFins"${regard.fins ? brut(' checked') : ''} /><span>Réglages précis</span></label>${bouton('Réinitialiser', { action: 'consignesNeuves', icone: 'faRotateLeft', genre: 'discret' })}</div></div>
+    <div class="consignes-suite">${signatures()}<ul class="avis-tactique" aria-live="polite">${avis.map((a) => h`<li class="ton-${a.ton}">${icone(TONS[a.ton])}<span>${a.texte}</span></li>`)}</ul>
+    <fieldset class="styles"><legend>Partir d’un style</legend>${Object.entries(C.STYLES).map(([k, x]) => h`<label title="${x.effet}"><input type="radio" name="style" value="${k}" data-a-change="style"${memes(compo.consignes, C.appliquerStyle(k)) ? brut(' checked') : ''} /><span><b>${x.nom}</b><small>${x.effet}</small></span></label>`)}</fieldset></div></div>`;
   };
   /** Survoler un choix montre où il déplacerait l'équipe, avant de le retenir. */
   function comparer(e) {
@@ -557,7 +560,16 @@ export function tactique(ctx) {
     },
     /* un style règle ses neuf axes ; les réglages fins choisis par le manager restent */
     style: (c) => changer({ ...compo, consignes: { ...compo.consignes, ...C.appliquerStyle(c.value) } }),
-    choixConsigne: (c) => changer({ ...compo, consignes: consignesVisees(c.name, +c.value) }),
+    choixConsigne: (c) => {
+      regard.avant = { axe: c.name, valeur: compo.consignes[c.name] };
+      changer({ ...compo, consignes: consignesVisees(c.name, +c.value) });
+    },
+    revenirConsigne: () => {
+      const { axe, valeur } = regard.avant;
+      regard.avant = null;
+      changer({ ...compo, consignes: { ...compo.consignes, [axe]: valeur } });
+      el.querySelector(`.consigne[data-axe="${axe}"] input:checked`)?.focus({ preventScroll: true });
+    },
     vueConsignes: (b) => {
       regard.vue = b.dataset.id;
       dessinerVolet();
@@ -653,7 +665,7 @@ export function tactique(ctx) {
     titre: 'Tactique',
     cls: 'page-tactique',
     actionsTete: h`<div class="rang"><button type="button" class="btn formation-btn" data-a="formation" aria-haspopup="dialog">${icone('faChessBoard')}<span>Formation <b id="nom-formation"></b></span>${icone('faCaretDown')}</button>${bouton('Composition rapide', { action: 'rapide', icone: 'faWandMagicSparkles' })}${bouton('Annuler', { action: 'annuler', icone: 'faRotateLeft', genre: 'discret' })}${retourMatch ? bouton('Retour au match', { href: lien('match/' + retourMatch), genre: 'fort', icone: 'faFutbol' }) : ''}</div>`,
-    corps: h`${vise && h`<label class="case ce-match"><input type="checkbox" data-a-change="ceMatch"${special() ? brut(' checked') : ''} /><span>Pour ce match uniquement <small>${s.club(vise.dom === s.clubId ? vise.ext : vise.dom).court}, ${date(vise.date, 'courte')}</small></span></label>`}<div class="tactique-grille"><div class="terrain-cadre"><div class="terrain-tactique" role="group" aria-label="Terrain, attaque en haut"><svg viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => h`<rect x="0" y="${i * 15}" width="68" height="15" class="${i % 2 ? 'bande-b' : 'bande-a'}"/>`)}${LIGNES}<g class="appuis"></g></svg><button type="button" class="ballon-tactique" title="Déplacer le ballon" aria-label="Ballon : flèches pour le déplacer"></button></div><div class="selection" aria-live="polite"></div></div><aside class="volet">${onglets(VOLETS, volet, 'volet', 'Réglages de la tactique')}<div class="volet-corps panneau" role="tabpanel" aria-labelledby="onglet-volet-${volet}"></div></aside></div>`,
+    corps: h`${vise && h`<label class="case ce-match"><input type="checkbox" data-a-change="ceMatch"${special() ? brut(' checked') : ''} /><span>Pour ce match uniquement <small>${s.club(vise.dom === s.clubId ? vise.ext : vise.dom).court}, ${date(vise.date, 'courte')}</small></span></label>`}<div class="tactique-grille ${volet === 'consignes' ? 'avec-consignes' : ''}"><div class="terrain-cadre"><div class="terrain-tactique" role="group" aria-label="Terrain, attaque en haut"><svg viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => h`<rect x="0" y="${i * 15}" width="68" height="15" class="${i % 2 ? 'bande-b' : 'bande-a'}"/>`)}${LIGNES}<g class="appuis"></g></svg><button type="button" class="ballon-tactique" title="Déplacer le ballon" aria-label="Ballon : flèches pour le déplacer"></button></div><div class="selection" aria-live="polite"></div></div><aside class="volet">${onglets(VOLETS, volet, 'volet', 'Réglages de la tactique')}<div class="volet-corps panneau" role="tabpanel" aria-labelledby="onglet-volet-${volet}"></div></aside></div>`,
     actions,
     clavier(e) {
       if (e.target.closest('.ballon-tactique')) {

@@ -10,6 +10,7 @@ import { ageDe, ficheDe, statut, valeurDe } from '../../carriere/joueurs.js';
 import { etat as etatTransit } from '../../carriere/transit.js';
 import { deplacerAnnee } from '../../carriere/monde.js';
 import { consignesDe, styleAttaque, styleDefense } from '../../tactique/styles.js';
+import { mieuxPlace } from '../../carriere/rivalites.js';
 import { ligneCompetition } from '../../carriere/competitions.js';
 
 const euros = R.enEuros;
@@ -32,7 +33,12 @@ export function rafraichir(m, j, u) {
     /* au centre de formation : jeune de la maison, ou joueur du groupe écarté */
     ...{ jeune: j.equipe === 'jeunes', ecarte: Boolean(j.sanction), intransferable: Boolean(j.intransferable) },
     sansSuite: Boolean(j.sansSuite),
-    ...{ transit: etatTransit(j, m.date), surListe: j.liste, valeur: euros(valeurDe(j, m.date)) },
+    ...{
+      transit: etatTransit(j, m.date),
+      surListe: j.liste,
+      prixListe: euros(j.prixListe ?? null),
+      valeur: euros(valeurDe(j, m.date)),
+    },
     suspendu: vide(j.suspensions) ? null : { ...j.suspensions },
     contrat: j.contrat && {
       ...{
@@ -92,8 +98,17 @@ export const epreuve = (m, e) => ({
   ...{ zones: e.type === 'europe' ? ZONES_EUROPE : [], ...ligneCompetition(e) },
 });
 const enDetail = (x) => Object.fromEntries(Object.entries(x ?? {}).map(([k, v]) => [k, euros(v)]));
+/** Le club dont l'offre dépasse celle-ci : ce que nous savons déjà, rien de plus. */
+function concurrentDe(m, o) {
+  if (o.sens === 'recue' && o.type === 'Achat' && ['attente', 'contre'].includes(o.statut)) {
+    const x = mieuxPlace(m, o);
+    return x && { clubId: x.clubId, montant: euros(x.montant) };
+  }
+  const r = o.sens === 'envoyee' ? o.rival : null;
+  return r && o.statut === 'contre' && !r.abandon ? { clubId: r.clubId, montant: euros(r.montant) } : null;
+}
 /** Le prix plafond, le plancher et la patience de l'autre club restent secrets : ils ne passent pas ici. */
-export const offre = (o) => ({
+export const offre = (m, o) => ({
   ...{ id: o.id, sens: o.sens, joueurId: o.joueurId, clubId: o.clubId, type: o.type, statut: o.statut, etape: o.etape },
   ...{
     part: o.part ?? 50,
@@ -106,14 +121,21 @@ export const offre = (o) => ({
   ...{ echangeId: o.echangeId ?? null, optionDemandee: euros(o.optionDemandee ?? null) },
   ...{ clauses: enDetail(o.clauses), contreClauses: o.contreClauses ? enDetail(o.contreClauses) : null },
   ...{ revente: o.revente ?? 0, versements: o.versements ?? 1, condition: o.condition ?? 0, motif: o.motif ?? null },
+  ...{ tranches: o.tranches?.map(euros) ?? null, contreTranches: o.contreTranches?.map(euros) ?? null },
+  ...{ reponseA: o.reponseA ?? null, rival: concurrentDe(m, o) },
   ...{ reponseLe: o.reponseLe ?? null, accord: Boolean(o.accord), avant: o.avant ?? null, detaille: true },
   voulu: o.voulu
-    ? { ...{ montant: euros(o.voulu.montant), clauses: enDetail(o.voulu.clauses) }, revente: o.voulu.revente }
+    ? {
+        ...{ montant: euros(o.voulu.montant), clauses: enDetail(o.voulu.clauses) },
+        revente: o.voulu.revente,
+        versements: o.voulu.versements,
+        tranches: o.voulu.tranches?.map(euros) ?? null,
+      }
     : null,
   historique: o.historique.map((x) => ({
     ...{ date: x.date, par: x.par === 'joueur' ? 'eux' : x.par, joueur: x.par === 'joueur' },
     ...{ montant: euros(x.montant ?? null), bonus: euros(x.bonus ?? 0), texte: x.texte ?? null },
-    ...{ revente: x.revente ?? 0, versements: x.versements ?? 1 },
+    ...{ revente: x.revente ?? 0, versements: x.versements ?? 1, tranches: x.tranches?.map(euros) ?? null },
   })),
 });
 export const transfert = (t) => ({

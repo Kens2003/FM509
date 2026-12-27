@@ -22,7 +22,7 @@ import {
   puce,
 } from '../composants/elements.js';
 import { barres } from '../composants/graphiques.js';
-import { zoneDe } from './quartier.js';
+import { badgeZone, legendeZones, zoneDe } from '../composants/zones.js';
 
 export function competitions(ctx) {
   const { s, q } = ctx;
@@ -64,7 +64,7 @@ export const tableClassement = (ctx, comp, l) => {
         id: 'place',
         nom: 'Place',
         val: (x) => x.place,
-        rendu: (x) => h`<i class="zone ${(x.mj && zoneDe(comp, x.place)?.[3]) || ''}"></i>${x.mj ? x.place : '–'}`,
+        rendu: (x) => h`<span class="place-zone">${badgeZone(zoneDe(s, comp, x))}${x.mj ? x.place : '–'}</span>`,
       },
       {
         id: 'club',
@@ -91,7 +91,7 @@ export const tableClassement = (ctx, comp, l) => {
       legende: `Classement, ${comp.nom}`,
       attrsLigne: (x) => ({ class: x.clubId === s.clubId ? 'nous' : null }),
     },
-  )}${comp.zones.length > 0 && h`<ul class="legende-zones">${comp.zones.map(([, , n, c]) => h`<li><i class="zone ${c}"></i>${n}</li>`)}</ul>`}`;
+  )}${legendeZones(l.map((x) => zoneDe(s, comp, x)))}`;
 };
 const tableauCoupe = (s, c) => {
   const camp = (m, id, i) => {

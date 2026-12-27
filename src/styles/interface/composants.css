@@ -1622,3 +1622,106 @@ input[type='radio'] {
     min-height: 44px;
   }
 }
+
+/* Zones d'un classement : couleur et sigle */
+.place-zone {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sigle {
+  display: inline-block;
+  min-width: 34px;
+  padding: 2px 4px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  font-size: 0.6875rem;
+  font-weight: 760;
+  line-height: 1.2;
+  text-align: center;
+}
+.sigle:focus-visible {
+  box-shadow: var(--focus);
+}
+.z-ldc {
+  background: #17408b;
+  color: #fff;
+}
+.z-el {
+  background: #e36b00;
+  color: #111;
+}
+.z-lc {
+  background: #1c7a4a;
+  color: #fff;
+}
+.z-haut {
+  background: #cfe9d9;
+  color: #0d4a29;
+}
+.z-barrage {
+  background: #f7e3b8;
+  color: #5b3a00;
+}
+.z-bas {
+  background: #f6d3d5;
+  color: #7d1118;
+}
+/* tour préliminaire : contour, sans fond plein */
+.sigle.tour {
+  background: #fff;
+}
+.z-ldc.tour {
+  border-color: #17408b;
+  color: #17408b;
+}
+.z-lc.tour {
+  border-color: #1c7a4a;
+  color: #1c7a4a;
+}
+.legende-zones li .sigle {
+  margin-right: 6px;
+}
+
+/* Nouvelles des compétitions */
+.nouvelle + .nouvelle {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--bord);
+}
+.nouvelle header {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 0 6px;
+}
+.fenetre .nouvelle h3 {
+  margin: 0;
+  color: var(--noir);
+  font-size: var(--t-titre);
+}
+.nouvelle header small {
+  color: var(--texte-2);
+}
+.nouvelle header .ic {
+  color: var(--orange-texte);
+}
+.nouvelle-corps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px 24px;
+  align-items: start;
+  margin: 10px 0;
+}
+.cibles-perdues {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.cibles-perdues li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--r1);
+  background: var(--ambre-doux);
+}

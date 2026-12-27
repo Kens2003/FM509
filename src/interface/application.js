@@ -16,6 +16,9 @@ import {
 } from './noyau/session.js';
 import { ecusson, avatar, logo, maillot, drapeau } from './composants/dessins.js';
 import { bouton, vide, condition } from './composants/elements.js';
+import * as tutoriel from './accueil/tutoriel.js';
+import { ouvrirBriefing } from './accueil/briefing.js';
+import { basculerVente } from './composants/vente.js';
 import { actionsJoueur } from './composants/menuJoueur.js';
 import { annoncer, retirerCartes } from './evenements.js';
 import { echecSauvegarde, ouvrirAttente, raisonDe } from './attente.js';
@@ -120,6 +123,7 @@ async function afficher(r, { retour, y }) {
   f.fermerMenu();
   f.cacherBulle();
   fermerPanneaux();
+  if (r.espace !== 'carriere') tutoriel.fermer();
   route = r;
   if (r.espace) {
     if (!racine.querySelector('.coquille')) racine.innerHTML = attente();
@@ -161,7 +165,46 @@ async function afficher(r, { retour, y }) {
   document.documentElement.classList.toggle('en-match', r.page === 'direct');
   scrollTo(0, y);
   if (!retour) zone().querySelector('h1')?.focus({ preventScroll: true });
+  accueillir();
+}
+/** Premier jour : le briefing, puis le tutoriel s'il est voulu. Ensuite, les événements s'annoncent comme d'habitude. */
+function accueillir() {
+  if (route.espace === 'carriere' && s.guide?.etat === 'nouveau' && s.monClub && route.page === 'quartier')
+    return premierJour(contexte());
+  if (route.espace !== 'carriere' || !tutoriel.enCours(s)) {
+    tutoriel.fermer();
+    return annoncerIci();
+  }
+  retirerCartes();
+  tutoriel.suivre(contexte());
+}
+async function premierJour(ctx) {
+  const moi = jeton,
+    choix = await ouvrirBriefing(ctx);
+  if (moi !== jeton) return;
+  if (choix === 'tuto') return tutoriel.demarrer(ctx);
+  await ctx.agir('guide', { etat: 'saute' });
+  ctx.redessiner();
   annoncerIci();
+}
+/** Aide : revoir le briefing, commencer ou reprendre le tutoriel. */
+async function ouvrirAide(ctx) {
+  const etat = s.guide?.etat,
+    commence = ['encours', 'quitte'].includes(etat) && s.guide.etape > 0,
+    sans = s.monClub ? null : 'Il faut diriger un club pour suivre le tutoriel.';
+  const r = await f.fenetre({
+    titre: 'Aide',
+    corps: h`<p>Le tutoriel dure quatre à cinq minutes et se passe dans votre club. Vos réglages actuels sont mis de côté.</p>${commence && h`<p class="doux">Vous en étiez à l’étape ${s.guide.etape + 1} sur ${tutoriel.ETAPES.length}.</p>`}${sans && h`<p class="doux">${sans}</p>`}`,
+    boutons: [
+      { id: 'briefing', nom: 'Revoir le briefing', raison: sans },
+      ...(commence ? [{ id: 'debut', nom: 'Recommencer', raison: sans }] : []),
+      { id: 'tuto', nom: commence ? 'Reprendre le tutoriel' : 'Commencer le tutoriel', genre: 'fort', raison: sans },
+    ],
+  });
+  if (r === 'briefing') {
+    await ouvrirBriefing(ctx, { premier: false });
+    redessiner();
+  } else if (r === 'debut' || r === 'tuto') await tutoriel.demarrer(ctx, { debut: r === 'debut' || !commence });
 }
 /** Les grands événements attendent la fin d'un match et ne s'ouvrent que dans la carrière. */
 const SANS_ANNONCE = ['direct', 'match', 'final', 'parametres'];
@@ -262,6 +305,7 @@ function redessiner() {
   dessiner(false);
   el.querySelectorAll('.tableau-cadre, .onglets').forEach((x, i) => glisse[i] && (x.scrollLeft = glisse[i]));
   scrollTo(0, y);
+  if (route.espace === 'carriere' && tutoriel.enCours(s)) tutoriel.suivre(contexte());
   if (cible) {
     const n = el.querySelector(cible);
     n?.focus({ preventScroll: true });
@@ -308,7 +352,7 @@ function compteurs(el) {
 const attente = () => h`<div class="attente" role="status"><i class="rotor"></i><p>Veuillez patienter…</p></div>`;
 const coquille = (espace) => h`<div class="coquille" data-espace="${espace}">
   <a class="evitement" href="#page" data-a="evitement">Aller au contenu</a>
-  <aside class="lateral" id="lateral"><a class="lateral-logo" href="${lien('quartier')}" aria-label="FM509, Quartier général">${logo()}<b class="logo-court" aria-hidden="true">${brut('<svg class="logo-zero" viewBox="0 0 60 72"><rect x="6" y="6" width="48" height="60" rx="24"/><path d="M6 36h12M42 36h12"/><circle cx="30" cy="36" r="11"/></svg>')}</b></a><button type="button" class="reduire" data-a="reduire" data-nom="Déplier le menu" aria-label="Replier ou déplier le menu">${icone('faAnglesLeft')}<span>Replier le menu</span></button><nav aria-label="Rubriques" id="rubriques"></nav><div class="lateral-bas"><a href="${lien('parametres')}" data-nom="Paramètres" data-page="parametres">${icone('faGear')}<span>Paramètres</span></a><button type="button" data-a="menuPrincipal" data-nom="Menu principal">${icone('faArrowRightFromBracket')}<span>Menu principal</span></button></div></aside>
+  <aside class="lateral" id="lateral"><a class="lateral-logo" href="${lien('quartier')}" aria-label="FM509, Quartier général">${logo()}<b class="logo-court" aria-hidden="true">${brut('<svg class="logo-zero" viewBox="0 0 60 72"><rect x="6" y="6" width="48" height="60" rx="24"/><path d="M6 36h12M42 36h12"/><circle cx="30" cy="36" r="11"/></svg>')}</b></a><button type="button" class="reduire" data-a="reduire" data-nom="Déplier le menu" aria-label="Replier ou déplier le menu">${icone('faAnglesLeft')}<span>Replier le menu</span></button><nav aria-label="Rubriques" id="rubriques"></nav><div class="lateral-bas">${espace === 'carriere' && h`<button type="button" data-a="aide" data-nom="Aide et tutoriel">${icone('faCircleQuestion')}<span>Aide et tutoriel</span></button>`}<a href="${lien('parametres')}" data-nom="Paramètres" data-page="parametres">${icone('faGear')}<span>Paramètres</span></a><button type="button" data-a="menuPrincipal" data-nom="Menu principal">${icone('faArrowRightFromBracket')}<span>Menu principal</span></button></div></aside>
   <div class="voile" data-a="fermerLateral"></div>
   <div class="principal"><header class="barre" id="barre"></header><div id="ruban"></div><main id="page" tabindex="-1"></main></div>
 </div>`;
@@ -334,7 +378,7 @@ function majCoquille() {
     <button type="button" class="btn-ic bureau" data-a="avancer" aria-label="Page suivante" title="Page suivante"${routeur.peutAvancer ? '' : brut(' disabled')}>${icone('faArrowRight')}</button>
     ${c ? h`<a class="barre-club" href="${lien('club/' + c.id)}">${ecusson(c, 32)}<span>${c.nom}</span></a>` : h`<span class="barre-club">${ecusson(null, 32)}<span>Sans club</span></span>`}</div>
     <button type="button" class="barre-recherche" data-a="rechercher" aria-label="Rechercher">${icone('faMagnifyingGlass')}<span>Rechercher un joueur, un club…</span>${preferences.raccourcis && h`<kbd>/</kbd>`}</button>
-    <div class="barre-d"><time class="barre-date" datetime="${s.date}">${icone('faCalendarDay')}<span class="bureau">${date(s.date, 'longue')}</span><span class="mobile">${date(s.date, 'courte')}</span></time>
+    <div class="barre-d"><time class="barre-date" datetime="${s.date}">${icone('faCalendarDay')}<span class="bureau">${date(s.date, s.heure ? 'courte' : 'longue')}</span><span class="mobile">${date(s.date, 'courte')}</span>${s.heure ? h`<b class="barre-heure">${s.heure.replace(':', ' h ')}</b>` : ''}</time>
     <button type="button" class="btn-ic cloche" data-a="notifications" aria-label="Notifications${n ? `, ${n} non lues` : ''}" aria-expanded="false">${icone('faBell')}${n && preferences.notifications ? h`<b class="pastille">${n}</b>` : ''}</button>
     <a class="barre-manager" href="${lien('manager')}" aria-label="Profil du manager" title="${s.manager?.nom}">${avatar(s.manager, 34)}</a>
     ${bouton(texte, { action: 'continuer', icone: a?.type === 'match' ? 'faFutbol' : 'faForward', genre: 'fort continuer', raison: a?.type === 'indisponible' ? a.raison : null, attrs: { 'aria-keyshortcuts': 'Space C', title: `Espace — ${texte}` } })}<small class="barre-raison ${raison ? 'attend' : ''}">${raison ? h`${icone('faHourglassHalf')}${raison}` : preferences.raccourcis ? 'Appuyer sur Espace pour continuer' : ''}</small></div>`;
@@ -377,7 +421,8 @@ async function continuer() {
   if (a?.type === 'saison') return routeur.aller(lien('bilan'));
   retirerCartes();
   const r = await s.agir('avancer');
-  if (s.arret?.type === 'match') f.avis('Jour de match');
+  if (r?.heure) f.avis(`Il est ${r.heure.replace(':', ' h ')}`);
+  else if (s.arret?.type === 'match') f.avis('Jour de match');
   else if (r?.matchs) f.avis(pluriel(r.matchs, 'rencontre jouée', 'rencontres jouées'));
   signalerSauvegarde();
   majCoquille();
@@ -412,6 +457,10 @@ const ACTIONS = {
       ),
     ),
   recharger: () => dessiner(true),
+  aide: (_, ctx) => {
+    fermerPanneaux();
+    return ouvrirAide(ctx);
+  },
   reculer: () => history.back(),
   avancer: () => history.forward(),
   continuer,
@@ -462,11 +511,7 @@ const ACTIONS = {
   listeTransferts: (b, ctx) => basculerListe(b.dataset.id, ctx),
 };
 async function basculerListe(id, ctx) {
-  await ctx.agir('liste', { joueurId: id });
-  f.avis(
-    s.joueur(id).surListe ? 'Joueur placé sur la liste des transferts' : 'Joueur retiré de la liste des transferts',
-  );
-  redessiner();
+  if (await basculerVente(ctx, s.joueur(id))) redessiner();
 }
 function menuJoueur(id, x, y, retour) {
   const j = s?.joueur(id);

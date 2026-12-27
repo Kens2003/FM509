@@ -5,8 +5,8 @@ import * as sauvegardes from '../noyau/sauvegardes.js';
 import { ouvrirCarriere, fermerCarriere, carriereOuverte } from '../noyau/session.js';
 import { BASE } from '../sources/base.js';
 import { avatar, drapeau, ecusson, maillot, NATIONS, nomPays } from '../composants/dessins.js';
-import { bouton, vide, fiche, puce } from '../composants/elements.js';
-import { date, instant, duree, pluriel } from '../noyau/format.js';
+import { bouton, vide, fiche, puce, choix, recherche } from '../composants/elements.js';
+import { cle, date, instant, duree, pluriel } from '../noyau/format.js';
 import { cadre } from './entree.js';
 
 export const PROFILS = {
@@ -94,18 +94,30 @@ export function nouvelle(ctx) {
             'Vous pouvez déjà créer votre manager. Il commencera la saison 2026-2027 sans club.',
           ),
     club: () => {
-      const l = eligibles(b.pays);
-      return h`<div class="barre-choix"><p>${pluriel(l.length, 'club ouvert', 'clubs ouverts')} en ${nomPays(b.pays)}</p>${bouton('Club au hasard', { action: 'hasard', icone: 'faDice' })}</div>${base.competitions
-        .filter((c) => c.pays === b.pays && c.type === 'championnat')
-        .map(
-          (c) =>
-            h`<h3 class="titre-groupe">${c.nom}</h3><div class="grille-clubs">${l
-              .filter((x) => c.clubs.includes(x.id))
-              .map(
-                (x) =>
-                  h`<button type="button" class="choix-carte club" data-a="club" data-id="${x.id}" aria-pressed="${b.clubId === x.id}">${ecusson(x, 48)}<span><b>${x.nom}</b><small>${[x.ville, x.stade?.nom].filter(Boolean).join(' · ')}</small></span>${maillot(x.tenue, null, { taille: 34 })}</button>`,
-              )}</div>`,
-        )}`;
+      const divisions = base.competitions.filter((c) => c.pays === b.pays && c.type === 'championnat'),
+        division = divisions.some((c) => c.id === ctx.q.division) ? ctx.q.division : '',
+        cherche = cle(ctx.q.nom ?? ''),
+        l = eligibles(b.pays).filter((x) => cle(`${x.nom} ${x.ville ?? ''}`).includes(cherche)),
+        groupes = divisions
+          .filter((c) => !division || c.id === division)
+          .map((c) => ({ c, clubs: l.filter((x) => c.clubs.includes(x.id)) }))
+          .filter((g) => g.clubs.length),
+        nb = groupes.reduce((n, g) => n + g.clubs.length, 0),
+        cache = club && !groupes.some((g) => g.clubs.includes(club));
+      return h`<div class="barre-choix">${recherche('nom', ctx.q.nom, 'Rechercher un club')}${
+        divisions.length > 1 &&
+        choix('division', [['', 'Toutes'], ...divisions.map((c) => [c.id, c.nom])], division, 'Division')
+      }<p>${pluriel(nb, 'club ouvert', 'clubs ouverts')} en ${nomPays(b.pays)}</p>${bouton('Club au hasard', { action: 'hasard', icone: 'faDice' })}</div>${cache && h`<p class="choix-garde">${ecusson(club, 26)}<span><b>${club.nom}</b> reste sélectionné, même si vos filtres le masquent.</span></p>`}${
+        groupes.length
+          ? groupes.map(
+              ({ c, clubs }) =>
+                h`<h3 class="titre-groupe">${c.nom}</h3><div class="grille-clubs">${clubs.map((x) => {
+                  const choisi = b.clubId === x.id;
+                  return h`<button type="button" class="choix-carte club" data-a="club" data-id="${x.id}" aria-pressed="${String(choisi)}">${ecusson(x, 48)}<span><b>${x.nom}</b><small>${choisi ? h`<strong class="club-choisi">${icone('faCheck')} Club sélectionné</strong>` : [x.ville, x.stade?.nom].filter(Boolean).join(' · ')}</small></span>${maillot(x.tenue, null, { taille: 34 })}</button>`;
+                })}</div>`,
+            )
+          : vide('faMagnifyingGlass', 'Aucun club ne correspond à cette recherche.')
+      }`;
     },
     manager: () => {
       const m = b.manager;
@@ -147,14 +159,15 @@ export function nouvelle(ctx) {
     resume: 'Tout est prêt',
   };
   const suite = { club: b.clubId ? null : 'Choisissez un club.', pays: b.pays ? null : 'Choisissez un pays.' }[b.etape];
-  const assistant = h`<ol class="etapes" aria-label="Étapes">${ETAPES.map(([e, n], k) => h`<li class="${k < i ? 'faite' : ''}"${k === i ? brut(' aria-current="step"') : ''}><i>${k < i ? icone('faCheck') : k + 1}</i><span>${n}</span></li>`)}</ol><section class="etape"><h2 tabindex="-1">${titres[b.etape]}</h2>${corps}</section><footer class="pied-etapes">${i > 0 ? bouton('Retour', { action: 'precedent', icone: 'faArrowLeft' }) : h`<span></span>`}${b.etape === 'resume' ? bouton('Commencer la carrière', { action: 'creer', genre: 'fort', icone: 'faPlay' }) : (b.etape !== 'pays' || base.pays.length > 0) && bouton('Suivant', { action: 'suivant', genre: 'fort', icone: 'faArrowRight', raison: suite })}</footer>`;
+  const assistant = h`<ol class="etapes" aria-label="Étapes">${ETAPES.map(([e, n], k) => h`<li class="${k < i ? 'faite' : ''}"${k === i ? brut(' aria-current="step"') : ''}><i>${k < i ? icone('faCheck') : k + 1}</i><span>${n}</span></li>`)}</ol><section class="etape"><h2 tabindex="-1">${titres[b.etape]}</h2>${corps}</section><footer class="pied-etapes">${i > 0 ? bouton('Retour', { action: 'precedent', icone: 'faArrowLeft' }) : h`<span></span>`}${b.etape === 'resume' ? bouton('Commencer la carrière', { action: 'creer', genre: 'fort', icone: 'faPlay' }) : (b.etape !== 'pays' || base.pays.length > 0) && bouton(b.etape === 'club' && club ? `Continuer avec ${club.nom}` : 'Suivant', { action: 'suivant', genre: 'fort', icone: 'faArrowRight', raison: suite })}</footer>`;
   return {
     titre: 'Nouvelle carrière',
     plein: !demo,
     corps: demo ? assistant : cadre('Nouvelle carrière', assistant, { cls: 'assistant', sous: 'Saison 2026-2027' }),
     actions: {
       pays: (x) => {
-        if (b.pays !== x.dataset.id) b.clubId = null;
+        /* le club choisi reste valable tant qu'il appartient au pays affiché */
+        if (club && club.pays !== x.dataset.id) b.clubId = null;
         Object.assign(b, { pays: x.dataset.id, sansClub: false });
         ctx.redessiner();
       },
@@ -164,6 +177,7 @@ export function nouvelle(ctx) {
       },
       hasard: () => {
         const l = eligibles(b.pays);
+        if (ctx.q.nom || ctx.q.division) ctx.maj({ nom: '', division: '' });
         b.clubId = l[Math.floor(Math.random() * l.length)].id;
         ctx.redessiner();
         document

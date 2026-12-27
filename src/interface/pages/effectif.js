@@ -25,6 +25,7 @@ import {
 } from '../composants/elements.js';
 import { NOMS_LIGNES, POSTES } from '../tactique/formations.js';
 import { auPoste } from '../recherche/filtres.js';
+import { basculerVente } from '../composants/vente.js';
 import { contrats, deleguerProlongation } from './contrats.js';
 
 export const ORDRE = Object.keys(POSTES);
@@ -132,9 +133,7 @@ export function effectif(ctx) {
     corps: h`${onglets(V, o)}${panneau(o === 'contrats' ? contrats(ctx) : tableauEffectif(ctx, ef), o)}`,
     actions: {
       vendre: async (b) => {
-        await ctx.agir('liste', { joueurId: b.dataset.id });
-        ctx.avis(s.joueur(b.dataset.id).surListe ? 'Les clubs intéressés sont prévenus' : 'Il n’est plus à vendre');
-        ctx.redessiner();
+        if (await basculerVente(ctx, s.joueur(b.dataset.id))) ctx.redessiner();
       },
       laisserContrat: async (b) => {
         await ctx.agir('laisserContrat', { joueurId: b.dataset.id });

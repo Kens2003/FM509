@@ -3,7 +3,7 @@
  * Tout reste en mémoire ; aucune carrière n'est lue ni modifiée.
  */
 import { h, brut } from '../noyau/html.js';
-import { maillot, ecusson, miniTerrain } from '../composants/dessins.js';
+import { drapeau, maillot, ecusson, miniTerrain } from '../composants/dessins.js';
 import { bouton, carte, vide } from '../composants/elements.js';
 import { BASE, ouvrir } from '../sources/base.js';
 import { composerLibre, connaitreCoachs, effectifLibre, equipesLibres } from '../match/libre.js';
@@ -16,6 +16,8 @@ import { preparerTest, matchLibre } from './match.js';
 
 const nouvelleGraine = () => crypto.getRandomValues(new Uint32Array(1))[0];
 const camp = (clubId) => ({ clubId, formation: '', style: '', onze: null, tireur: '' });
+/** Où en est le choix de chaque équipe : pays, puis division, puis équipe. `ouvert` vide : le choix est fait. */
+const parcours = [{ ouvert: '' }, { ouvert: '' }];
 /** Un seul match test en préparation, gardé le temps de la visite. */
 const etat = { camps: [camp('C000048'), camp('C000100')], humain: '0', elimination: false };
 /** Joueurs utilisables, par club. */
@@ -32,6 +34,49 @@ const composition = (c) => {
 };
 const option = (v, texte, choisi) => h`<option value="${v}"${v === choisi ? brut(' selected') : ''}>${texte}</option>`;
 
+const championnats = (pays) =>
+  BASE.competitions
+    .filter((k) => k.type === 'championnat' && (!pays || k.pays === pays))
+    .sort((a, b) => a.niveau - b.niveau);
+/** Ce que montre le choix d'une équipe : les réponses déjà données et les options de l'étape ouverte. */
+export function etapesClub(clubId, vu = {}) {
+  const actuelle = championnats().find((k) => k.clubs.includes(clubId)),
+    pays = vu.pays ?? actuelle?.pays,
+    divisions = championnats(pays),
+    division =
+      divisions.find((k) => k.id === vu.division) ?? divisions.find((k) => k.id === actuelle?.id) ?? divisions[0];
+  return {
+    ...{ pays, division, divisions },
+    paysOuverts: BASE.pays.filter((p) => championnats(p.id).length),
+    equipes: BASE.clubs.filter((x) => division?.clubs.includes(x.id)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
+  };
+}
+function choixDuClub(club, i) {
+  const vu = parcours[i],
+    e = etapesClub(club.id, vu),
+    autre = etat.camps[1 - i].clubId,
+    /* un pays ou une division que l'on vient de changer n'a pas encore d'équipe */
+    fixe = e.division?.clubs.includes(club.id),
+    etape = (id, k, titre, valeur) =>
+      h`<li><button type="button" data-a="etapeClub" data-id="${i}:${id}" aria-expanded="${String(vu.ouvert === id)}"><i>${k}</i><span><small>${titre}</small><b>${valeur}</b></span></button></li>`,
+    carteChoix = (id, choisi, corps, raison) =>
+      h`<button type="button" class="choix-carte compacte" data-a="choisirClub" data-id="${i}:${vu.ouvert}:${id}" aria-pressed="${String(choisi)}"${raison ? brut(' disabled') : ''}>${corps}${raison && h`<small>${raison}</small>`}</button>`;
+  return h`<ol class="choix-equipe" aria-label="Équipe ${i + 1}">${etape('pays', 1, 'Pays', h`${drapeau(e.pays, 20)} ${BASE.pays.find((p) => p.id === e.pays)?.nom}`)}${etape('division', 2, 'Division', e.division?.nom ?? '')}${etape('equipe', 3, 'Équipe', fixe ? club.nom : 'À choisir')}</ol>${
+    vu.ouvert &&
+    h`<div class="options-equipe ${vu.ouvert}" role="group" aria-label="${{ pays: 'Pays', division: 'Division', equipe: 'Équipe' }[vu.ouvert]}">${{
+      pays: () => e.paysOuverts.map((p) => carteChoix(p.id, p.id === e.pays, h`${drapeau(p.id, 30)}<b>${p.nom}</b>`)),
+      division: () =>
+        e.divisions.map((k) =>
+          carteChoix(k.id, k === e.division, h`<b>${k.nom}</b><small>${k.clubs.length} équipes</small>`),
+        ),
+      equipe: () =>
+        e.equipes.map((x) =>
+          carteChoix(x.id, x.id === club.id, h`${ecusson(x, 30)}<b>${x.nom}</b>`, x.id === autre && 'Déjà choisie'),
+        ),
+    }[vu.ouvert]()}</div>`
+  }`;
+}
+
 function choixDuCamp(c, i) {
   const club = BASE.clubs.find((x) => x.id === c.clubId),
     vues = effectifs.get(c.clubId),
@@ -42,15 +87,7 @@ function choixDuCamp(c, i) {
     places = FORMATIONS[p.formation].postes;
   return carte(
     club.nom,
-    h`<div class="mt-tete">${ecusson(club, 54)}<label class="champ"><span>Club</span><select name="club:${i}" data-a-change="regler">${BASE.competitions
-      .filter((k) => k.type === 'championnat')
-      .map(
-        (k) =>
-          h`<optgroup label="${k.nom}">${BASE.clubs
-            .filter((x) => k.clubs.includes(x.id))
-            .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
-            .map((x) => option(x.id, x.nom, c.clubId))}</optgroup>`,
-      )}</select></label></div>
+    h`<div class="mt-tete">${ecusson(club, 54)}<div>${choixDuClub(club, i)}</div></div>
     <div class="champs"><label class="champ"><span>Système</span><select name="formation:${i}" data-a-change="regler">${option('', `Choix du coach (${auto({ ...c, formation: '' }).formation})`, c.formation)}${Object.keys(FORMATIONS).map((f) => option(f, f, c.formation))}</select></label><label class="champ"><span>Consignes</span><select name="style:${i}" data-a-change="regler">${option('', 'Habitudes du club', c.style)}${Object.entries(STYLES).map(([k, x]) => option(k, x.nom, c.style))}</select></label></div>
     <p class="doux">Avec le ballon : ${styleAttaque(p.consignes).nom}. Sans le ballon : ${styleDefense(p.consignes).nom}.</p>
     <div class="mt-compo">${miniTerrain(
@@ -136,13 +173,7 @@ export function matchTest(ctx) {
         const [k, i, n] = e.name.split(':');
         if (k === 'humain') etat.humain = e.value;
         else if (k === 'elimination') etat.elimination = e.checked;
-        else if (k === 'club') {
-          if (etat.camps[1 - i].clubId === e.value) {
-            ctx.avis('Choisissez deux clubs différents.', 'mauvais');
-            return ctx.redessiner();
-          }
-          etat.camps[i] = camp(e.value);
-        } else if (k === 'joueur') {
+        else if (k === 'joueur') {
           const c = etat.camps[i],
             l = composition(c).onze.map((x) => ({ ...x })),
             ancien = l[n].id,
@@ -157,6 +188,35 @@ export function matchTest(ctx) {
         }
         ctx.redessiner();
         document.querySelector(`[name="${e.name}"]`)?.focus({ preventScroll: true });
+      },
+      etapeClub: (b) => {
+        const [i, etape] = b.dataset.id.split(':');
+        parcours[i].ouvert = parcours[i].ouvert === etape ? '' : etape;
+        ctx.redessiner();
+      },
+      /* chaque réponse ouvre l'étape suivante ; seule l'équipe change le match */
+      choisirClub: (b) => {
+        const [i, etape, id] = b.dataset.id.split(':');
+        let suite = '';
+        if (etape === 'pays') {
+          const seule = championnats(id).length === 1;
+          suite = seule ? 'equipe' : 'division';
+          parcours[i] = { ouvert: suite, pays: id };
+        } else if (etape === 'division') {
+          suite = 'equipe';
+          parcours[i] = { ...parcours[i], division: id, ouvert: suite };
+        } else {
+          parcours[i] = { ouvert: '' };
+          if (etat.camps[i].clubId !== id) etat.camps[i] = camp(id);
+        }
+        ctx.redessiner();
+        document
+          .querySelector(
+            suite
+              ? `[data-a="choisirClub"][data-id^="${i}:${suite}:"]:not(:disabled)`
+              : `[data-a="etapeClub"][data-id="${i}:equipe"]`,
+          )
+          ?.focus({ preventScroll: true });
       },
       auto: (b) => {
         Object.assign(etat.camps[b.dataset.id], { onze: null, tireur: '' });

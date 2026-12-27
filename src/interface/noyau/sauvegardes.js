@@ -79,7 +79,8 @@ export function creer({ manager, clubId = null, clubNom = null, defi = null }) {
     creeLe: Date.now(),
     sauveLe: 0,
     tempsJeu: 0,
-    donnees: defi ? { defi } : {},
+    /* premier jour : le briefing du directeur sportif attend, puis le tutoriel */
+    donnees: { ...(defi ? { defi } : {}), guide: { etat: 'nouveau' } },
   };
   return ecrire(s);
 }

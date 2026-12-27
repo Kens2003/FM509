@@ -21,18 +21,21 @@ import {
   fiche,
   chiffre,
 } from '../composants/elements.js';
+import { champsPaiement, lirePaiement, rafraichir } from '../composants/paiement.js';
 import { BONUS, PRIMES_JOUEUR, REVENTE_MAX } from '../../carriere/clauses.js';
 import { PARTS } from '../../carriere/prets.js';
 import { STATUTS } from '../../carriere/joueurs.js';
 import { COLONNES } from './effectif.js';
 import { actionsMarche, marche } from './marche.js';
 import { listeMandats } from './mandats.js';
+import { mouvements } from './mouvements.js';
 
 const ONGLETS = [
   ['marche', 'Marché'],
   ['offres', 'Offres'],
   ['mandats', 'Mandats'],
   ['rapports', 'Rapports'],
+  ['mouvements', 'Mouvements'],
   ['historique', 'Historique'],
 ];
 export const STATUTS_OFFRE = {
@@ -62,7 +65,7 @@ const echeanceMarche = (s) => {
   if (!m) return '';
   const j = pluriel(m.jours, 'jour');
   return m.ouvert
-    ? h`<p class="alerte ${m.jours <= 7 ? 'urgente' : ''}">${icone('faClock')}<span>${m.jours ? h`Le marché ferme dans <b>${j}</b>, le ${date(m.fermeture)}.` : h`<b>Le marché ferme ce soir.</b>`}</span></p>`
+    ? h`<p class="alerte ${m.jours <= 7 ? 'urgente' : ''}">${icone('faClock')}<span>${m.jours ? h`Le marché ferme dans <b>${j}</b>, le ${date(m.fermeture)}.` : h`<b>Le marché ferme ce soir à 23 h.</b>${s.heure ? ` Il est ${s.heure.replace(':', ' h ')}. « Continuer » avance d’une heure, puis d’une demi-heure en soirée.` : ''}`}</span>${s.heure ? bouton('Finir la journée', { action: 'finirJournee', genre: 'petit', icone: 'faForward' }) : ''}</p>`
     : h`<p class="alerte">${icone('faLock')}<span>Marché fermé. Il ouvre dans <b>${j}</b>, le ${date(m.ouverture)}. Un accord peut déjà se préparer ; un joueur libre peut arriver tout de suite.</span></p>`;
 };
 /** Masse salariale encore permise, arrivées signées et dépassement toléré compris. */
@@ -74,7 +77,7 @@ export const budget = (s) =>
 export function transferts(ctx) {
   const { s, q } = ctx,
     enCours = s.offres.filter((o) => ouverte(o, s)),
-    L = ONGLETS.filter(([k]) => k !== 'mandats' || s.mandats).map(([k, n]) => [
+    L = ONGLETS.filter(([k]) => !['mandats', 'mouvements'].includes(k) || s[k]).map(([k, n]) => [
       ...[k, n, k === 'offres' ? enCours.length : k === 'mandats' ? s.mandats.filter((x) => x.actif).length : 0],
     ]),
     o = ongletActif(ctx, L),
@@ -82,6 +85,7 @@ export function transferts(ctx) {
   const vues = {
     marche: () => marche(ctx, C),
     mandats: () => listeMandats(s),
+    mouvements: () => mouvements(s),
     offres() {
       const V = [
           ['recue', 'Reçues'],
@@ -165,6 +169,16 @@ export function transferts(ctx) {
     corps: h`${s.clubId && echeanceMarche(s)}${onglets(L, o)}${panneau(vues[o](), o)}`,
     actions: {
       ...actionsMarche(ctx),
+      finirJournee: async () => {
+        const oui = await ctx.confirmer({
+          titre: 'Finir la journée',
+          texte: 'Le marché fermera. Les offres encore sans réponse seront perdues.',
+          oui: 'Finir la journée',
+        });
+        if (!oui) return;
+        await ctx.agir('avancer', { journee: true });
+        ctx.redessiner();
+      },
       annulerMandat: async (b) => {
         await ctx.agir('annulerMandat', { id: b.dataset.id });
         ctx.avis('Vous reprenez ce dossier');
@@ -205,20 +219,14 @@ export const phraseCout = (x, { nous = 'accueil' } = {}) =>
 
 /** Bonus, part à la revente et paiement : les mêmes champs pour nos offres et pour nos contre-propositions. */
 const champsClauses = (o = {}) =>
-  h`<details class="avances"${o.bonus || o.revente || (o.versements ?? 1) > 1 ? brut(' open') : ''}><summary>${icone('faSliders')}Bonus et clauses</summary><div class="champs">${Object.entries(
+  h`<details class="avances"${o.bonus || o.revente ? brut(' open') : ''}><summary>${icone('faSliders')}Bonus et clauses</summary><div class="champs">${Object.entries(
     BONUS,
   ).map(([k, b]) =>
     champMontant(`clause-${k}`, b.nom, o.clauses?.[k] ?? 0, {
       aide: `Payé une fois, ${b.condition}`,
     }),
-  )}<label class="champ"><span>Part à la revente</span><span class="champ-ic apres"><input type="number" name="revente" min="0" max="${REVENTE_MAX}" step="1" value="${o.revente ?? 0}" inputmode="numeric" /><i>%</i></span><small>Versée au vendeur sur le prochain transfert</small></label><label class="champ"><span>Paiement</span><select name="versements">${[
-    [1, 'En une fois'],
-    [2, 'En deux ans'],
-    [3, 'En trois ans'],
-  ].map(
-    ([v, n]) => h`<option value="${v}"${v === (o.versements ?? 1) ? brut(' selected') : ''}>${n}</option>`,
-  )}</select></label></div></details>`;
-const lireClauses = () => {
+  )}<label class="champ"><span>Part à la revente</span><span class="champ-ic apres"><input type="number" name="revente" min="0" max="${REVENTE_MAX}" step="1" value="${o.revente ?? 0}" inputmode="numeric" /><i>%</i></span><small>Versée au vendeur sur le prochain transfert</small></label></div></details>`;
+const lireClauses = (montant = 0) => {
   const r = document.querySelector('[name="revente"]');
   if (!r) return {};
   const v = Number(r.value);
@@ -230,14 +238,16 @@ const lireClauses = () => {
   return {
     clauses: Object.fromEntries(Object.entries(BONUS).map(([k, b]) => [k, lireNombre(`clause-${k}`, b.nom, 0, 2e8)])),
     revente: v,
-    versements: Number(document.querySelector('[name="versements"]').value),
+    ...lirePaiement(montant),
   };
 };
 /** Conditions en clair : « 10 M€ après 25 matchs joués ». */
 const lireConditions = (o, clauses = o.clauses) => [
   ...Object.entries(clauses ?? {}).map(([k, v]) => [BONUS[k].nom, `${euros(v)}, ${BONUS[k].condition}`]),
   ...(o.revente ? [['Part à la revente', `${o.revente} %`]] : []),
-  ...(o.versements > 1 ? [['Paiement', `En ${o.versements} annuités`]] : []),
+  ...(o.versements > 1
+    ? [['Paiement', o.tranches ? o.tranches.map((v) => euros(v)).join(', puis ') : `En ${o.versements} annuités`]]
+    : []),
 ];
 
 export function proposer(ctx) {
@@ -291,7 +301,7 @@ export function proposer(ctx) {
         [30, '30 matchs joués'],
       ].map(([v, n]) => h`<option value="${v}">${n}</option>`)}</select></label></div>${
         s.interet &&
-        h`<div class="pour-achat">${champsClauses()}<label class="champ"><span>Joueur proposé en échange</span><select name="echange"><option value="">Aucun</option>${nous.map((x) => h`<option value="${x.id}">${x.nom} (${x.poste}, ${x.moy})</option>`)}</select></label></div>`
+        h`<div class="pour-achat">${champsPaiement(s, { montant: prix ? prix[0] : j.valeur }, { marge: b })}${champsClauses()}<label class="champ"><span>Joueur proposé en échange</span><select name="echange"><option value="">Aucun</option>${nous.map((x) => h`<option value="${x.id}">${x.nom} (${x.poste}, ${x.moy})</option>`)}</select></label></div>`
       }${bouton('Proposer', { action: 'envoyer', genre: 'fort', icone: 'faPaperPlane' })}</div>`;
   return {
     titre: 'Faire une offre',
@@ -308,6 +318,11 @@ export function proposer(ctx) {
     )}</div></div>`,
     actions: {
       ...actionMontant,
+      montant: (c) => {
+        actionMontant.montant(c);
+        rafraichir(s, { marge: b });
+      },
+      paiement: () => rafraichir(s, { marge: b }),
       type: (c) => {
         c.closest('.formulaire').dataset.type = c.value;
         /* un prêt coûte une petite part du prix d'achat */
@@ -315,6 +330,7 @@ export function proposer(ctx) {
           achat = prix ? prix[0] : j.valeur;
         m.value = c.value.startsWith('Prêt') ? Math.round((achat * 0.07) / 1e4) * 1e4 : achat;
         actionMontant.montant(m);
+        rafraichir(s, { marge: b });
       },
       envoyer: async () => {
         const val = (n) => document.querySelector(`[name="${n}"]`)?.value || '',
@@ -325,7 +341,7 @@ export function proposer(ctx) {
             type !== 'Achat' || sansSomme
               ? {}
               : s.interet
-                ? lireClauses()
+                ? lireClauses(montant)
                 : { bonus: lireNombre('offreBonus', 'Bonus', 0, 5e7) },
           bonus = plus.bonus ?? Object.values(plus.clauses ?? {}).reduce((t, v) => t + v, 0),
           option = /option|obligation/.test(type) ? lireNombre('offreOption', 'Prix de l’achat', 0, 1e9) : 0;
@@ -372,6 +388,7 @@ export function offre(ctx) {
         ctx.avis(
           {
             ...{ accepter: 'Accord donné', refuser: 'Offre refusée', retirer: 'Vous vous êtes retiré' },
+            encherir: 'Le club est prévenu. Il répondra bientôt',
             ...{ suspendre: 'Discussion en pause', reprendre: 'Discussion reprise' },
           }[choixFait],
         );
@@ -389,7 +406,10 @@ export function offre(ctx) {
       : []),
     ...((o.optionDemandee ?? o.option) ? [['Prix de l’achat', euros(o.optionDemandee ?? o.option)]] : []),
     ...(o.condition ? [['Condition de l’obligation', `${o.condition} matchs joués`]] : []),
-    ...(o.detaille ? lireConditions(o, clauses) : []),
+    ...(o.detaille
+      ? lireConditions(contre && o.contreTranches ? { ...o, tranches: o.contreTranches } : o, clauses)
+      : []),
+    ...(o.rival ? [['Meilleure offre', h`${s.club(o.rival.clubId)?.nom} : ${euros(o.rival.montant)}`]] : []),
     ...(o.echangeId ? [['En échange', lienJoueur(s.joueur(o.echangeId))]] : []),
     ...(o.arrivee ? [['Arrivée prévue', date(o.arrivee)]] : []),
   ];
@@ -412,16 +432,21 @@ export function offre(ctx) {
     ['Salaire actuel', salaire(j.contrat?.salaire)],
     ['Fin de contrat', j.contrat ? date(j.contrat.fin) : null],
   ];
+  const options = { recue, marge: recue || b === null ? null : b + o.montant, sauf: o.id };
   const attente = recue ? o.statut === 'contre' : o.statut === 'attente',
     corrige = o.detaille ? !refus && !pause && (recue ? aNous : true) : !refus && (!recue || aNous);
-  const formulaire = h`<div class="formulaire"><div class="champs">${champMontant('offreMontant', recue ? 'Votre prix' : 'Montant fixe', recue ? (o.voulu?.montant ?? o.montant) : o.montant)}${o.detaille || recue ? '' : champMontant('offreBonus', 'Bonus', o.bonus)}</div>${o.detaille && o.type === 'Achat' ? champsClauses(recue && o.voulu ? { ...o, clauses: o.voulu.clauses } : o) : ''}${/option|obligation/.test(o.type) ? champMontant('offreOption', 'Prix de l’achat', o.option || j.valeur) : ''}${o.type.startsWith('Prêt') ? champPart(o.part ?? 50, recue ? 'Part du salaire à leur charge' : undefined) : ''}${bouton('Proposer', { action: 'modifier', icone: 'faPaperPlane' })}</div>`;
+  const formulaire = h`<div class="formulaire"><div class="champs">${champMontant('offreMontant', recue ? 'Votre prix' : 'Montant fixe', recue ? (o.voulu?.montant ?? o.montant) : o.montant)}${o.detaille || recue ? '' : champMontant('offreBonus', 'Bonus', o.bonus)}</div>${o.detaille && o.type === 'Achat' ? champsPaiement(s, recue ? (o.voulu ?? o) : contre && o.contreTranches ? { ...o, tranches: o.contreTranches } : o, options) : ''}${o.detaille && o.type === 'Achat' ? champsClauses(recue && o.voulu ? { ...o, clauses: o.voulu.clauses } : o) : ''}${/option|obligation/.test(o.type) ? champMontant('offreOption', 'Prix de l’achat', o.option || j.valeur) : ''}${o.type.startsWith('Prêt') ? champPart(o.part ?? 50, recue ? 'Part du salaire à leur charge' : undefined) : ''}${bouton('Proposer', { action: 'modifier', icone: 'faPaperPlane' })}</div>`;
   const ligne = (x) =>
     [
       x.texte,
       x.montant !== null && x.montant !== undefined ? euros(x.montant) : null,
       x.bonus ? `+ ${euros(x.bonus)} de bonus` : null,
       x.revente ? `${x.revente} % à la revente` : null,
-      x.versements > 1 ? `en ${x.versements} annuités` : null,
+      x.tranches
+        ? x.tranches.map((v) => euros(v)).join(' + ')
+        : x.versements > 1
+          ? `en ${x.versements} annuités`
+          : null,
     ]
       .filter(Boolean)
       .join(' · ');
@@ -430,18 +455,24 @@ export function offre(ctx) {
     fil: [['Transferts', 'transferts?onglet=offres']],
     corps: h`${enTeteNego(s, j, recue ? s.monClub : autre, recue ? autre : s.monClub)}<div class="grille"><div class="c7">${carte(
       contre ? 'Demande du club' : 'Proposition actuelle',
-      h`<div class="chiffres deux">${chiffre('Montant fixe', euros(valeur), { ton: 'accent' })}${chiffre('Bonus possibles', bonus ? euros(bonus) : 'Aucun', { sous: bonus ? 'Payés si la condition est remplie' : undefined })}</div>${details.length > 0 && fiche(details)}<p>${statutOffre(o, s)} ${ouverte(o, s) && o.statut !== 'acceptee' && h`<span class="doux">Échéance : ${date(o.echeance)}${ecartJours(s.date, o.echeance) <= 2 ? ', bientôt' : ''}</span>`}</p>${o.motif && !refus && !attente && h`<p class="contre-motif">${icone('faComments')}${o.motif}</p>`}${
+      h`<div class="chiffres deux">${chiffre('Montant fixe', euros(valeur), { ton: 'accent' })}${chiffre('Bonus possibles', bonus ? euros(bonus) : 'Aucun', { sous: bonus ? 'Payés si la condition est remplie' : undefined })}</div>${details.length > 0 && fiche(details)}<p>${statutOffre(o, s)} ${ouverte(o, s) && o.statut !== 'acceptee' && h`<span class="doux">Échéance : ${date(o.echeance)}${ecartJours(s.date, o.echeance) <= 2 ? ', bientôt' : ''}</span>`}</p>${recue && aNous && o.type === 'Achat' && !refus ? h`<p class="doux">${autre?.nom ?? 'Le club'} a déjà parlé à l’agent de ${j.court} : le joueur est prêt à venir.</p>` : ''}${o.motif && !refus && !attente && h`<p class="contre-motif">${icone('faComments')}${o.motif}</p>`}${
         refus
           ? o.statut === 'acceptee' && !recue
             ? h`<p>${o.type === 'Libre' ? 'Aucune indemnité à payer.' : 'Le club est d’accord.'} Il reste à convaincre le joueur.</p>${bouton('Négocier le contrat', { href: lien(`contrat/${j.id}?offre=${o.id}`), genre: 'fort', icone: 'faFileSignature' })}`
             : h`<p class="doux">${refus}</p>`
           : pause
             ? h`<p>La discussion est en pause. Elle reste possible jusqu’au ${date(o.echeance)}, et la somme n’est plus réservée.</p>${bouton('Reprendre la discussion', { action: 'reprendre', genre: 'fort', icone: 'faPlay' })}`
-            : h`${aNous ? h`<div class="rang">${bouton('Accepter', { action: 'accepter', genre: 'fort', icone: 'faCheck' })}${bouton('Refuser', { action: 'refuser', icone: 'faXmark' })}</div>` : h`<p class="doux">Réponse attendue de ${autre?.nom ?? j.nom}${o.reponseLe ? ` vers le ${date(o.reponseLe)}` : ''}. Avancez dans le calendrier pour la recevoir.</p>`}${corrige && (!recue || s.interet) ? h`<details class="avances"${aNous && !recue ? brut(' open') : ''}><summary>${icone('faPen')}${recue ? 'Faire une contre-proposition' : 'Modifier votre offre'}</summary>${formulaire}</details>` : ''}<div class="rang">${o.detaille ? bouton('Mettre en pause', { action: 'suspendre', icone: 'faClock' }) : ''}${!recue || (o.detaille && attente) ? bouton('Se retirer', { action: 'retirer', genre: 'danger-doux', icone: 'faArrowRightFromBracket' }) : ''}</div>`
+            : h`${aNous ? h`<div class="rang">${bouton('Accepter', { action: 'accepter', genre: 'fort', icone: 'faCheck' })}${recue && o.rival ? bouton(`Signaler l’offre de ${s.club(o.rival.clubId)?.court ?? 'l’autre club'}`, { action: 'encherir', icone: 'faArrowTrendUp' }) : ''}${bouton('Refuser', { action: 'refuser', icone: 'faXmark' })}</div>` : h`<p class="doux">Réponse attendue de ${autre?.nom ?? j.nom}${o.reponseLe ? (o.reponseA ? ` vers ${o.reponseA.replace(':', ' h ')}` : ` le ${date(o.reponseLe)}`) : ''}. Avancez dans le calendrier pour la recevoir.</p>`}${corrige && (!recue || s.interet) ? h`<details class="avances"${aNous && !recue ? brut(' open') : ''}><summary>${icone('faPen')}${recue ? 'Faire une contre-proposition' : 'Modifier votre offre'}</summary>${formulaire}</details>` : ''}<div class="rang">${o.detaille ? bouton('Mettre en pause', { action: 'suspendre', icone: 'faClock' }) : ''}${!recue || (o.detaille && attente) ? bouton('Se retirer', { action: 'retirer', genre: 'danger-doux', icone: 'faArrowRightFromBracket' }) : ''}</div>`
       }`,
     )}</div><div class="c5">${s.finances && s.interet ? carte('Repères', fiche(repere)) : ''}${carte('Historique', h`<ol class="fil-offre">${[...o.historique].reverse().map((x) => h`<li class="${x.par}"><small>${date(x.date)} · ${x.par === 'nous' ? (s.monClub?.nom ?? 'Vous') : x.joueur ? j.nom : (autre?.nom ?? j.nom)}</small><b>${ligne(x)}</b></li>`)}</ol>`, { ic: 'faClockRotateLeft' })}</div></div>`,
     actions: {
       ...actionMontant,
+      montant: (c) => {
+        actionMontant.montant(c);
+        rafraichir(s, options);
+      },
+      paiement: () => rafraichir(s, options),
+      encherir: repondre('encherir'),
       accepter: repondre('accepter', {
         titre: 'Accepter l’offre',
         texte: recue
@@ -460,7 +491,7 @@ export function offre(ctx) {
       }),
       modifier: async () => {
         const montant = lireNombre('offreMontant', 'Montant', 0, recue ? 2e9 : b + o.montant),
-          plus = o.detaille ? lireClauses() : { bonus: recue ? 0 : lireNombre('offreBonus', 'Bonus', 0, 5e7) },
+          plus = o.detaille ? lireClauses(montant) : { bonus: recue ? 0 : lireNombre('offreBonus', 'Bonus', 0, 5e7) },
           option = document.querySelector('[name="offreOption"]')
             ? { option: lireNombre('offreOption', 'Prix de l’achat', 0, 2e9) }
             : {},
