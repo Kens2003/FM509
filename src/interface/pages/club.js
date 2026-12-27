@@ -1,7 +1,7 @@
 /** Fiche d'un club. */
 import { h } from '../noyau/html.js';
 import { lien } from '../noyau/routeur.js';
-import { nombre, pluriel, signe } from '../noyau/format.js';
+import { date, nombre, pluriel, salaire, signe } from '../noyau/format.js';
 import { ecusson, maillot, drapeau, nomPays, trace, trophee } from '../composants/dessins.js';
 import {
   carte,
@@ -28,6 +28,7 @@ const ONGLETS = [
   ['resultats', 'Résultats'],
   ['statistiques', 'Statistiques'],
   ['palmares', 'Palmarès'],
+  ['banc', 'Entraîneurs'],
 ];
 export function club(ctx) {
   const { s } = ctx,
@@ -111,6 +112,35 @@ export function club(ctx) {
       st
         ? h`<div class="chiffres">${chiffre('Matchs', st.mj)}${chiffre('Bilan', `${st.v} V ${st.n} N ${st.d} D`)}${chiffre('Buts pour', st.bp)}${chiffre('Buts contre', st.bc)}${chiffre('Différence', signe(st.bp - st.bc))}${chiffre('Matchs sans but encaissé', st.inviole)}${chiffre('Possession moyenne', st.possession, { suffixe: ' %' })}${chiffre('Tirs par match', st.tirs / st.mj, { dec: 1 })}</div>`
         : vide('faChartSimple', 'Aucun match joué cette saison.'),
+    banc: () => {
+      const b = s.bancsDuClub?.(c.id);
+      if (!b) return vide('faClipboardList', 'Historique disponible dans une carrière.');
+      return h`<div class="grille"><div class="c6">${carte(
+        b.interim ? 'Recherche en cours' : 'En poste',
+        b.interim
+          ? h`<p>Un adjoint assure l’intérim. Départ de l’ancien entraîneur : ${b.interim.motif}. Décision attendue vers le ${date(b.interim.jusque)}.</p>${
+              b.interim.candidats.length
+                ? h`<h3>Profils étudiés</h3><ul class="simple candidats">${b.interim.candidats.map((x) => h`<li><div><b>${x.nom}</b><small>${x.jeu}, ${x.formation}</small><small>${x.atout}. Environ ${salaire(x.salaire)}</small></div>${gradeCoach(x.grade)}</li>`)}</ul>`
+                : ''
+            }`
+          : h`${fiche([
+              ['Entraîneur', c.entraineur],
+              ['Grade', c.grade ? gradeCoach(c.grade) : null],
+              ...(b.depuis ? [['Depuis le', date(b.depuis)]] : []),
+              ...(b.contrat
+                ? [
+                    ['Contrat jusqu’au', date(b.contrat.fin)],
+                    ['Salaire', salaire(b.contrat.salaire)],
+                  ]
+                : []),
+            ])}`,
+      )}</div><div class="c6">${carte(
+        'Avant lui',
+        b.passes.length
+          ? h`<ul class="simple candidats">${b.passes.map((x) => h`<li><div><b>${x.nom ?? 'Entraîneur'}</b><small>Jusqu’au ${date(x.fin)}${x.v + x.n + x.d ? ` · ${x.v} V, ${x.n} N, ${x.d} D` : ''}</small><small>${x.motif.charAt(0).toUpperCase() + x.motif.slice(1)}</small></div></li>`)}</ul>`
+          : vide('faClipboardList', 'Aucun changement depuis le début de la carrière.'),
+      )}</div></div>`;
+    },
     palmares: () =>
       h`${
         connus?.length

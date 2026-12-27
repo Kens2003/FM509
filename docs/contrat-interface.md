@@ -39,6 +39,8 @@ Un écran appelle `agir(action, donnees)`. `refus(action, donnees)` rend la rais
 
 `habitudes(id)` rend `{ liste, choix, travail }` : caractéristiques de jeu avec leur fréquence, puis, pour nos joueurs, ce qui peut se travailler et le travail en cours.
 
+`direction` rend l'avis des dirigeants en mots, avec l'échéance éventuelle ; `opportunites` les clubs qui cherchent un entraîneur ; `bancsDuClub(id)` l'intérim, les profils étudiés et les passages précédents. Actions : `postuler { clubId }` et `demissionner`.
+
 `entretien(id)` rend l'entretien en mots : journaliste, échanges passés, question en cours et ses quatre ou cinq réponses. Voir [presse.md](presse.md).
 
 `interet(id)` rend `{ etat, motif }` avec `inconnu`, `interesse`, `hesite` ou `refuse`. « Inconnu » n'est jamais présenté comme un refus. Aucune méthode ne rend le potentiel.

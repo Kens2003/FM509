@@ -2,7 +2,7 @@
  * Ce qui se raconte : messages au manager, articles et journal daté. Tout vient d'un fait enregistré ; une rumeur
  * s'appuie sur un indice réel et disparaît à la signature. Aucun accès à la page.
  */
-import { joursEntre } from '../donnees/services/calculAge.js';
+import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { ageDe } from './joueurs.js';
 
@@ -130,36 +130,49 @@ export const reponse = (m, o) => {
 };
 
 /* ---------- Clubs et entraîneurs ---------- */
-export function banc(m, c, quoi, { nom: qui, motif }) {
+export function banc(m, c, quoi, { nom: qui, motif, examines = [], choisi = null }) {
   m.journal.push({ date: m.date, type: `banc-${quoi}`, clubId: c.id, qui, motif: motif ?? null });
   if (c.division !== 1 && c.ligue !== m.clubs.get(m.moi)?.ligue) return;
   publier(m, {
     ...{ categorie: 'Entraîneurs', clubs: [c.id] },
     titre:
       quoi === 'depart' ? `${c.nom} se sépare de son entraîneur` : `${qui ?? 'Un nouvel entraîneur'} arrive à ${c.nom}`,
-    resume: quoi === 'depart' ? `Le club est ${motif}.` : 'Il prend ses fonctions immédiatement.',
-    corps: [
+    resume: quoi === 'depart' ? `En cause : ${motif}.` : 'Il prend ses fonctions immédiatement.',
+    corps:
       quoi === 'depart'
-        ? `[[c:${c.id}]] ${qui ? `se sépare de ${qui}` : 'change d’entraîneur'}. Un adjoint assure l’intérim.`
-        : `[[c:${c.id}]] a choisi ${qui}.`,
+        ? [
+            `[[c:${c.id}]] ${qui ? `se sépare de ${qui}` : 'change d’entraîneur'}. En cause : ${motif}.`,
+            'Un adjoint assure l’intérim pendant que la direction compare plusieurs profils.',
+          ]
+        : [
+            `[[c:${c.id}]] a choisi ${qui}.${choisi?.atout ? ` ${choisi.atout}.` : ''}`,
+            ...(examines.length ? [`Également étudiés : ${examines.map((x) => x.nom).join(', ')}.`] : []),
+          ],
+  });
+}
+/** Un entraîneur sur la sellette, dans notre championnat seulement. */
+export function bancMenace(m, c, qui, formation) {
+  if (!m.moi || c.ligue !== m.clubs.get(m.moi)?.ligue || !qui) return;
+  publier(m, {
+    ...{ categorie: 'Entraîneurs', clubs: [c.id] },
+    titre: `${qui} sous pression à ${c.nom}`,
+    resume: 'La direction attend une réaction.',
+    corps: [
+      `Les dirigeants de [[c:${c.id}]] attendent mieux. Rien n’est décidé.`,
+      ...(formation ? [`${qui} va changer de système et passer en ${formation}.`] : []),
     ],
   });
 }
-/** Un club qui vient de se séparer de son entraîneur peut s'intéresser au manager humain. */
-export function proposerPoste(m, c) {
-  const moi = m.clubs.get(m.moi),
-    R = generateur(m.graine, c.id, m.date, 'poste');
-  /* sans club, on commence par des équipes plus modestes */
-  if (moi ? Math.abs(c.niveau - moi.niveau) > 6 || R() > 0.3 : c.niveau > 74) return;
-  if (m.messages.some((x) => x.decision?.poste && !x.decision.reponse)) return;
+export function offrirPoste(m, c, raison = 'Le club cherche un manager et pense à vous.') {
   poster(m, {
     ...{ type: 'club', de: c.nom, objet: `${c.nom} vous propose son banc` },
+    ...{ important: true, evenement: { genre: 'offreClub', niveau: 'choix' } },
     corps: [
-      `[[c:${c.id}]] cherche un manager et pense à vous.`,
-      'Accepter vous fait quitter votre club immédiatement.',
+      `[[c:${c.id}]] vous contacte. ${raison}`,
+      m.moi ? 'Accepter vous fait quitter votre club immédiatement.' : 'Vous pouvez commencer dès aujourd’hui.',
     ],
     decision: {
-      ...{ poste: c.id, bloquante: false, reponse: null },
+      ...{ poste: c.id, bloquante: false, reponse: null, echeance: c.interim?.jusque ?? ajouterJours(m.date, 14) },
       options: [
         {
           id: 'accepter',
@@ -169,6 +182,23 @@ export function proposerPoste(m, c) {
         { id: 'refuser', nom: 'Refuser', confirmer: 'Vous déclinez la proposition.' },
       ],
     },
+  });
+}
+/** Fin d'un poste du manager humain : la carrière continue sans club. */
+export function finDePoste(m, c, motif, indemnite, raison = null) {
+  poster(m, {
+    ...{ type: 'club', de: c.nom, lien: 'quartier' },
+    ...(motif === 'licencie' ? { important: true, evenement: { genre: 'licenciement', niveau: 'info' } } : {}),
+    objet: {
+      licencie: `${c.nom} met fin à votre contrat`,
+      terme: `Votre contrat à ${c.nom} est terminé`,
+      demission: `Vous avez quitté ${c.nom}`,
+    }[motif],
+    corps: [
+      raison ? `En cause : ${raison}.` : 'Votre départ prend effet aujourd’hui.',
+      ...(indemnite ? [`Le club vous verse ${euros(indemnite)} d’indemnité.`] : []),
+      'Votre carrière continue : consultez les clubs qui cherchent un entraîneur et envoyez vos candidatures.',
+    ],
   });
 }
 export const grade = (m, avant, apres) =>

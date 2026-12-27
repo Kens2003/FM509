@@ -5,6 +5,7 @@ import { lien } from '../noyau/routeur.js';
 import { ABSENT, date, euros, nombre, pluriel, salaire } from '../noyau/format.js';
 import { mouvementReduit } from '../noyau/preferences.js';
 import { avatar, drapeau, nomPays, trace, trophee, ecusson, maillot, miniTerrain } from '../composants/dessins.js';
+import { postesOuverts, postuler } from '../composants/postes.js';
 import {
   bouton,
   carte,
@@ -31,6 +32,8 @@ const ONGLETS = [
   ['statistiques', 'Statistiques'],
   ['palmares', 'Palmarès'],
   ['objectifs', 'Objectifs'],
+  ['direction', 'Direction'],
+  ['postes', 'Postes ouverts'],
 ];
 const ETATS = {
   bonnevoie: ['En bonne voie', 'bon', 'faArrowTrendUp'],
@@ -42,6 +45,28 @@ const objectifs = (s) =>
   s.objectifs.length
     ? h`<div class="grille-objectifs">${s.objectifs.map((o) => h`<details class="carte objectif"><summary><span>${puce(o.importance, 'accent')}${o.statut ? puce(...ETATS[o.statut]) : puce('Pas commencé')}</span><b>${o.nom}</b><small>Échéance : ${date(o.echeance)}</small></summary><p>${o.detail}</p>${o.comp && bouton('Voir la compétition', { href: lien('competition/' + o.comp), genre: 'petit' })}</details>`)}</div>`
     : vide('faBullseye', 'Aucun objectif fixé par une direction.');
+const NIVEAUX = { Totale: 'bon', Solide: 'bon', Correcte: '', Fragile: 'moyen', Faible: 'mauvais' };
+function direction(s) {
+  const d = s.direction;
+  if (!d) return vide('faBuildingColumns', 'Aucune direction à qui rendre des comptes.');
+  const liste = (l, ic) =>
+    h`<ul class="simple avis-direction">${l.map((t) => h`<li>${icone(ic)}<span>${t}</span></li>`)}</ul>`;
+  return h`<div class="grille"><div class="c6">${carte(
+    'Confiance de la direction',
+    h`<p class="confiance">${puce(d.confiance, NIVEAUX[d.confiance] ?? 'mauvais')}</p>${
+      d.sursis
+        ? h`<div class="alerte">${icone('faTriangleExclamation')}<p><b>Une échéance est fixée</b> ${pluriel(d.sursis.points, 'point')} à prendre en ${d.sursis.matchs} matchs. Déjà ${pluriel(d.sursis.pris, 'point')} en ${pluriel(d.sursis.joues, 'match', 'matchs')}.</p></div>`
+        : ''
+    }${d.contre.length ? h`<h3>Ce qui inquiète</h3>${liste(d.contre, 'faArrowTrendDown')}` : ''}${d.pour.length ? h`<h3>Ce qui plaît</h3>${liste(d.pour, 'faArrowTrendUp')}` : ''}${!d.pour.length && !d.contre.length ? h`<p class="doux">Rien de marquant : la direction observe.</p>` : ''}`,
+    { ic: 'faBuildingColumns' },
+  )}</div><div class="c6">${carte(
+    'Vos dirigeants',
+    h`${fiche([
+      ['Caractère', d.nom],
+      ['Façon de juger', d.texte],
+    ])}<p class="doux">Le classement compte, mais aussi la forme, les moyens reçus, les blessés, les coupes, les jeunes et vos déclarations.</p>${bouton('Démissionner', { action: 'demissionner', genre: 'danger-doux', raison: d.demission })}`,
+  )}</div></div>`;
+}
 export function manager(ctx) {
   const { s } = ctx,
     m = s.manager,
@@ -72,12 +97,19 @@ export function manager(ctx) {
         ]),
       )}</div><div class="c6">${carte('Contrats', m.contrats?.length ? h`<ul class="simple">${m.contrats.map((c) => h`<li>${nomClub(s.club(c.clubId))}<small>${date(c.debut)} au ${date(c.fin)}</small><b>${salaire(c.salaire)}</b></li>`)}</ul>` : vide('faFileSignature', 'Aucun contrat signé.'))}</div></div>`,
     carriere: () =>
-      carte(
+      h`${carte(
         'Saisons dirigées',
         car.length || st
           ? h`<ol class="frise-palmares">${st ? h`<li><time>${s.saison}</time>${ecusson(s.monClub, 36)}<div><b>${s.monClub.nom}</b><small>En cours : ${st.v} V, ${st.n} N, ${st.d} D</small></div></li>` : ''}${car.map((x) => h`<li><time>${x.saison}</time>${ecusson(s.club(x.clubId), 36)}<div><b>${s.club(x.clubId)?.nom}</b><small>${x.resultat} · ${x.v} V, ${x.n} N, ${x.d} D</small></div></li>`)}</ol>`
           : vide('faClockRotateLeft', 'Votre première saison commence.'),
-      ),
+      )}${
+        m.postes?.length
+          ? carte(
+              'Postes précédents',
+              h`<ul class="simple">${m.postes.map((p) => h`<li>${nomClub(s.club(p.clubId))}<small>${date(p.debut)} au ${date(p.fin)} · ${p.v} V, ${p.n} N, ${p.d} D</small><span>${p.motif}</span></li>`)}</ul>`,
+            )
+          : ''
+      }`,
     statistiques: () =>
       mj
         ? h`<div class="chiffres quatre">${chiffre('Matchs dirigés', mj)}${chiffre('Taux de victoire', (100 * tot.v) / mj, { suffixe: ' %', ton: 'accent' })}${chiffre('Saisons', car.length + (st ? 1 : 0))}${chiffre('Clubs', new Set([...car.map((x) => x.clubId), s.clubId].filter(Boolean)).size)}</div>${carte(
@@ -97,7 +129,26 @@ export function manager(ctx) {
     objectifs: () =>
       h`${objectifs(s)}${s.decisionsDirection?.length ? carte('Décisions de la direction', h`<ul class="simple">${s.decisionsDirection.map((d) => h`<li><time>${date(d.date)}</time><span>${d.texte}</span></li>`)}</ul>`) : ''}`,
   };
+  vues.direction = () => direction(s);
+  vues.postes = () => carte('Clubs à la recherche d’un entraîneur', postesOuverts(s, 20), { ic: 'faBriefcase' });
   return {
+    actions: {
+      postuler: postuler(ctx),
+      demissionner: async () => {
+        if (
+          !(await ctx.confirmer({
+            titre: 'Quitter votre club',
+            texte: `Vous quittez ${s.monClub.nom} aujourd’hui, sans indemnité. Votre carrière continue sans club.`,
+            oui: 'Démissionner',
+            danger: true,
+          }))
+        )
+          return;
+        await ctx.agir('demissionner');
+        ctx.avis('Vous avez quitté le club');
+        ctx.aller('quartier');
+      },
+    },
     titre: m.nom,
     entete: h`<header class="bandeau-club">${trace()}${avatar(m, 96)}<div><h1 tabindex="-1">${m.nom}</h1><p>${drapeau(m.nationalite)} ${s.monClub ? `Manager de ${s.monClub.nom}` : 'Sans club'}</p></div></header>`,
     corps: h`${onglets(ONGLETS, o)}${panneau(vues[o](), o)}`,

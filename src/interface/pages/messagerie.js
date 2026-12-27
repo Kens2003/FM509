@@ -89,6 +89,6 @@ const lecture = (s, m) =>
   h`<a class="btn-ic mobile" href="${lien('messagerie')}" aria-label="Retour à la liste">${icone('faArrowLeft')}</a><header><h2>${m.objet}</h2><p class="doux">${m.de} · ${date(m.date, 'longue')}</p></header>${m.corps.map((p) => h`<p>${riche(s, p)}</p>`)}${m.lien && h`<p>${bouton('Ouvrir le dossier', { href: lien(m.lien), icone: 'faArrowRight' })}</p>`}${
     m.decision &&
     (m.decision.reponse
-      ? h`<div class="decision close">${icone('faCheck')}<div><b>Décision prise</b><p>${m.decision.options.find((o) => o.id === m.decision.reponse)?.nom ?? 'Réponse donnée depuis le dossier'}</p></div></div>`
+      ? h`<div class="decision close">${icone('faCheck')}<div><b>Décision prise</b><p>${m.decision.options.find((o) => o.id === m.decision.reponse)?.nom ?? (m.decision.reponse === 'expire' ? 'La proposition n’est plus valable' : 'Réponse donnée depuis le dossier')}</p></div></div>`
       : h`<div class="decision">${icone('faCircleExclamation')}<div><b>Décision attendue</b><p>${m.decision.bloquante ? 'Le calendrier attend votre réponse.' : 'Vous pouvez répondre plus tard.'} ${m.decision.echeance && `Échéance : ${date(m.decision.echeance)}.`}</p></div><div class="rang">${m.decision.options.map((o) => bouton(o.nom, { action: 'repondre', id: o.id, genre: o.id === 'accepter' ? 'fort' : '' }))}</div></div>`)
   }`;

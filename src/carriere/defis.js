@@ -3,6 +3,7 @@
  * les archives des saisons, jamais à l'avance. Aucun accès à la page.
  */
 import { creerCoach } from '../tactique/coach.js';
+import { verifierContrat } from './banc.js';
 import { ageDe } from './joueurs.js';
 
 const place = (a, club) => {
@@ -81,6 +82,7 @@ export function prendreClub(m, clubId) {
   m.moi = clubId;
   c.coach = { ...(c.coach ?? creerCoach('moi')), id: 'moi' };
   c.interim = null;
+  verifierContrat(m, true);
 }
 /** Met en place la situation de départ d'un défi dans un monde neuf et sans manager humain. */
 export function lancerDefi(m, id, jour = () => m.jour()) {

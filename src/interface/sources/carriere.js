@@ -24,7 +24,9 @@ import * as entrainement from '../../carriere/entrainement.js';
 import * as ballonOr from '../../carriere/recompenses/ballonOr.js';
 import * as H from '../../carriere/habitudes.js';
 import * as personnel from '../../carriere/personnel.js';
-import { changerDeClub, nomDe } from '../../carriere/banc.js';
+import * as bancs from '../../carriere/banc.js';
+import { nomDe } from '../../carriere/banc.js';
+import * as confiance from '../../carriere/confiance.js';
 import { besoins, statutPour } from '../../carriere/marche.js';
 import * as E from '../../carriere/recruteur.js';
 import { peutPreSigner } from '../../carriere/regles.js';
@@ -175,6 +177,11 @@ export class SourceCarriere extends SourceBase {
     this.programme = m.moi ? [...entrainement.programme(m)] : null;
     this.staff = (personnel.equipe(m)?.membres ?? []).map((p) => T.membre(m, p));
     this.objectifs = m.moi ? lireObjectifs(m) : [];
+    this.direction = this.lireDirection();
+    this.opportunites = bancs.postesOuverts(m);
+    this.lireParcours();
+    /* un club quitté en cours de route : sa composition ne sert plus */
+    if (!m.moi) Object.assign(this, { compo: null, planMatch: null });
     this.presse = m.moi
       ? {
           relations: ['medias', 'supporters', 'image'].map((k) => [k, motDe(k, m.presse[k])]),
@@ -459,6 +466,46 @@ export class SourceCarriere extends SourceBase {
   get enTravail() {
     return this.monde ? H.enTravail(this.monde).map((j) => j.id) : [];
   }
+  /** Ce que pense la direction, en mots : jamais de nombre de confiance à l'écran. */
+  lireDirection() {
+    const m = this.monde,
+      c = m.clubs.get(m.moi);
+    if (!c?.ligue) return null;
+    const { l } = confiance.elements(m, c),
+      s = confiance.siegeDe(m, c),
+      { nom, texte } = confiance.DIRECTIONS[confiance.caractere(m, c)];
+    return {
+      ...{ nom, texte, confiance: confiance.motConfiance(s.confiance), niveau: s.confiance },
+      ...{ pour: confiance.raisons(l, 1), contre: confiance.raisons(l, -1), sursis: bancs.suiviSursis(m) },
+      demission: bancs.refusDemission(m),
+    };
+  }
+  lireParcours() {
+    const { poste } = this.monde,
+      k = poste.contrat,
+      MOTIFS = {
+        licencie: 'Fin de contrat décidée par le club',
+        demission: 'Démission',
+        parti: 'Départ vers un autre club',
+        terme: 'Contrat arrivé à son terme',
+      };
+    this.manager.contrats = k ? [{ ...k, salaire: R.enEuros(k.salaire) }] : [];
+    this.manager.postes = [...poste.historique].reverse().map((h) => ({ ...h, motif: MOTIFS[h.motif] }));
+  }
+  /** Entraîneurs passés par un club, intérim en cours et profils étudiés. */
+  bancsDuClub(id) {
+    const m = this.monde,
+      c = m?.clubs.get(id);
+    if (!c) return null;
+    const s = c.siege,
+      etudie = (x) => ({ ...x, salaire: R.enEuros(x.salaire), jeu: T.jeu({ attaque: x.attaque }).attaque });
+    return {
+      passes: [...(c.bancs ?? [])].reverse(),
+      depuis: s && (c.bancs?.length || c.id === m.moi) ? s.depuis : null,
+      contrat: c.contratCoach && !c.interim ? { ...c.contratCoach, salaire: R.enEuros(c.contratCoach.salaire) } : null,
+      interim: c.interim ? { ...c.interim, candidats: (c.interim.candidats ?? []).map(etudie) } : null,
+    };
+  }
   /** Un entretien avec la presse : question en cours, échanges passés, bilan en mots. */
   entretien(id) {
     return this.monde ? presse.vue(this.monde, id) : null;
@@ -599,6 +646,10 @@ export class SourceCarriere extends SourceBase {
         return H.refusHabitude(m, j, x);
       case 'presse':
         return presse.refus(m, x);
+      case 'postuler':
+        return bancs.refusCandidature(m, x.clubId);
+      case 'demissionner':
+        return bancs.refusDemission(m);
       case 'programme':
         return entrainement.refusProgramme(m, x.jours);
       case 'embaucher':
@@ -698,6 +749,13 @@ export class SourceCarriere extends SourceBase {
       case 'habitude':
         H.travailler(m, m.joueurs.get(x.joueurId), x);
         break;
+      case 'postuler':
+        bancs.postuler(m, x.clubId);
+        break;
+      case 'demissionner':
+        bancs.demissionner(m);
+        this.installer();
+        break;
       case 'presse':
         retour = presse.decider(m, x);
         break;
@@ -728,11 +786,13 @@ export class SourceCarriere extends SourceBase {
     if (!x?.decision || x.decision.reponse) return;
     if (!x.decision.options.some((o) => o.id === reponse)) throw new Error('Cette réponse n’existe pas.');
     if (x.decision.poste && reponse === 'accepter') {
-      changerDeClub(this.monde, x.decision.poste);
+      bancs.changerDeClub(this.monde, x.decision.poste);
       Object.assign(this, { compo: null, planMatch: null });
       this.installer();
     }
     if (x.decision.presse) repondrePresse(this.monde, x, reponse);
+    if (x.decision.reunion) bancs.repondreReunion(this.monde, reponse);
+    if (x.decision.prolongation) bancs.repondreProlongation(this.monde, x, reponse);
     Object.assign(x, { lu: true });
     x.decision.reponse = reponse;
   }

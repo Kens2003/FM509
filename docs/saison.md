@@ -124,6 +124,17 @@ Tout ce qui suit ne concerne que le club dirigé (`src/carriere/entrainement.js`
 - **Staff** : onze postes. L'effet se mesure par rapport au staff trouvé en arrivant : le garder ne change rien, recruter mieux aide, un poste vide coûte. Quatre candidats par poste vacant, renouvelés chaque mois. La direction limite le coût du staff à une fois et demie celui de départ. Un départ coûte le reste du contrat, six mois au plus ; un contrat terminé est reconduit d'un an.
 - **Comptes** : la billetterie tombe à chaque match de championnat à domicile ; droits, partenaires, commerce, salaires, staff et fonctionnement sont passés le dernier jour du mois. Chaque clôture vérifie que la trésorerie suit les mouvements.
 
+## Entraîneurs et directions
+
+Chaque lundi, la direction de chaque club revoit sa confiance (`src/carriere/confiance.js`). Elle pèse le classement comparé aux attentes, la forme, les séries, une humiliation récente, le parcours européen, les trophées, les dépenses, les comptes, les blessés, le calendrier, l'ancienneté, la réputation, les saisons ratées, les conflits et le temps de jeu des jeunes. Pour le manager humain, les supporters comptent aussi.
+
+- Sept caractères de direction : patiente, très exigeante, imprévisible, fidèle, attachée aux jeunes, obsédée par les résultats, prudente avec l'argent. Le caractère vient du club et de la graine, il ne change pas.
+- Un départ demande au moins six à douze matchs, une confiance très basse et une alerte donnée deux à six semaines plus tôt. Seule une série d'au moins cinq défaites avec une confiance effondrée raccourcit ce délai. Deux défaites ne suffisent jamais.
+- Après un départ : un adjoint assure l'intérim cinq à seize jours, jusqu'à quatre entraîneurs libres sont comparés (niveau, idées, système adapté à l'effectif, caractère, salaire), puis un contrat de deux saisons est signé. La page du club garde les dix derniers passages.
+- Manager humain : message d'inquiétude, puis réunion qui bloque le calendrier (plan, temps, assumer, contester), échéance en points, et seulement ensuite un licenciement. La carrière continue sans club : trois candidatures à la fois, et une proposition au plus tard après quelques semaines.
+- Un défi en cours protège le poste. Le contrat du manager se discute en mars ; sans réponse, il est prolongé d'un an.
+- Contrôle du 27 décembre 2026 : 38 départs dans la saison de la graine 509, pour 198 clubs (27 avec l'ancienne règle).
+
 ## Résultats
 
 - Le match du joueur passe par le vrai moteur, avec sa composition et ses consignes.

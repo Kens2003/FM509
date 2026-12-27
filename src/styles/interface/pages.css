@@ -2616,3 +2616,43 @@ section[id] {
   margin-top: 4px;
   font-weight: 600;
 }
+
+/* ---------- Direction et postes ouverts ---------- */
+.confiance .puce {
+  padding: 6px 14px;
+  font-size: 1rem;
+}
+.avis-direction li {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.postes-ouverts {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.postes-ouverts li {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(0, 1.6fr) auto auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--bord);
+}
+.postes-ouverts li:last-child {
+  border-bottom: 0;
+}
+.postes-ouverts small,
+.candidats small {
+  display: block;
+  color: var(--texte-2);
+}
+@media (max-width: 760px) {
+  .postes-ouverts li {
+    grid-template-columns: 1fr auto;
+  }
+  .postes-ouverts p {
+    grid-column: 1 / -1;
+  }
+}

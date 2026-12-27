@@ -38,6 +38,8 @@ export class Source {
       tactiques: [],
       compo: null,
       presse: null,
+      direction: null,
+      opportunites: [],
     });
     this.index = new Map();
   }

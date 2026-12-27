@@ -101,11 +101,14 @@ test('comptes : un mois en cours dès le premier jour, puis des mois clôturés 
     assert.ok(x.depenses.Salaires > 0 && x.depenses.Staff > 0 && x.depenses.Fonctionnement > 0);
     if (i) assert.ok(Math.abs(clos[i - 1].tresorerie + x.totalR - x.totalD - x.tresorerie) < 10);
   }
-  /* la billetterie suit les matchs à domicile : rien en juillet, un multiple exact ensuite */
+  /* la billetterie suit les matchs à domicile : rien en juillet, puis la part de chaque match, à quelques pour cent près selon l'humeur
+     des supporters (de 0 à 100, 55 étant neutre) */
   assert.equal(clos[0].recettes.Billetterie, undefined);
   const n = m.saison.matchs.filter((x) => x.dom === CLUB && x.comp === 'L00003' && x.date.startsWith('2026-10')).length;
   assert.ok(n > 0);
-  assert.ok(Math.abs(clos[3].recettes.Billetterie - (n * f.recettes.Billetterie) / 19) < 5);
+  const part = clos[3].recettes.Billetterie / ((n * f.recettes.Billetterie) / 19);
+  assert.ok(part >= 1 - 55 / 900 && part <= 1 + 45 / 900, `billetterie : ${part}`);
+  if (m.presse.supporters > 60) assert.ok(part > 1);
 });
 test('une sauvegarde d’avant le staff et les programmes s’ouvre normalement', () => {
   const m = jours(monde(), 12),

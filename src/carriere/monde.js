@@ -35,7 +35,7 @@ import { controler, horizon, peutEnregistrer } from './regles.js';
 import * as negociations from './negociations.js';
 import * as vie from './vie.js';
 import * as ballonOr from './recompenses/ballonOr.js';
-import { banc } from './banc.js';
+import { banc, posteNeuf, verifierContrat } from './banc.js';
 import * as entrainement from './entrainement.js';
 import * as habitudes from './habitudes.js';
 import * as personnel from './personnel.js';
@@ -103,6 +103,8 @@ export class Monde {
     this.recompenses = ballonOr.lirePrix(etat?.recompenses);
     /* médias, supporters, déclarations retenues et entretiens : une ancienne sauvegarde part d'une page blanche */
     this.presse = { ...presseNeuve(), ...structuredClone(etat?.presse ?? {}) };
+    /* contrat, parcours et candidatures du manager : complétés tout seuls dans une ancienne sauvegarde */
+    this.poste = { ...posteNeuf(), ...structuredClone(etat?.poste ?? {}) };
     this.ancienne = ancienne;
     this.fiches = new Map();
     this.peupler(contrats, etat);
@@ -111,7 +113,7 @@ export class Monde {
     else ouvrirPhase(this);
     for (const id of this.clubs.keys()) this.mesurer(id);
     personnel.equipe(this);
-    if (etat) return;
+    if (etat) return verifierContrat(this);
     this.attribuerStatuts();
     if (this.moi) prendreClub(this, this.moi);
     fixerObjectifs(this);
@@ -797,7 +799,13 @@ export class Monde {
   enregistrer() {
     const clubs = {};
     for (const [id, c] of this.clubs)
-      clubs[id] = { coach: c.coach, culture: c.culture, interim: c.interim, fin: c.fin, bilan: c.bilan ?? null };
+      clubs[id] = {
+        ...{ coach: c.coach, culture: c.culture, interim: c.interim, fin: c.fin, bilan: c.bilan ?? null },
+        /* absents tant que rien ne s'est passé, et dans les anciennes sauvegardes */
+        ...(c.siege ? { siege: c.siege } : {}),
+        ...(c.bancs ? { bancs: c.bancs } : {}),
+        ...(c.contratCoach ? { contratCoach: c.contratCoach } : {}),
+      };
     const joueurs = {};
     for (const [id, j] of this.joueurs) {
       const r = J.ecrire(j, this.depart.get(id));
@@ -828,6 +836,7 @@ export class Monde {
         pourparlers: this.pourparlers,
         recompenses: this.recompenses,
         presse: this.presse,
+        poste: this.poste,
         divisions: this.divisions,
         clubs,
         joueurs,

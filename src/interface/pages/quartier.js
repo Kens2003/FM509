@@ -1,4 +1,5 @@
 /** Quartier général : le prochain match d'abord, puis la situation du club. */
+import { postesOuverts, postuler } from '../composants/postes.js';
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
@@ -149,10 +150,11 @@ function sansClub(ctx) {
     titre: 'Quartier général',
     entete: h`<header class="bandeau-club">${trace()}${avatar(s.manager, 72)}<div><h1 tabindex="-1">${s.manager.nom}</h1><p>${puce('Sans club', 'accent')} Saison ${s.saison}</p></div></header>`,
     corps: h`<div class="grille">
-      <div class="c8">${carte('Opportunités', s.opportunites?.length ? h`<ul class="opportunites">${s.opportunites.map((o) => h`<li>${nomClub(s.club(o.clubId), { taille: 40 })}<p>${o.detail}</p><small>${s.competition(s.club(o.clubId).comp).nom}</small></li>`)}</ul>` : vide('faBriefcase', 'Aucun club ne vous a encore contacté.', null, 'Les propositions des dirigeants arriveront dans la messagerie.'), { ic: 'faBriefcase', action: lienCarte('Messagerie', lien('messagerie')) })}</div>
+      <div class="c8">${carte('Clubs à la recherche d’un entraîneur', postesOuverts(s), { ic: 'faBriefcase', action: lienCarte('Messagerie', lien('messagerie')) })}</div>
       <div class="c4">${carte('Votre profil', h`<dl class="fiche"><div><dt>Nationalité</dt><dd>${drapeau(s.manager.nationalite)}</dd></div><div><dt>Âge</dt><dd>${s.manager.age} ans</dd></div><div><dt>Date</dt><dd>${date(s.date)}</dd></div></dl>`, { ic: 'faIdCard', action: lienCarte('Profil', lien('manager')) })}</div>
       <div class="c8"><a class="carte amical-carte" href="${lien('amical')}"><span class="nations">${drapeau('FRA', 54)}${drapeau('BRE', 54)}</span><span><b>Match amical France – Brésil</b><small>Onze contre onze, en direct. Deux clubs peuvent aussi être choisis sur le terrain.</small></span>${icone('faArrowRight')}</a></div>
       <div class="c4">${carte('Préparer votre tactique', h`<p>Vous pouvez déjà choisir une formation et enregistrer vos consignes.</p>${bouton('Ouvrir la tactique', { href: lien('tactique'), icone: 'faChessBoard' })}`)}</div>
     </div>`,
+    actions: { postuler: postuler(ctx) },
   };
 }
