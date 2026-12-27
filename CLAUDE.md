@@ -34,7 +34,7 @@ Jeu de gestion de football dans le navigateur, développé par deux personnes ay
 
 ## Avant d'envoyer
 
-`npm run format && npm test && npm run build`. Après une modification du moteur, lancer aussi `npm run simuler -- 10` et comparer aux repères : 2 à 3 buts, 14 à 22 tirs, 330 à 500 passes, 76 à 90 % de réussite, 9 à 17 fautes. Après une modification de la carrière ou des compétitions, lancer `npm run saison`.
+`npm run format && npm test && npm run build`. Après une modification du moteur, lancer aussi `npm run simuler -- 10` et comparer aux repères : 2,9 à 3,1 buts en moyenne sur une centaine de matchs (2 à 4 sur dix matchs), 14 à 22 tirs, 330 à 500 passes, 76 à 90 % de réussite, 9 à 17 fautes. Après une modification de la carrière ou des compétitions, lancer `npm run saison`.
 
 - Si une vérification échoue, corriger avant de pousser, sans la contourner ni l'affaiblir.
 - Pour chaque fonctionnalité ou bug corrigé, ajouter ou mettre à jour un test qui échouerait sans la modification.

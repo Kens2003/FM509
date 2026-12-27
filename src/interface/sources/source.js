@@ -28,6 +28,7 @@ export class Source {
       staff: [],
       academie: [],
       semaine: null,
+      programme: null,
       medical: [],
       articles: [],
       palmares: [],

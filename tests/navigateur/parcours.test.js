@@ -393,6 +393,57 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('heading', { level: 1, name: 'Tactique' }).waitFor();
     }));
 
+  test('carrière : programme choisi, staff remplacé, comptes du mois', () =>
+    ouvrir('#/nouvelle', {}, async (p) => {
+      p.setDefaultTimeout(20000);
+      await p.getByRole('button', { name: /^France/ }).click();
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByLabel('Nom du manager').fill('Alex Test');
+      await p.getByLabel('Âge').fill('40');
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
+      const net = async (r) => {
+        assert.doesNotMatch(await p.locator('#page').innerText(), /undefined|NaN|null|\[object/, r);
+        assert.deepEqual(await p.evaluate(controler), { contraste: [], sansNom: [], largeur: 0 }, r);
+      };
+      await aller(p, '#/carriere/preparation?onglet=entrainement');
+      await p.getByRole('button', { name: 'Technique', exact: true }).click();
+      await p.getByLabel('Lundi').selectOption('repos');
+      await p.getByText('Programme enregistré').waitFor();
+      await p.reload();
+      assert.equal(await p.getByLabel('Lundi').inputValue(), 'repos');
+      assert.equal(await p.getByLabel('Mardi').inputValue(), 'technique');
+      await net('entraînement');
+      /* un départ, puis une embauche malgré un double clic */
+      await aller(p, '#/carriere/personnel');
+      await p.locator('.staff', { hasText: 'Kinésithérapeute' }).click();
+      await p.getByRole('tab', { name: 'Contrat' }).click();
+      await p.getByRole('button', { name: 'Se séparer' }).click();
+      await p.locator('dialog').getByRole('button', { name: 'Se séparer' }).click();
+      await p.getByText('Poste à pourvoir').waitFor();
+      await net('candidats');
+      await p.getByRole('button', { name: 'Embaucher' }).first().click();
+      await p.locator('dialog').getByRole('button', { name: 'Embaucher' }).dblclick();
+      await p.getByText('Poste à pourvoir').waitFor({ state: 'detached' });
+      assert.equal(await p.locator('.staff', { hasText: 'Kinésithérapeute' }).count(), 1);
+      await aller(p, '#/carriere/finances?onglet=details');
+      await p.getByText('Juillet 2026 (en cours)').waitFor();
+      await p.getByText('Indemnités de départ').waitFor();
+      await net('finances');
+      for (const largeur of [390, 1366]) {
+        await p.setViewportSize({ width: largeur, height: 844 });
+        for (const r of ['preparation?onglet=entrainement', 'personnel', 'finances']) {
+          await aller(p, `#/carriere/${r}`);
+          await net(`${r} ${largeur}`);
+          if (process.env.CAPTURES)
+            await p.screenshot({ path: `${process.env.CAPTURES}/${r.split('?')[0]}-${largeur}.png`, fullPage: true });
+        }
+      }
+    }));
+
   test('carrière : « Continuer » mène au match, le résultat compte et survit au rechargement', () =>
     ouvrir('#/nouvelle', { prefs: suivreEcran }, async (p) => {
       p.setDefaultTimeout(20000);

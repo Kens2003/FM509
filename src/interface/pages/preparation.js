@@ -1,9 +1,10 @@
-/** Préparation : lecture seule. Le staff organise, le manager consulte. */
-import { h } from '../noyau/html.js';
+/** Préparation : le manager choisit le programme de la semaine, le staff s'occupe du reste. */
+import { brut, h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
 import { date, JOURS, jourSemaine, majuscule, pluriel, signe, ecartJours, ans } from '../noyau/format.js';
 import {
+  bouton,
   carte,
   vide,
   onglets,
@@ -43,6 +44,19 @@ const gain = (s, j) => {
   const m = (k) => (e.technique.at(k) + e.physique.at(k) + e.mental.at(k)) / 3;
   return m(-1) - m(-2);
 };
+/** Programme de la semaine : un modèle tout prêt, ou une séance choisie pour chaque jour. */
+const programme = (s) => {
+  const actuel = s.programme.join();
+  return carte(
+    'Mon programme',
+    h`<div class="rang">${s.programmes.map((p) => bouton(p.nom, { action: 'programme', id: p.id, genre: p.jours.join() === actuel ? 'fort' : '', attrs: { 'aria-pressed': String(p.jours.join() === actuel) } }))}</div><div class="programme">${s.programme.map(
+      (k, i) =>
+        h`<label class="champ"><span>${majuscule(JOURS_SEMAINE[i])}</span><select data-a-change="seance" data-jour="${i}">${s.seances.map((x) => h`<option value="${x.id}"${x.id === k ? brut(' selected') : ''}>${x.nom}</option>`)}</select></label>`,
+    )}</div><p class="doux">La veille d’un match, le jour même et le lendemain restent réservés. Une séance forte fatigue et fait progresser le physique ; le repos rend de la condition. La répartition choisie oriente la progression de fin de saison.</p>`,
+    { ic: 'faDumbbell' },
+  );
+};
+const JOURS_SEMAINE = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 export function preparation(ctx) {
   const { s } = ctx,
     o = ongletActif(ctx, ONGLETS),
@@ -59,7 +73,7 @@ export function preparation(ctx) {
           'Aucune séance prévue.',
           null,
           s.monClub
-            ? 'Le programme du staff n’est pas encore disponible.'
+            ? 'Le programme de la semaine n’a pas pu être lu.'
             : 'Le staff préparera la semaine quand vous aurez un club.',
         );
   const blesses = h`${
@@ -80,7 +94,8 @@ export function preparation(ctx) {
           .slice(0, 4);
       return h`${carte('La semaine', jours(true), { ic: 'faCalendarWeek', action: lienCarte('Détail', lien('preparation?onglet=entrainement')) })}<div class="grille"><div class="c4">${carte('Disponibilité', suivi ? h`<ul class="groupes-court">${g.map(([n, ic, t, l]) => h`<li><i class="${t}">${icone(ic)}</i><span>${n}</span><b>${l.length}</b></li>`)}</ul>` : vide('faHeartPulse', ef.length ? 'Condition des joueurs non disponible.' : 'Aucun effectif.'), { action: lienCarte('Condition', lien('preparation?onglet=condition')) })}</div><div class="c4">${carte('En progrès', p.length ? h`<ul class="simple">${p.map(([j, v]) => h`<li>${ligneJoueur(s, j, { sous: `${ans(j)}` })}<b class="ton-bon">${signe(v, 1)}</b></li>`)}</ul>` : vide('faArrowTrendUp', 'Aucune progression mesurée.'), { sous: 'Moyenne sur 100, depuis la saison passée', action: lienCarte('Tout voir', lien('preparation?onglet=progression')) })}</div><div class="c4">${carte('Prochaine échéance', m ? h`<p class="gros-texte">${ecartJours(s.date, m.date) ? `Dans ${pluriel(ecartJours(s.date, m.date), 'jour')}` : 'Aujourd’hui'}</p><p>${s.club(m.dom).nom} – ${s.club(m.ext).nom}</p>${lienCarte('Préparer', lien('match/' + m.id))}` : vide('faCalendarDays', 'Aucun match à venir.'))}</div></div>`;
     },
-    entrainement: () => h`${jours(false)}<p class="doux">Le staff organise les séances. </p>`,
+    entrainement: () =>
+      h`${jours(false)}${s.programme ? programme(s) : h`<p class="doux">Le staff organise les séances.</p>`}`,
     condition: () => {
       const l = ef.filter((j) => auPoste(j, ctx.q.poste));
       if (ef.length && ef.every((j) => j.condition === null))
@@ -110,5 +125,17 @@ export function preparation(ctx) {
       )}<div class="grille"><div class="c8">${carte(choisi.nom, evolution(s.evolution(choisi.id)), { sous: `${ans(choisi)}, moyennes sur 100`, action: lienCarte('Fiche', lien('joueur/' + choisi.id)) })}</div><div class="c4">${carte('Jeunes en progrès', h`<ul class="simple">${jeunes.map(([j, v]) => h`<li>${ligneJoueur(s, j, { sous: `${ans(j)} · ${j.poste}` })}<b class="${v > 0 ? 'ton-bon' : ''}">${signe(v, 1)}</b></li>`)}</ul>`, { sous: '17 à 25 ans' })}</div></div>`;
     },
   };
-  return { titre: 'Préparation', corps: h`${onglets(ONGLETS, o)}${panneau(vues[o](), o)}` };
+  const choisir = async (jours) => {
+    await ctx.agir('programme', { jours });
+    ctx.avis('Programme enregistré');
+    ctx.redessiner();
+  };
+  return {
+    titre: 'Préparation',
+    corps: h`${onglets(ONGLETS, o)}${panneau(vues[o](), o)}`,
+    actions: {
+      seance: (c) => choisir(s.programme.map((k, i) => (i === +c.dataset.jour ? c.value : k))),
+      programme: (b) => choisir(s.programmes.find((p) => p.id === b.dataset.id).jours),
+    },
+  };
 }

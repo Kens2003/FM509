@@ -1,5 +1,4 @@
-/** Attentes de la direction et programme de la semaine, déduits de la situation réelle du club. Aucun accès à la page. */
-import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
+/** Attentes de la direction, déduites de la situation réelle du club. Aucun accès à la page. */
 import { classementDe } from './saisons.js';
 import { rangAttendu } from './banc.js';
 
@@ -57,43 +56,4 @@ export function lireObjectifs(m) {
     detail: `Nous utilisons ${Math.round((100 * masse) / f.plafond)} % du plafond.`,
   });
   return r;
-}
-
-const SEANCES = {
-  match: ['Match', 3, 'faFutbol', 'Rencontre officielle.'],
-  recup: [
-    'Récupération',
-    1,
-    'faHeartPulse',
-    'Soins et travail léger pour ceux qui ont joué, jeu réduit pour les autres.',
-  ],
-  veille: ['Mise en place', 1, 'faChessBoard', 'Organisation de l’équipe et coups de pied arrêtés.'],
-  repos: ['Repos', 0, 'faMugHot', 'Journée libre.'],
-  physique: ['Travail physique', 3, 'faDumbbell', 'Endurance et force, sans match proche.'],
-  jeu: ['Jeu collectif', 2, 'faPeopleGroup', 'Circulation, pressing et transitions.'],
-};
-/** Les sept prochains jours : la charge dépend de la distance au match précédent et au suivant. */
-export function semaine(m) {
-  if (!m.moi) return null;
-  const dates = new Map(m.saison.matchs.filter((x) => x.dom === m.moi || x.ext === m.moi).map((x) => [x.date, x]));
-  return Array.from({ length: 7 }, (_, k) => {
-    const date = ajouterJours(m.date, k),
-      x = dates.get(date),
-      hier = dates.get(ajouterJours(date, -1)),
-      demain = dates.get(ajouterJours(date, 1)),
-      j = joursEntre('2026-06-29', date) % 7,
-      cle = x
-        ? 'match'
-        : hier
-          ? 'recup'
-          : demain
-            ? 'veille'
-            : j === 6
-              ? 'repos'
-              : j === 1 || j === 2
-                ? 'physique'
-                : 'jeu',
-      [type, intensite, ic, detail] = SEANCES[cle];
-    return { date, type, intensite, ic, detail, matchId: x?.id ?? null };
-  });
 }

@@ -10,13 +10,10 @@
 - [x] Coupes, Europe, barrages, montées, relégations, passage à la saison suivante ([fonctionnement](saison.md))
 - [x] Transferts, prêts, contrats, joueurs libres, recruteurs, marché des autres clubs
 - [x] Fatigue, blessures, suspensions, progression, retraites, jeunes
+- [x] Entraînement choisi par le manager, recrutement du staff, comptes mois par mois ([fonctionnement](saison.md#vie-du-club))
+- [x] Possession des formations à cinq défenseurs et buts par match ([mesures](base-de-donnees/moteur.md))
 - [x] Messagerie, presse, défis, match test, musée
 
 ## À faire
 
-- [ ] Entraînement choisi par le manager
-- [ ] Recrutement et contrats du staff
-- [ ] Comptes mois par mois
-- [ ] Possession des formations à cinq défenseurs : trop haute, entre 62 et 68 %
-- [ ] Buts de France – Brésil : 3,5 par match sur 30 matchs, au-dessus du repère de 2 à 3
 - [ ] Identités fictives, à la toute fin du développement

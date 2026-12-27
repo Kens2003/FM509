@@ -5,6 +5,7 @@
  */
 import { generateur } from '../donnees/services/hasard.js';
 import { arrondirMontant } from '../donnees/services/calculValeur.js';
+import { effet } from './personnel.js';
 import { avisDuJoueur, prixDemande, salaireAttendu, statutPour } from './marche.js';
 
 export const SUIVIS_MAX = 15;
@@ -41,7 +42,9 @@ export function renseignement(m, j) {
     }
   /* un joueur libre ou à vendre fait connaître sa position */
   if (!vus && (!j.clubId || j.liste)) vus = 1;
-  return { suivi: Boolean(debut), vus, niveau: PALIERS.filter((n) => vus >= n).length };
+  /* de meilleurs recruteurs complètent un dossier en moins de matchs */
+  const vitesse = 1 + (effet(m, 'recrutement') + effet(m, 'recruteur')) * 1.5;
+  return { suivi: Boolean(debut), vus, niveau: PALIERS.filter((n) => (n === 1 ? vus : vus * vitesse) >= n).length };
 }
 /** Estimation du prix demandé, [bas, haut] en centimes. Les intervalles s'emboîtent quand le suivi avance. */
 export function fourchette(m, j) {

@@ -1106,6 +1106,44 @@ a.evt:hover {
 .staff-notes .jauge b {
   display: block;
 }
+.candidats {
+  display: grid;
+  gap: 10px;
+}
+.candidats li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: 10px;
+  border-top: 1px solid var(--bord);
+}
+.candidats li:first-child {
+  border-top: 0;
+}
+.candidats :is(b, small) {
+  display: block;
+}
+.candidats small {
+  color: var(--texte-2);
+}
+.candidats .staff-notes {
+  grid-column: auto;
+}
+@media (max-width: 700px) {
+  .candidats li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .candidats :is(.staff-notes, .btn, .bulle-hote) {
+    grid-column: 1/-1;
+  }
+}
+.programme {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-block: 14px 10px;
+}
 .grille-comp {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));

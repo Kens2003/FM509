@@ -2,7 +2,7 @@
 
 Jeu de gestion de football, dans le navigateur. Projet à deux, chacun avec son Claude.
 
-**État actuel :** une carrière complète dans l'un des dix championnats réels : saisons qui s'enchaînent, coupes nationales, Europe, mercato, contrats, entraîneurs aux styles différents, tactique visible sur le terrain et match vu de haut. Reste à écrire : l'entraînement, le recrutement du staff et les comptes mois par mois. Voir [la feuille de route](docs/feuille-de-route.md).
+**État actuel :** une carrière complète dans l'un des dix championnats réels : saisons qui s'enchaînent, coupes nationales, Europe, mercato, contrats, entraîneurs aux styles différents, tactique visible sur le terrain et match vu de haut. Entraînement, staff et comptes mois par mois se gèrent dans la carrière. Voir [la feuille de route](docs/feuille-de-route.md).
 
 ## Avancement
 
@@ -18,7 +18,7 @@ Jeu de gestion de football, dans le navigateur. Projet à deux, chacun avec son 
 | Entraîneurs : style, formation, adaptation pendant le match                                          | Fonctionne pour les clubs dirigés par le jeu                  |
 | Fatigue, blessures, suspensions, progression, retraites, jeunes                                      | Fonctionne                                                    |
 | Messagerie, presse, palmarès et musée                                                                | Fonctionne                                                    |
-| Entraînement au choix, recrutement du staff, comptes mois par mois                                   | Visible dans l'aperçu seulement                               |
+| Entraînement au choix, recrutement du staff, comptes mois par mois                                   | Fonctionne                                                    |
 
 L'aperçu (« Voir l'interface ») montre tous les écrans à la tête de Barcelona, avec les vrais clubs et joueurs de la base ; les résultats, blessures, offres, comptes mensuels, membres du staff et jeunes de l'académie y sont simulés. Il est ouvert à tout le monde, y compris sur le site construit, et ne touche jamais aux carrières.
 
@@ -37,6 +37,8 @@ npm run dev
 | `npm test`                                | Vérifie que les matchs vont au bout et restent cohérents                                                          |
 | `npm run test:ecran`                      | Rejoue les parcours dans Chromium (`npx playwright install chromium` la première fois)                            |
 | `npm run saison`                          | Joue une saison entière sans écran (une quinzaine de secondes) et la raconte                                      |
+| `npm run saisons -- 4`                    | Joue quatre saisons de suite et écrit toute anomalie (une minute)                                                 |
+| `npm run affiches`                        | Joue quatorze affiches entre clubs : possession, tirs, passes, buts (`-- 5 systemes` compare les formations)      |
 | `npm run simuler -- 10`                   | Joue 10 matchs sans écran et affiche les moyennes                                                                 |
 | `npm run simuler -- 10 "PSG" "Marseille"` | Même chose entre deux clubs de la base                                                                            |
 | `npm run data:update`                     | Met à jour les effectifs ; les autres commandes `data:*` sont [décrites ici](docs/base-de-donnees/mise-a-jour.md) |

@@ -34,6 +34,16 @@ export const blessure = (m, j, b) =>
       'La date de retour reste une estimation.',
     ],
   });
+export const staff = (m, p, poste, arrive) =>
+  poster(m, {
+    ...{ type: 'staff', de: 'Direction', lien: 'personnel', lu: true },
+    objet: arrive ? `${p.nom} rejoint notre staff` : `${p.nom} quitte notre staff`,
+    corps: [
+      arrive
+        ? `${p.nom} prend le poste suivant : ${poste.toLowerCase()}.`
+        : `Le poste est vacant : ${poste.toLowerCase()}.`,
+    ],
+  });
 export const depart = (m, j) =>
   poster(m, {
     ...{ type: 'club', de: 'Direction', objet: `Fin de contrat de ${j.nom}` },

@@ -93,6 +93,14 @@ Ces règles n'ont pas de nom à l'écran : le joueur lit seulement la raison d'u
 
 L'intérêt d'un joueur est « inconnu » tant que personne ne l'a observé : ce n'est pas un refus. Suivre un joueur (quinze au plus) compte les matchs de son club ; à 1, 3 puis 6 matchs, l'estimation du prix se resserre, chaque intervalle restant dans le précédent. Le potentiel n'apparaît nulle part.
 
+## Vie du club
+
+Tout ce qui suit ne concerne que le club dirigé (`src/carriere/entrainement.js` et `personnel.js`).
+
+- **Entraînement** : une séance par jour, du lundi au dimanche. La veille d'un match, le jour même et le lendemain sont réservés. Une séance forte fait baisser la condition et peut blesser, le repos la fait remonter, la tactique améliore la maîtrise du système. À la fin de la saison, la répartition entre physique, technique et mental décale la progression d'un point au plus : ce qu'un domaine gagne, les autres le perdent.
+- **Staff** : onze postes. L'effet se mesure par rapport au staff trouvé en arrivant : le garder ne change rien, recruter mieux aide, un poste vide coûte. Quatre candidats par poste vacant, renouvelés chaque mois. La direction limite le coût du staff à une fois et demie celui de départ. Un départ coûte le reste du contrat, six mois au plus ; un contrat terminé est reconduit d'un an.
+- **Comptes** : la billetterie tombe à chaque match de championnat à domicile ; droits, partenaires, commerce, salaires, staff et fonctionnement sont passés le dernier jour du mois. Chaque clôture vérifie que la trésorerie suit les mouvements.
+
 ## Résultats
 
 - Le match du joueur passe par le vrai moteur, avec sa composition et ses consignes.
@@ -103,8 +111,10 @@ L'intérêt d'un joueur est « inconnu » tant que personne ne l'a observé : ce
 
 `npm run saison` joue la saison 2026-2027 avec la graine 509 et raconte les mouvements, les refus et leurs raisons, le budget, les vainqueurs, les repos courts et les incidents. `tests/monde.test.js` fait la même saison et contrôle les règles.
 
+`npm run saisons -- 4` enchaîne quatre saisons en changeant de programme et de staff, relit la sauvegarde à chaque passage et écrit toute anomalie : joueur dans deux clubs, effectif trop court, note ou montant illisible, club à découvert.
+
 ## Sauvegarde
 
-`donnees.monde` contient la saison en cours, l'état des joueurs et des clubs, les négociations, les messages et les archives. Une saison passée est réduite à ses classements, ses finales et ses statistiques, avec les noms du jour : une finale ne change pas quand un joueur part. Compter 2 à 3,5 Mo par carrière. Si le navigateur est plein, le jeu le dit et la partie continue : il faut alors exporter ou supprimer une carrière.
+`donnees.monde` contient la saison en cours, l'état des joueurs et des clubs, les négociations, les messages et les archives. Une saison passée est réduite à ses classements, ses finales et ses statistiques, avec les noms du jour : une finale ne change pas quand un joueur part. Compter 2 à 5 Mo par carrière. `programme`, `travail` et `staff` sont facultatifs : une sauvegarde plus ancienne les reçoit à l'ouverture. Si le navigateur est plein, le jeu le dit et la partie continue : il faut alors exporter ou supprimer une carrière.
 
 Le format de `codage.js` est figé. Pour le changer, augmenter `VERSION` dans `src/interface/noyau/sauvegardes.js` et écrire la migration.

@@ -2,6 +2,8 @@
  * Traduit le monde de la carrière (src/carriere, centimes, codes de la base) vers ce que les écrans savent lire (euros,
  * codes de l'interface). Lecture seule : le potentiel, l'intérêt et les notes cachées ne passent jamais ici.
  */
+import { METIERS, cout, equipe, indemnite, plafondStaff } from '../../carriere/personnel.js';
+import { empreinte } from '../../donnees/services/hasard.js';
 import * as R from './raccordement.js';
 import { ageDe, ficheDe, statut, valeurDe } from '../../carriere/joueurs.js';
 import { deplacerAnnee } from '../../carriere/monde.js';
@@ -101,15 +103,28 @@ export function finances(m) {
   if (!f) return null;
   const total = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, euros(v)])),
     debut = `${m.annee}-07`,
-    mois = f.mois
-      .filter((x) => x.mois >= debut)
-      .map((x) => ({
-        ...{ mois: `${x.mois}-01`, recettes: total(x.recettes), depenses: total(x.depenses) },
-        ...{ totalR: euros(x.totalR), totalD: euros(x.totalD), tresorerie: euros(x.tresorerie) },
-      })),
+    clos = f.mois.filter((x) => x.mois >= debut),
+    lignes = Object.entries(f.courant),
+    somme = (l) => l.reduce((s, [, v]) => s + v, 0),
+    plus = lignes.filter(([, v]) => v > 0),
+    moins = lignes.filter(([, v]) => v < 0).map(([k, v]) => [k, -v]),
+    /* le mois en cours ne montre que ce qui est déjà encaissé ou payé ; le reste tombe le dernier jour */
+    encours = {
+      ...{ mois: m.date.slice(0, 7), recettes: Object.fromEntries(plus), depenses: Object.fromEntries(moins) },
+      ...{ totalR: somme(plus), totalD: somme(moins), tresorerie: f.caisse, encours: true },
+    },
+    mois = [...clos, ...(m.date.slice(0, 7) < `${m.annee + 1}-07` ? [encours] : [])].map((x) => ({
+      ...{
+        mois: `${x.mois}-01`,
+        recettes: total(x.recettes),
+        depenses: total(x.depenses),
+        encours: Boolean(x.encours),
+      },
+      ...{ totalR: euros(x.totalR), totalD: euros(x.totalD), tresorerie: euros(x.tresorerie) },
+    })),
     futurs = m.futurs.filter((x) => x.vers === m.moi).reduce((s, x) => s + (x.salaire ?? 0), 0);
   return {
-    mois: mois.length ? mois : null,
+    mois,
     tresorerie: euros(f.caisse),
     /* budget restant + dépensé = budget de départ, ventes réinvesties comprises */
     transferts: { initial: euros(f.budget + f.depense), utilise: euros(f.depense), engage: euros(f.engage) },
@@ -117,8 +132,28 @@ export function finances(m) {
     echeances: f.echeances.map(([date, v, motif]) => ({ date, montant: euros(v), motif })),
     recettes: total(f.recettes),
     totalR: euros(f.revenus),
-    totalD: euros(f.charges + m.masse(m.moi)),
-    responsable: 'le directeur financier',
+    totalD: euros(f.charges + m.masse(m.moi) + cout(m) - equipe(m).reference),
+    staff: { cout: euros(cout(m)), plafond: euros(plafondStaff(m)) },
+    responsable: equipe(m).membres.find((p) => p.metier === 'finances')?.nom ?? null,
+  };
+}
+const APPARENCES = [
+  ['courte', 'longue', 'chignon', 'aucune', 'casquette'],
+  ['survetement', 'col', 'chemise'],
+];
+/** Membre du staff ou candidat, pour l'écran. */
+export function membre(m, p) {
+  const x = METIERS[p.metier],
+    n = empreinte(p.id);
+  return {
+    ...{ id: p.id, metier: p.metier, nom: p.nom, nationalite: p.nationalite, groupe: x.groupe, fonction: x.nom },
+    ...{ role: x.role, clubId: m.moi, age: +m.date.slice(0, 4) - p.naissance, competences: p.competences },
+    avatar: {
+      ...{ coupe: APPARENCES[0][n % 5], tenue: APPARENCES[1][n % 3], couleur: '#ff4000' },
+    },
+    contrat: { ...p.contrat, salaire: euros(p.contrat.salaire) },
+    indemnite: euros(indemnite(m, p)),
+    parcours: null,
   };
 }
 /** Titres d'avant la carrière que la base connaît pour les coupes. */

@@ -18,7 +18,9 @@ import * as N from '../../carriere/negociations.js';
 import * as C from '../../carriere/competitions.js';
 import { changerDeSaison, moyennesParGroupe, saisonFinie } from '../../carriere/saisons.js';
 import { etatDefi, lancerDefi } from '../../carriere/defis.js';
-import { lireObjectifs, semaine } from '../../carriere/objectifs.js';
+import { lireObjectifs } from '../../carriere/objectifs.js';
+import * as entrainement from '../../carriere/entrainement.js';
+import * as personnel from '../../carriere/personnel.js';
 import { changerDeClub, nomDe } from '../../carriere/banc.js';
 import { besoins, statutPour } from '../../carriere/marche.js';
 import * as E from '../../carriere/recruteur.js';
@@ -155,7 +157,9 @@ export class SourceCarriere extends SourceBase {
     this.defi = etatDefi(m);
     this.change();
     this.finances = T.finances(m);
-    this.semaine = semaine(m);
+    this.semaine = entrainement.semaine(m);
+    this.programme = m.moi ? [...entrainement.programme(m)] : null;
+    this.staff = (personnel.equipe(m)?.membres ?? []).map((p) => T.membre(m, p));
     this.objectifs = m.moi ? lireObjectifs(m) : [];
     /* jeunes formés chez nous : arrivés pendant la carrière, encore au club et âgés de 21 ans au plus */
     this.academie = m.moi
@@ -395,6 +399,26 @@ export class SourceCarriere extends SourceBase {
       j = m?.moi && m.joueurs.get(id);
     return j ? statutPour(m, j, m.moi) : null;
   }
+  /** Séances que le manager peut choisir, et programmes tout prêts. */
+  get seances() {
+    return entrainement.AU_CHOIX.map((id) => ({ id, ...entrainement.SEANCES[id] }));
+  }
+  get programmes() {
+    return Object.entries(entrainement.PROGRAMMES).map(([id, p]) => ({ id, ...p }));
+  }
+  /** Postes à pourvoir, avec les candidats du mois. */
+  get postesLibres() {
+    const m = this.monde;
+    if (!m?.moi) return [];
+    return this.memo('postes', () =>
+      Object.entries(personnel.METIERS)
+        .filter(([k]) => personnel.places(m, k) > 0)
+        .map(([metier, x]) => ({
+          ...{ metier, nom: x.nom, role: x.role },
+          candidats: personnel.candidats(m, metier).map((p) => T.membre(m, p)),
+        })),
+    );
+  }
   signature(id) {
     const j = this.monde?.joueurs.get(id);
     return j ? signature(j.notes, j.poste) : null;
@@ -515,6 +539,12 @@ export class SourceCarriere extends SourceBase {
         return N.refusRappel(m, x.joueurId);
       case 'suivre':
         return E.refusSuivi(m, x.joueurId);
+      case 'programme':
+        return entrainement.refusProgramme(m, x.jours);
+      case 'embaucher':
+        return personnel.refusEmbauche(m, x.id);
+      case 'separer':
+        return personnel.refusDepart(m, x.id);
       default:
         return NON_INTEGRE;
     }
@@ -590,6 +620,15 @@ export class SourceCarriere extends SourceBase {
         break;
       case 'suivre':
         E.suivre(m, x.joueurId);
+        break;
+      case 'programme':
+        entrainement.choisirProgramme(m, x.jours);
+        break;
+      case 'embaucher':
+        personnel.embaucher(m, x.id);
+        break;
+      case 'separer':
+        personnel.separer(m, x.id);
         break;
     }
     /* une composition ne change rien au monde : inutile de tout relire */

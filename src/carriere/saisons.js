@@ -7,6 +7,8 @@ import { ajouterJours } from '../donnees/services/calculAge.js';
 import { deplier } from '../donnees/configuration/attributs.js';
 import { estimerPotentiel } from '../donnees/services/calculPotentiel.js';
 import { generateur } from '../donnees/services/hasard.js';
+import { progression, travailNeuf } from './entrainement.js';
+import { effet } from './personnel.js';
 import { EXTERNES, inventer, noter, reserve } from '../competitions/externes.js';
 import { creerBarrage, creerEpreuves } from '../competitions/epreuves.js';
 import { COUPES, EUROPE, PARTICIPANTS_2026 } from '../competitions/formats.js';
@@ -16,7 +18,7 @@ import { moyenne } from '../donnees/services/calculMoyenne.js';
 import { etatDefi, minutesJeune } from './defis.js';
 import * as J from './joueurs.js';
 import { statutPour } from './marche.js';
-import { nouvelExercice } from './finances.js';
+import { nouvelExercice, rejoindreDivision } from './finances.js';
 import { bilanEntraineurs } from './banc.js';
 import { fixerObjectifs } from './objectifs.js';
 import * as vie from './vie.js';
@@ -380,16 +382,20 @@ export function changerDeSaison(m) {
   }
   m.annee++;
   evoluer(m);
+  const nouveaux = [];
   for (const [ligue, l] of Object.entries(m.divisions))
     for (const id of l) {
-      const c = m.clubs.get(id) ?? m.ajouterClub(id);
+      const connu = m.clubs.get(id),
+        c = connu ?? m.ajouterClub(id);
       m.inviter(id);
+      if (!connu?.ligue) nouveaux.push(c);
       Object.assign(c, { ligue, division: m.base.championnats.get(ligue).niveau });
     }
   const dedans = new Set(Object.values(m.divisions).flat());
   for (const c of m.clubs.values()) if (!dedans.has(c.id) && c.ligue) Object.assign(c, { ligue: null, division: 3 });
   releve(m);
   m.reindexer();
+  for (const c of nouveaux) rejoindreDivision(c.fin, m.masse(c.id));
   for (const c of m.clubs.values()) m.mesurer(c.id);
   m.operations = new Set([...m.operations].filter((x) => m.futurs.some((f) => f.id === x)));
   m.transferts = m.transferts.filter((t) => t.annee >= m.annee - 1 || t.vers === m.moi || t.de === m.moi);
@@ -428,7 +434,7 @@ function evoluer(m) {
   for (const j of [...m.joueurs.values()]) {
     if (j.retraite) continue;
     const part = j.matchsEquipe ? Math.min(1, j.minutes / (90 * j.matchsEquipe)) : 0.3,
-      fini = J.vieillir(j, m.date, part, m.graine);
+      fini = J.vieillir(j, m.date, part, m.graine, progression(m, j));
     if (!j.fictif && (fini || (!j.clubId && J.ageDe(j, m.date) > 30))) {
       if (j.clubId === m.moi) vie.retraite(m, j);
       const de = j.clubId;
@@ -439,6 +445,7 @@ function evoluer(m) {
     Object.assign(j, { minutes: 0, matchsEquipe: 0, jaunes: {}, suspensions: {}, comps: [], charges: [], forme: 60 });
     j.cond = 92;
   }
+  m.travail = travailNeuf();
   m.reindexer();
   for (const j of m.joueurs.values())
     if (j.clubId && j.contrat && j.clubId !== m.moi) j.contrat.statut = statutPour(m, j, j.clubId);
@@ -466,7 +473,7 @@ export function formerJeune(m, c, poste, R) {
     { nomUsuel, nom, nationalite } = inventer(R, c.pays, pris, 0.15),
     age = 17 + Math.floor(R() * 3),
     taille = Math.round((poste === 'GK' || poste === 'CB' ? 187 : 178) + (R() - 0.5) * 12),
-    moy = Math.max(48, Math.round(c.niveau - 15 + R() * 8)),
+    moy = Math.max(48, Math.round(c.niveau - 15 + R() * 8 + effet(m, 'academie', c.id) * 12)),
     { notes } = noter({ id, moy, poste, age, taille }),
     p = estimerPotentiel({ id, niveau: moy, age, poste }),
     an = +m.date.slice(0, 4);

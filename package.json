@@ -14,6 +14,8 @@
     "test:ecran": "node --test tests/navigateur/*.test.js",
     "simuler": "node outils/simuler.js",
     "saison": "node outils/saisonControle.js",
+    "saisons": "node outils/saisonsControle.js",
+    "affiches": "node outils/affiches.js",
     "data:import": "node outils/importation/importer.js",
     "data:update": "node outils/mise-a-jour/mettreAJour.js",
     "data:validate": "node outils/validation/valider.js",

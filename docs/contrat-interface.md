@@ -21,23 +21,26 @@ La carrière commence le 1er juillet 2026. Les résultats relevés après cette 
 
 Un écran appelle `agir(action, donnees)`. `refus(action, donnees)` rend la raison en clair, ou `null`. Le contrôle se fait dans le monde : un bouton masqué ne suffit jamais.
 
-| Action                              | Effet                                                              |
-| ----------------------------------- | ------------------------------------------------------------------ |
-| `avancer`, `resultat`, `saison`     | Passer au jour suivant, enregistrer un match, ouvrir une saison    |
-| `compo`, `planMatch`, `tactique`    | Onze de la saison, plan pour un seul match, tactiques enregistrées |
-| `offre`, `repondreOffre`, `contrat` | Négocier avec un club, puis avec le joueur                         |
-| `liste`, `pret`, `rappel`, `suivre` | Mettre en vente, prêter, rappeler un prêt, observer                |
-| `lire`, `message`                   | Messagerie et décisions                                            |
+| Action                              | Effet                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
+| `avancer`, `resultat`, `saison`     | Passer au jour suivant, enregistrer un match, ouvrir une saison                |
+| `compo`, `planMatch`, `tactique`    | Onze de la saison, plan pour un seul match, tactiques enregistrées             |
+| `offre`, `repondreOffre`, `contrat` | Négocier avec un club, puis avec le joueur                                     |
+| `liste`, `pret`, `rappel`, `suivre` | Mettre en vente, prêter, rappeler un prêt, observer                            |
+| `lire`, `message`                   | Messagerie et décisions                                                        |
+| `programme`                         | Choisir la séance de chaque jour : `{ jours }`, sept clés du lundi au dimanche |
+| `embaucher`, `separer`              | Recruter un candidat du mois, se séparer d'un membre du staff : `{ id }`       |
 
 `interet(id)` rend `{ etat, motif }` avec `inconnu`, `interesse`, `hesite` ou `refuse`. « Inconnu » n'est jamais présenté comme un refus. Aucune méthode ne rend le potentiel.
 
-## À raccorder
+## Vie du club
 
-| Champ ou méthode | Attendu                                                                         | Écran       |
-| ---------------- | ------------------------------------------------------------------------------- | ----------- |
-| `semaine`        | Voir `src/apercu/vie.js`                                                        | Préparation |
-| `staff`          | Embauches et contrats, voir `src/apercu/vie.js`                                 | Personnel   |
-| `finances.mois`  | Un relevé par mois : `{ mois, recettes, depenses, totalR, totalD, tresorerie }` | Finances    |
+| Champ           | Contenu                                                                                                                                  | Écran       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `semaine`       | Les sept prochains jours ; `reserve` signale un jour imposé par un match                                                                 | Préparation |
+| `programme`     | Sept séances choisies, ou `null` si l'écran se consulte seulement ; `seances` et `programmes` donnent les choix                          | Préparation |
+| `staff`         | Membres, compétences, contrat, effet du poste et indemnité de départ ; `postesLibres` donne les postes vacants et leurs candidats        | Personnel   |
+| `finances.mois` | Un relevé par mois : `{ mois, recettes, depenses, totalR, totalD, tresorerie, encours }` ; le mois en cours n'a que ses mouvements réels | Finances    |
 
 ## Règles d'affichage
 

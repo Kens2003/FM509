@@ -97,6 +97,7 @@ export {
   faStar,
   faTableList,
   faTag,
+  faUserMinus,
   faTrash,
   faTriangleExclamation,
   faTrophy,

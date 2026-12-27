@@ -6,6 +6,7 @@ import { ajouterJours } from '../donnees/services/calculAge.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { GRADES, creerCoach } from '../tactique/coach.js';
 import { classer } from '../saison/classement.js';
+import { travailNeuf } from './entrainement.js';
 import * as vie from './vie.js';
 
 export const rangAttendu = (m, id) => {
@@ -101,6 +102,7 @@ export function changerDeClub(m, vers) {
   nouveau.coach = { ...(moi ?? creerCoach('moi')), id: 'moi', maitrise: 45 };
   nouveau.interim = null;
   m.moi = vers;
+  m.travail = travailNeuf();
   for (const o of m.dossiers) if (['attente', 'contre', 'acceptee'].includes(o.statut)) o.statut = 'retiree';
   if (ancien) {
     ancien.coach = creerCoach(`I${ancien.id}`, null, { formation: moi.formation });

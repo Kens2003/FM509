@@ -44,6 +44,10 @@ export function mouvement(f, montant, motif) {
   f.caisse += n;
   f.courant[motif] = (f.courant[motif] ?? 0) + n;
 }
+/** Billetterie d'un match de championnat à domicile : la recette annuelle partagée entre `n` rencontres. */
+export function recetteDuMatch(f, n) {
+  if (f.recettes.Billetterie) mouvement(f, f.recettes.Billetterie / n, 'Billetterie');
+}
 export const disponible = (f) => f.budget - f.engage;
 /** Réserve une somme pour une offre ou une arrivée future ; la même somme ne sert jamais deux fois. */
 export function reserver(f, montant) {
@@ -87,14 +91,18 @@ export function echeancesDuJour(f, date) {
 }
 /**
  * Clôture d'un mois : recettes, salaires et charges, puis rapprochement. Clôturer deux fois le même mois est sans
- * effet. `detail` : garder le mois pour l'écran.
+ * effet. `detail` : club dirigé ; le mois est gardé pour l'écran, le staff sort des frais de fonctionnement et la
+ * billetterie a déjà été encaissée match par match.
  */
 export function cloturerMois(f, mois, masse, detail) {
   if (f.dernier === mois) return false;
   f.dernier = mois;
-  for (const [nom, v] of Object.entries(f.recettes)) if (v) mouvement(f, v / 12, nom);
+  for (const [nom, v] of Object.entries(f.recettes))
+    if (v && !(detail && nom === 'Billetterie')) mouvement(f, v / 12, nom);
   mouvement(f, -masse / 12, 'Salaires');
-  mouvement(f, -f.charges / 12, 'Fonctionnement');
+  const { staff = 0, reference = 0, economie = 0 } = detail ?? {};
+  if (staff) mouvement(f, -staff / 12, 'Staff');
+  mouvement(f, -(Math.max(0, f.charges - reference) * (1 - economie)) / 12, 'Fonctionnement');
   const lignes = Object.entries(f.courant),
     total = lignes.reduce((s, [, v]) => s + v, 0);
   if (detail) {
@@ -112,6 +120,15 @@ export function cloturerMois(f, mois, masse, detail) {
   }
   f.courant = {};
   return true;
+}
+/** Un club qui rejoint une division professionnelle en touche les droits : ses recettes couvrent au moins ses salaires. */
+export function rejoindreDivision(f, masse) {
+  const manque = entier(masse * 1.2 - f.revenus);
+  if (manque > 0) {
+    f.recettes['Droits télévisés'] = (f.recettes['Droits télévisés'] ?? 0) + manque;
+    f.revenus += manque;
+  }
+  f.charges = entier(Math.max(0, f.revenus * 0.94 - masse));
 }
 /** Nouveau budget au 1er juillet, selon la caisse, les recettes et les compétitions jouées. */
 export function nouvelExercice(f, masse, prime = 0) {

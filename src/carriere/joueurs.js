@@ -145,10 +145,13 @@ export const risque = (j, date, minutes) =>
   (1 + Math.max(0, 80 - j.cond) / 30) *
   (1 + Math.max(0, ageDe(j, date) - 29) * 0.05) *
   (charge(j, date, 7) > 200 ? 1.35 : 1);
-export function blesser(j, date, R) {
+/** `soins` : durée de l'absence, 1 pour un suivi habituel. */
+export function blesser(j, date, R, soins = 1) {
   const t = BLESSURES.reduce((s, b) => s + b[4], 0);
   let v = R() * t;
-  const [type, min, max, gravite] = BLESSURES.find((b) => (v -= b[4]) < 0) ?? BLESSURES[0];
+  const [type, court, long, gravite] = BLESSURES.find((b) => (v -= b[4]) < 0) ?? BLESSURES[0],
+    min = Math.max(2, Math.round(court * soins)),
+    max = Math.max(min + 1, Math.round(long * soins));
   j.blessure = {
     type,
     gravite,
@@ -161,14 +164,14 @@ export function blesser(j, date, R) {
 }
 
 /* ---------- Évolution annuelle ---------- */
-/** `part` : temps de jeu de la saison, de 0 à 1. Le joueur garde des notes décimales ; la MOY reste entière. */
-export function vieillir(j, date, part, graine) {
+/** `part` : temps de jeu de la saison, de 0 à 1. `rythme` et `decalage` : effet de l'entraînement, voir entrainement.js. Le joueur garde des notes décimales ; la MOY reste entière. */
+export function vieillir(j, date, part, graine, { rythme = 1, decalage = [] } = {}) {
   const age = ageDe(j, date),
     R = generateur(graine, j.id, date, 'progression');
   j.notes = faireEvoluer(j.notes, {
     ...{ age, poste: j.poste, niveau: j.niveau ?? j.moy, potentiel: j.potentiel, developpement: j.developpement },
-    ...{ duree: 1, facteur: 0.6 + part * 0.75, R },
-  }).map((v) => Math.round(v * 2) / 2);
+    ...{ duree: 1, facteur: (0.6 + part * 0.75) * rythme, R },
+  }).map((v, i) => Math.min(99, Math.max(1, Math.round((v + (decalage[i] ?? 0)) * 2) / 2)));
   const avant = j.moy;
   j.moy = moyenne(j.notes, j.poste);
   j.niveau = (j.niveau ?? avant) + (j.moy - avant);
