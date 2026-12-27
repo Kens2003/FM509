@@ -6,6 +6,7 @@ import { Monde } from '../src/carriere/monde.js';
 import * as P from '../src/carriere/presse/entretien.js';
 import { mesurer, NOMS_TONS } from '../src/carriere/presse/consequences.js';
 import { relever } from '../src/carriere/presse/faits.js';
+import { attentes } from '../src/carriere/attentes.js';
 import { JOURNALISTES } from '../src/carriere/presse/journalistes.js';
 
 let commun, m;
@@ -32,7 +33,7 @@ const dernierMatch = (w) =>
 
 test('bibliothèque : vaste, sans doublon, et chaque question a des réponses de tons variés', () => {
   const c = P.compter();
-  assert.ok(c.questions >= 350 && c.formulations >= 750 && c.combinaisons > 5000 && c.reponses >= 500);
+  assert.ok(c.questions >= 750 && c.formulations >= 1150 && c.combinaisons > 5000 && c.reponses >= 500);
   assert.equal(PAR_TON.size, NOMS_TONS.length);
   assert.equal([...PAR_SUJET.values(), ...PAR_TON.values()].flat().length, QUESTIONS.size, 'deux questions identiques');
   assert.equal([...PAR_REGISTRE.values()].flat().length, REPONSES.size, 'deux réponses identiques');
@@ -142,7 +143,7 @@ test('la réponse donnée change la suite', () => {
   assert.ok(suites.size >= 2);
 });
 
-test('refuser, déléguer, partir, éluder : possible, sans bloquer le calendrier et sans drame', () => {
+test('refuser, déléguer, partir, éluder : possible et sans drame ; une invitation ne périme jamais', () => {
   for (const choix of ['refuser', 'deleguer', 'quitter', 'attendre']) {
     const w = copie(),
       e = P.inviter(w, { genre: 'point' }),
@@ -156,12 +157,19 @@ test('refuser, déléguer, partir, éluder : possible, sans bloquer le calendrie
     }
     if (choix !== 'attendre') P.decider(w, { id: e.id, choix });
     const d = w.date;
-    for (let k = 0; k < 6; k++) passerUnJour(w);
+    for (let k = 0; k < 6; k++) {
+      if (w.matchDuJour) w.simuler(w.matchDuJour);
+      w.jour();
+    }
     assert.notEqual(w.date, d);
     assert.equal(
       P.vue(w, e.id).statut,
-      { refuser: 'refuse', deleguer: 'delegue', quitter: 'quitte', attendre: 'expire' }[choix],
+      { refuser: 'refuse', deleguer: 'delegue', quitter: 'quitte', attendre: 'invite' }[choix],
     );
+    if (choix === 'attendre') {
+      assert.equal(attentes(w).find((x) => x.type === 'presse')?.id, e.id, 'elle retient le calendrier');
+      P.decider(w, { id: e.id, choix: 'refuser' });
+    }
     assert.ok(Math.abs(w.presse.medias - avant.medias) < 6);
     assert.ok(P.refus(w, { id: e.id, choix: 'participer' }));
   }
@@ -206,10 +214,7 @@ test('mémoire : une ambition affichée et un soutien reviennent plus tard dans 
   ];
   const f = relever(w).filter((x) => x.s.startsWith('rappel'));
   assert.ok(f.some((x) => x.s === 'rappelCritique' && x.v.j === j.id && x.v.quand === '2026-08-20'));
-  const e = invitation(
-    w,
-    f.filter((x) => x.s === 'rappelCritique'),
-  );
+  const e = invitation(w, [f.find((x) => x.s === 'rappelCritique'), { s: 'vestiaire', p: 1, v: {} }]);
   P.decider(w, { id: e.id, choix: 'participer' });
   assert.match(P.vue(w, e.id).question.texte, new RegExp(`${j.nom}|20 août`));
 });
@@ -228,4 +233,47 @@ test('sauvegarde : l’entretien reprend au même mot, reste léger, et une anci
   const vieux = new Monde({ ...commun, etat });
   assert.deepEqual(vieux.presse.entretiens, []);
   assert.ok(P.inviter(vieux, { genre: 'point' }));
+});
+
+test('presse : sans cinq questions possibles, personne n’est convoqué', () => {
+  const w = copie(),
+    j = w.effectif(w.moi)[0].id;
+  assert.equal(invitation(w, [{ s: 'rappelSoutienOui', p: 9, v: { j } }]), null);
+  assert.ok(
+    invitation(w, [
+      { s: 'rappelSoutienOui', p: 9, v: { j } },
+      { s: 'vestiaire', p: 1, v: {} },
+    ]),
+  );
+});
+
+test('presse : chaque question s’écrit avec ses faits, et disparaît dès qu’il en manque un', () => {
+  const w = copie(),
+    [a, b] = [...w.clubs.keys()].filter((id) => id !== w.moi),
+    tout = {
+      ...{ j: w.effectif(w.moi)[0].id, adv: a, autre: b, prochain: a, coach: w.clubs.get(a).coach.id, n: 3, n2: 5 },
+      ...{ score: '2-1', min: 88, comp: w.clubs.get(w.moi).ligue, place: '4e', placeAdv: '2e', montant: 4e9 },
+      ...{ quand: '2026-08-20', forme: '4-3-3', ecart: 'deux points', prix: 'prix' },
+    };
+  for (const q of [...PAR_SUJET.values()].flat()) {
+    const trous = q.trous.filter((t) => t !== 'club');
+    assert.ok(P.connue(q, tout), q.texte);
+    for (const t of trous) {
+      const { [t]: _, ...reste } = tout;
+      assert.ok(!P.connue(q, reste), `${q.texte} sans ${t}`);
+    }
+    const texte = P.ecrire(w, q, tout);
+    assert.doesNotMatch(texte, /[{}|[\]…]|undefined|null|NaN/, texte);
+    /* accords : jamais « de Arsenal » ni « à Le Havre » */
+    assert.doesNotMatch(texte, / (de|que) [AEIOUÉ]| (à|de) Les? /, texte);
+  }
+});
+
+test('presse : une blessure au match fait revenir la question le jour du retour', () => {
+  const w = copie(),
+    j = w.effectif(w.moi).find((x) => !x.blessure);
+  j.blessure = { type: 'x', gravite: 50, debut: '2026-10-19', fin: '2026-12-01' };
+  delete w.presse.blesses[j.id];
+  P.jour(w);
+  assert.equal(w.presse.blesses[j.id], '2026-10-19');
 });

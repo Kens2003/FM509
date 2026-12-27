@@ -133,9 +133,20 @@ const cr = (a, b) => ({
     joueurs: [],
   })),
 });
+/** Répond à tout ce qui retient le calendrier : la presse à l'adjoint, les offres refusées. */
+async function trancher(s) {
+  for (let a = s.arret, k = 0; a && k < 20; a = s.arret, k++) {
+    if (a.type === 'presse') await s.agir('presse', { id: a.id, choix: 'deleguer' });
+    else if (a.type === 'offre') await s.agir('repondreOffre', { id: a.id, choix: 'refuser' });
+    else if (a.type === 'decision')
+      await s.agir('message', { id: a.id, reponse: s.messages.find((x) => x.id === a.id).decision.options.at(-1).id });
+    else return;
+  }
+}
 /** Va jusqu'à notre prochain match dans une compétition ; les autres sont gagnés en chemin. */
 async function jusquAuMatch(s, comp = 'L00005') {
-  for (let k = 0; k < 60; k++) {
+  for (let k = 0; k < 90; k++) {
+    await trancher(s);
     if (s.arret?.type !== 'match') await s.agir('avancer');
     else if (s.match(s.arret.id).comp === comp) return s.match(s.arret.id);
     else await s.agir('resultat', { id: s.arret.id, cr: cr(1, 0) });
@@ -156,11 +167,15 @@ test('« Continuer » joue les autres matchs et s’arrête au match du club', a
   await s.agir('resultat', { id: m.id, cr: cr(2, 1) });
   await s.agir('resultat', { id: m.id, cr: cr(0, 9) });
   assert.deepEqual(m.score, [2, 1], 'un résultat ne s’enregistre qu’une fois');
+  await trancher(s);
   /* deux demandes en même temps n'avancent qu'une fois */
   const [a, b] = await Promise.all([s.agir('avancer'), s.agir('avancer')]);
   assert.equal(a, b);
   const j1 = s.matchs.filter((x) => x.comp === 'L00005' && x.journee === 1);
-  for (let k = 0; k < 8 && !s.arret && !j1.every((x) => x.score); k++) await s.agir('avancer');
+  for (let k = 0; k < 12 && s.arret?.type !== 'match' && !j1.every((x) => x.score); k++) {
+    await trancher(s);
+    if (!s.arret) await s.agir('avancer');
+  }
   assert.ok(j1.every((x) => x.score));
   const cl = s.classement('L00005');
   assert.ok(cl.every((x) => x.mj === 1));
@@ -182,7 +197,9 @@ test('la progression se sauvegarde et se rouvre à l’identique', async () => {
   const s = await carriere(),
     m = await jusquAuMatch(s);
   await s.agir('resultat', { id: m.id, cr: cr(3, 3) });
+  await trancher(s);
   await s.agir('avancer');
+  await trancher(s);
   s.sauvegarder();
   const relue = await SourceCarriere.ouvrir(JSON.parse(JSON.stringify(s.sauvegarde)), raccord);
   assert.equal(relue.date, s.date);

@@ -18,7 +18,7 @@ const neuf = monde(),
   note = (j, c) => j.notes[CLES_ATTRIBUTS.indexOf(c)];
 
 test('les six listes de référence sont complètes et exactes au départ d’une carrière', () => {
-  const tailles = { MOY: 250, VALEUR: 50, SALAIRE: 50, BUDGET: 40 };
+  const tailles = { MOY: 262, VALEUR: 56, SALAIRE: 50, BUDGET: 40 };
   for (const [k, n] of Object.entries(tailles)) assert.equal(Object.keys(R[`${k}_REFERENCE`]).length, n, k);
   const de = (id) => neuf.joueurs.get(id);
   for (const [id, v] of Object.entries(R.MOY_REFERENCE)) {

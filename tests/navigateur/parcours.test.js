@@ -52,7 +52,7 @@ const aller = async (p, h) => {
   await p.waitForFunction((x) => location.hash === x, h);
 };
 const RUBRIQUES =
-  'quartier calendrier messagerie effectif tactique preparation transferts finances personnel competitions monde chiffres'.split(
+  'quartier calendrier messagerie effectif formation tactique preparation transferts finances personnel competitions monde chiffres'.split(
     ' ',
   );
 
@@ -147,11 +147,11 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.waitForFunction(() => document.querySelectorAll('.sauvegarde').length === 1);
     }));
 
-  test('aperçu : les douze rubriques, isolées des carrières', () =>
+  test('aperçu : les treize rubriques, isolées des carrières', () =>
     ouvrir('#/apercu', {}, async (p) => {
       const liens = p.locator('.lateral nav a');
       await liens.first().waitFor();
-      assert.equal(await liens.count(), 12);
+      assert.equal(await liens.count(), 13);
       for (const [i, r] of RUBRIQUES.entries()) {
         await liens.nth(i).click();
         await p.waitForFunction((x) => location.hash === `#/apercu/${x}`, r);
@@ -185,7 +185,7 @@ describe('parcours', { concurrency: 4 }, () => {
 
   test('barre latérale : réduite, elle garde ses info-bulles et son état', () =>
     ouvrir('#/apercu/quartier', {}, async (p) => {
-      await p.getByRole('button', { name: 'Réduire' }).click();
+      await p.getByRole('button', { name: 'Replier ou déplier le menu' }).click();
       await p.waitForFunction(() => document.querySelector('.lateral').offsetWidth < 90);
       await p.locator('.lateral nav a').nth(3).hover();
       await p.locator('.bulle', { hasText: 'Effectif' }).waitFor();
@@ -248,8 +248,6 @@ describe('parcours', { concurrency: 4 }, () => {
     ouvrir('#/apercu/quartier', {}, async (p) => {
       const continuer = p.locator('.btn.continuer');
       await continuer.click();
-      await p.locator('dialog').getByText('Une décision importante').waitFor();
-      await p.locator('dialog').getByRole('button', { name: 'Voir le message' }).click();
       await p.getByRole('heading', { level: 1, name: 'Messagerie' }).waitFor();
       await p
         .locator('.decision')
@@ -463,10 +461,22 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
       const continuer = p.locator('.btn.continuer'),
         calme = () => p.waitForFunction(() => !document.querySelector('.continuer.charge'));
-      for (let k = 0; k < 9 && !/\/match\//.test(chemin(p)); k++) {
+      for (let k = 0; k < 25 && !/\/match\//.test(chemin(p)); k++) {
         await continuer.dblclick();
         await calme();
-        await p.waitForTimeout(150);
+        /* une conférence ou une offre retient le calendrier : on répond, puis on continue */
+        const attente = p.locator('dialog.attente-decision');
+        const retenu = await attente.waitFor({ timeout: 1500 }).then(
+          () => true,
+          () => false,
+        );
+        if (retenu) {
+          await attente
+            .getByRole('button', { name: /^Refuser/ })
+            .last()
+            .click();
+          await attente.waitFor({ state: 'detached' });
+        }
       }
       assert.match(chemin(p), /\/match\//);
       /* un onze est proposé d'office */
@@ -490,8 +500,8 @@ describe('parcours', { concurrency: 4 }, () => {
       const joue = (await p.locator('.bande-resultats a').first().getAttribute('href')).split('/').at(-1);
       for (const r of [
         ...RUBRIQUES,
-        'calendrier?vue=liste',
-        'calendrier?mois=2026-08',
+        'calendrier',
+        'calendrier?vue=mois&mois=2026-08',
         'competition/L00005',
         'competition/L00001?onglet=statistiques',
         'competition/L00001?onglet=resultats',
@@ -668,10 +678,9 @@ describe('parcours', { concurrency: 4 }, () => {
         assert.equal(await p.locator('dialog').count(), 0, 'une fenêtre vue ne revient pas');
         await p.evaluate(() => document.activeElement?.blur());
         await p.keyboard.press('Space');
-        await p.getByText('Une décision attend votre réponse').waitFor();
+        /* Espace mène droit à ce qui bloque */
+        await p.getByRole('heading', { level: 1, name: 'Messagerie' }).waitFor();
         assert.equal(await jour(p), avant, 'la décision bloque toujours');
-        await p.locator('.continuer').click();
-        await p.locator('dialog').getByRole('button', { name: 'Voir le message' }).click();
         await p.locator('.decision').getByRole('button', { name: 'Présenter un plan précis' }).click();
         await p.locator('dialog').getByRole('button', { name: 'Présenter un plan précis' }).click();
         await p.getByText('Décision prise').waitFor();
@@ -696,6 +705,22 @@ describe('parcours', { concurrency: 4 }, () => {
         });
         assert.equal(await jour(p), avant);
         await p.keyboard.press('Space');
+        /* un journaliste attend encore : la fenêtre s'ouvre, X refuse, puis Espace reprend */
+        const attente = p.locator('dialog.attente-decision');
+        for (
+          let k = 0;
+          k < 4 &&
+          (await attente.waitFor({ timeout: 2500 }).then(
+            () => true,
+            () => false,
+          ));
+          k++
+        ) {
+          assert.equal(await jour(p), avant, 'le calendrier attend');
+          await p.keyboard.press('x');
+          await attente.waitFor({ state: 'detached' });
+          await p.keyboard.press('Space');
+        }
         await p.waitForFunction(
           (d) =>
             document.querySelector('.barre-date').getAttribute('datetime') !== d || location.hash.includes('/match/'),

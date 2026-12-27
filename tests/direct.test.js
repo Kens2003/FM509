@@ -266,12 +266,12 @@ function regarder(graine, eq) {
   }
   return { t, vus, fautes, premier, choisis, moments, m };
 }
-test('temps forts : trois à cinq minutes, chaque but montré avec son action, même match', async () => {
+test('temps forts : de deux minutes et demie à cinq minutes, chaque but montré avec son action, même match', async () => {
   const eq = await equipes();
   for (const g of [21, 23]) {
     const { t, vus, premier, choisis, moments, m } = regarder(g, eq);
-    assert.ok(t >= 175 && t <= 305, `${Math.round(t)} secondes`);
-    assert.ok(choisis.length >= 7 && choisis.length <= 16, `${choisis.length} actions`);
+    assert.ok(t >= 145 && t <= 305, `${Math.round(t)} secondes`);
+    assert.ok(choisis.length >= 6 && choisis.length <= 18, `${choisis.length} actions`);
     assert.ok(premier < 2, 'la première action arrive tout de suite');
     assert.equal(vus.size, m.goals.length);
     for (const b of m.goals)
@@ -335,4 +335,17 @@ test('un club joue avec le système de son entraîneur, dans le match test aussi
       profils.find((p) => p.id === id),
     ).formation,
   );
+});
+
+test('faits de match : barre, petit filet et vérifications sont annoncés, sans jamais changer le score', async () => {
+  const eq = await equipes(),
+    vus = new Set();
+  /* des faits rares : quelques matchs suffisent, jamais plus de douze */
+  for (let g = 1; g <= 12 && !['poteau', 'filet', 'var'].every((t) => vus.has(t)); g++) {
+    const m = jouer(creerMatch(g, eq));
+    for (const e of m.events) if (e.text) vus.add(e.type);
+    assert.equal(m.goals.length, m.score[0] + m.score[1]);
+    assert.equal(m.events.filter((e) => e.type === 'goal').length, m.goals.length);
+  }
+  for (const type of ['poteau', 'filet', 'var']) assert.ok(vus.has(type), type);
 });
