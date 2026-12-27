@@ -199,6 +199,7 @@ function reveler(m, r) {
   const gagne = nous.includes(un);
   poster(m, {
     ...{ type: 'club', de: 'Direction', lien: LIBELLES.lien },
+    ...{ important: true, evenement: { genre: 'recompense', niveau: 'info' } },
     objet: gagne ? `${un.nom} est ${LIBELLES.prix}` : `${nous[0].nom} sur le podium du ${LIBELLES.prix}`,
     corps: nous.map((n) => {
       const place = podium.indexOf(n) + 1;

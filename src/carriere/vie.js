@@ -4,6 +4,7 @@
  */
 import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
 import { generateur } from '../donnees/services/hasard.js';
+import { classer } from '../saison/classement.js';
 import { ageDe } from './joueurs.js';
 
 const MAX_MESSAGES = 160,
@@ -12,8 +13,13 @@ export const euros = (c) => {
   const e = c / 100;
   return e >= 1e6 ? `${String(Math.round(e / 1e5) / 10).replace('.', ',')} M€` : `${Math.round(e / 1000)} k€`;
 };
+/**
+ * `evenement` : { genre, niveau } pour ce qui mérite une fenêtre, voir src/interface/evenements.js. `cle` : un même fait
+ * ne se raconte qu'une fois.
+ */
 export function poster(m, x) {
   if (!m.moi && x.type !== 'club') return null;
+  if (x.cle && m.messages.some((y) => y.cle === x.cle)) return null;
   const id = `msg${++m.compteur}`;
   m.messages.unshift({ id, date: m.date, lu: false, ...x });
   if (m.messages.length > MAX_MESSAGES) m.messages.length = MAX_MESSAGES;
@@ -23,12 +29,14 @@ export function publier(m, x) {
   m.articles.unshift({ id: `art${++m.compteur}`, date: m.date, clubs: [], joueurs: [], ...x });
   if (m.articles.length > MAX_ARTICLES) m.articles.length = MAX_ARTICLES;
 }
+const evenement = (genre, niveau = 'info') => ({ important: true, evenement: { genre, niveau } });
 const nom = (m, id) => m.clubs.get(id)?.nom ?? 'club inconnu';
 
 /* ---------- Joueurs ---------- */
 export const blessure = (m, j, b) =>
   poster(m, {
     ...{ type: 'blessure', de: 'Médecin du club', objet: `${j.nom} blessé`, lien: 'preparation?onglet=medical' },
+    ...(joursEntre(b.debut ?? m.date, b.retourMin ?? m.date) >= 45 ? evenement('blessure') : {}),
     corps: [
       `[[j:${j.id}]] souffre d’une blessure : ${b.type.toLowerCase()}.`,
       'La date de retour reste une estimation.',
@@ -66,6 +74,26 @@ export const retraite = (m, j) =>
     corps: [`${j.nom} met fin à sa carrière à ${ageDe(j, m.date)} ans.`],
   });
 export function transfert(m, j, de, op) {
+  /* arrivée ou départ qui compte pour nous : signature d'un joueur du niveau du onze, ou très grosse somme */
+  if (m.moi && (op.vers === m.moi || de === m.moi) && op.type !== 'retour') {
+    const niveau = m.clubs.get(m.moi).niveau;
+    if ((op.montant ?? 0) >= 3_500_000_000 || j.moy >= niveau)
+      poster(m, {
+        ...{
+          type: 'offre',
+          de: 'Direction sportive',
+          lien: `joueur/${j.id}`,
+          cle: `transfert-${op.id ?? j.id + m.date}`,
+        },
+        ...evenement('transfert'),
+        objet: op.vers === m.moi ? `${j.nom} est arrivé` : `${j.nom} a quitté le club`,
+        corps: [
+          op.vers === m.moi
+            ? `[[j:${j.id}]] rejoint le groupe${de ? `, en provenance de [[c:${de}]]` : ''}.`
+            : `[[j:${j.id}]] rejoint [[c:${op.vers}]]${op.montant ? ` pour ${euros(op.montant)}` : ''}.`,
+        ],
+      });
+  }
   m.articles = m.articles.filter((a) => !(a.rumeur && a.joueurs.includes(j.id)));
   const gros = (op.montant ?? 0) >= 3_500_000_000,
     nous = op.vers === m.moi || de === m.moi;
@@ -107,6 +135,8 @@ export const offreRecue = (m, o) => {
   const j = m.joueurs.get(o.joueurId);
   return poster(m, {
     ...{ type: 'offre', de: 'Direction sportive', objet: `Offre pour ${j.nom}`, lien: `offre/${o.id}` },
+    /* un joueur majeur ou une très grosse somme : la proposition mérite mieux qu'une ligne au courrier */
+    ...(o.montant >= 3_500_000_000 || j.moy >= m.clubs.get(m.moi).niveau ? evenement('offre', 'choix') : {}),
     corps: [
       `[[c:${o.clubId}]] ${o.retour ? 'revient et ' : ''}propose ${euros(o.montant)} pour [[j:${j.id}]].`,
       'Vous pouvez accepter, refuser ou demander davantage.',
@@ -226,6 +256,24 @@ export function apresMatch(m, x) {
     ],
   });
 }
+/** Dix victoires d'affilée, puis tous les cinq matchs : assez rare pour être fêté. */
+export function serieRare(m) {
+  let n = 0;
+  for (const x of m.saison.matchs
+    .filter((y) => y.score && (y.dom === m.moi || y.ext === m.moi))
+    .sort((a, b) => (a.date < b.date ? 1 : -1))) {
+    const [a, b] = x.dom === m.moi ? x.score : [x.score[1], x.score[0]];
+    if (a <= b) break;
+    n++;
+  }
+  if (n < 10 || n % 5) return;
+  poster(m, {
+    ...{ type: 'club', de: 'Direction', cle: `serie-${m.date}`, lien: 'calendrier' },
+    ...evenement('exceptionnel'),
+    objet: `${n} victoires de suite`,
+    corps: ['Une telle série est exceptionnelle. Tout le club vous félicite.'],
+  });
+}
 /** Réponse à une question d'une ancienne sauvegarde ; les entretiens actuels sont dans presse/entretien.js. */
 export function repondrePresse(m, msg, id) {
   if (id === 'passer') return;
@@ -250,6 +298,7 @@ export function sacre(m, e) {
   });
   if (e.vainqueur === m.moi)
     poster(m, {
+      ...evenement('trophee'),
       type: 'club',
       de: 'Direction',
       objet: `${e.nom} : le titre est à nous`,
@@ -279,6 +328,57 @@ export const nouvelleSaison = (m) =>
     ],
   });
 
+/** Titre de champion, montée, grande qualification, comptes dans le rouge : chacun une seule fois. */
+function grandesDates(m) {
+  const c = m.clubs.get(m.moi),
+    matchs = c.ligue ? m.saison.championnats.get(c.ligue).matchs : [];
+  if (matchs.length && matchs.every((x) => x.score)) {
+    const e = m.edition(c.ligue),
+      i = classer(m.divisions[c.ligue], matchs, { points: e.points, departage: e.departage }).findIndex(
+        (x) => x.clubId === c.id,
+      ),
+      competition = m.base.championnats.get(c.ligue).nom;
+    if (!i)
+      poster(m, {
+        ...{ type: 'club', de: 'Direction', cle: `titre-${m.annee}`, lien: `competition/${c.ligue}` },
+        ...evenement('trophee'),
+        objet: `Champions : ${competition}`,
+        corps: ['Le titre est à nous. Toute la direction félicite le staff et les joueurs.'],
+      });
+    if (e.promotions?.directes?.includes(i + 1))
+      poster(m, {
+        ...{ type: 'club', de: 'Direction', cle: `montee-${m.annee}`, lien: `competition/${c.ligue}` },
+        ...evenement('qualification'),
+        objet: 'Le club monte en première division',
+        corps: [`Notre place en ${competition} nous ouvre la division supérieure.`],
+      });
+  }
+  /* demi-finale et finale : le prochain tour est tiré et nous y sommes */
+  for (const x of m.saison.autres) {
+    if (x.score || (x.dom !== m.moi && x.ext !== m.moi) || !/^(Demi|Finale)/.test(x.tour ?? '')) continue;
+    const e = m.epreuves[x.comp],
+      finale = x.tour === 'Finale';
+    if (
+      !e ||
+      ['barrage', 'super'].includes(e.type) ||
+      !m.saison.autres.some((y) => y.comp === x.comp && y.score && [y.dom, y.ext].includes(m.moi))
+    )
+      continue;
+    poster(m, {
+      ...{ type: 'club', de: 'Direction', lien: `competition/${x.comp}` },
+      ...{ cle: `tour-${m.annee}-${x.comp}-${finale ? 'finale' : 'demie'}`, ...evenement('qualification') },
+      objet: `${e.nom} : nous sommes en ${finale ? 'finale' : 'demi-finale'}`,
+      corps: [`Prochain adversaire : [[c:${x.dom === m.moi ? x.ext : x.dom}]].`],
+    });
+  }
+  if (m.date.endsWith('-01') && c.fin.caisse < 0)
+    poster(m, {
+      ...{ type: 'club', de: 'Direction', cle: `rouge-${m.annee}`, lien: 'finances' },
+      ...evenement('finances'),
+      objet: 'Les comptes du club sont dans le rouge',
+      corps: ['La trésorerie est négative. Les prochains achats devront attendre des ventes ou de nouvelles recettes.'],
+    });
+}
 /** Alertes du marché et rumeurs. */
 export function jour(m) {
   if (!m.moi) return;
@@ -292,6 +392,7 @@ export function jour(m) {
       },
       ...{ lien: 'transferts', corps: ['Après la fermeture, seuls les joueurs libres peuvent encore arriver.'] },
     });
+  grandesDates(m);
   if (h.ouvert && m.date === m.marcheOuvert) return;
   const R = generateur(m.graine, m.date, 'rumeur');
   if (h.ouvert && R() < 0.12) rumeur(m, R);

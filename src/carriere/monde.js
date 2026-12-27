@@ -503,6 +503,7 @@ export class Monde {
       );
     if ([m.dom, m.ext].includes(this.moi)) {
       vie.apresMatch(this, m);
+      vie.serieRare(this);
       ambianceDuMatch(this, m);
       presse.apresMatch(this, m);
     }
