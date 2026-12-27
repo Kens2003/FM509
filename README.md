@@ -6,21 +6,23 @@ Jeu de gestion de football, dans le navigateur. Projet à deux, chacun avec son 
 
 ## Avancement
 
-| Partie                                                                                                                               | État                                                          |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| Introduction, menu, paramètres, personnalisation, crédits                                                                            | Fonctionne                                                    |
-| Carrières : créer, reprendre, renommer, copier, exporter, importer, supprimer                                                        | Fonctionne ; les anciennes sauvegardes s'ouvrent              |
-| Défis (une situation de départ, un objectif) et match test entre deux équipes au choix                                               | Fonctionne                                                    |
-| Tactique : onze, consignes, tireurs, plan pour un seul match, ballon à déplacer pour voir les appuis                                 | Fonctionne et change le jeu sur le terrain                    |
-| Match en direct ou en temps forts, changements et consignes, prolongation, tirs au but                                               | Fonctionne                                                    |
-| Championnats, coupes nationales, Europe, supercoupes, barrages, montées et relégations                                               | Fonctionne, saison après saison                               |
-| Mercato : négociations à plusieurs tours, bonus, budget salarial, prêts, échanges, clauses, pré-contrats, joueurs libres, recruteurs | Fonctionne ; les autres clubs recrutent avec les mêmes règles |
-| Entraîneurs : style, formation, adaptation pendant le match                                                                          | Fonctionne pour les clubs dirigés par le jeu                  |
-| Fatigue, blessures, suspensions, progression, retraites, jeunes                                                                      | Fonctionne                                                    |
-| Ballon d'or : nommés, cérémonie, classement, archives                                                                                | Fonctionne, saison après saison                               |
-| Messagerie, interviews à choix multiples, palmarès et musée                                                                          | Fonctionne                                                    |
-| Menu du joueur, consigne individuelle, remplacement prévu, échanges, fenêtres des grands événements, touche Espace                   | Fonctionne                                                    |
-| Entraînement au choix, recrutement du staff, comptes mois par mois                                                                   | Fonctionne                                                    |
+| Partie                                                                                                                                       | État                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Introduction, menu, paramètres, personnalisation, crédits                                                                                    | Fonctionne                                                    |
+| Carrières : créer, reprendre, renommer, copier, exporter, importer, supprimer                                                                | Fonctionne ; les anciennes sauvegardes s'ouvrent              |
+| Défis (une situation de départ, un objectif) et match test entre deux équipes au choix                                                       | Fonctionne                                                    |
+| Tactique : onze, consignes, tireurs, plan pour un seul match, ballon à déplacer pour voir les appuis                                         | Fonctionne et change le jeu sur le terrain                    |
+| Match en direct ou en temps forts, changements et consignes, prolongation, tirs au but                                                       | Fonctionne                                                    |
+| Championnats, coupes nationales, Europe, supercoupes, barrages, montées et relégations                                                       | Fonctionne, saison après saison                               |
+| Mercato : négociations à plusieurs tours, bonus, budget salarial, prêts, échanges, clauses, pré-contrats, joueurs libres, recruteurs         | Fonctionne ; les autres clubs recrutent avec les mêmes règles |
+| Entraîneurs : style, formation, adaptation pendant le match                                                                                  | Fonctionne pour les clubs dirigés par le jeu                  |
+| Fatigue, blessures, suspensions, progression, retraites, jeunes                                                                              | Fonctionne                                                    |
+| Ballon d'or : nommés, cérémonie, classement, archives                                                                                        | Fonctionne, saison après saison                               |
+| Messagerie, interviews à choix multiples, palmarès et musée                                                                                  | Fonctionne                                                    |
+| Menu du joueur, consigne individuelle, remplacement prévu, échanges, fenêtres des grands événements, touche Espace                           | Fonctionne                                                    |
+| Centre de formation, mise à l'écart, temps de jeu, mandats au directeur sportif, demandes à la direction, pronostics, fiches des entraîneurs | Fonctionne                                                    |
+| Chiffres de la saison par équipe et par joueur, résultat rapide animé, trophées de fin de saison                                             | Fonctionne                                                    |
+| Entraînement au choix, recrutement du staff, comptes mois par mois                                                                           | Fonctionne                                                    |
 
 L'aperçu (« Voir l'interface ») montre tous les écrans à la tête de Barcelona, avec les vrais clubs et joueurs de la base ; les résultats, blessures, offres, comptes mensuels, membres du staff et jeunes de l'académie y sont simulés. Il est ouvert à tout le monde, y compris sur le site construit, et ne touche jamais aux carrières.
 
@@ -69,6 +71,7 @@ docs/          feuille de route et travail à deux
 
 - [Interface : données attendues et points à raccorder](docs/contrat-interface.md)
 - [La saison, le marché et leurs règles](docs/saison.md)
+- [Les systèmes de la carrière et leurs liens](docs/systemes-lies.md)
 - [Base de données : contenu, notation, mise à jour, sources](docs/base-de-donnees/README.md)
 - [Travailler à deux et mettre le jeu en ligne](docs/travailler-a-deux.md)
 - [Feuille de route](docs/feuille-de-route.md)

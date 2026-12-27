@@ -57,7 +57,7 @@ Une composition porte aussi `individuelles` (`{ joueurId: consigne }`, voir `src
 
 ## Grands événements
 
-Un message peut porter `evenement: { genre, niveau, vu }`. `info` montre une carte dans un coin, `choix` une fenêtre à laquelle on peut répondre plus tard, `bloquant` une fenêtre dont la réponse est attendue par le calendrier. Chaque événement se montre une fois, jamais pendant un match, et reste dans la messagerie. Un événement de plus de dix jours n'ouvre plus rien, sauf une décision bloquante. `cle` empêche d'annoncer deux fois le même fait. Un entretien avec la presse n'ouvre jamais de fenêtre.
+Un message peut porter `evenement: { genre, niveau, vu }`. `info` montre une carte dans un coin, `choix` une fenêtre à laquelle on peut répondre plus tard, `bloquant` une fenêtre dont la réponse est attendue par le calendrier. Chaque événement se montre une fois, jamais pendant un match, et reste dans la messagerie. Un événement de plus de dix jours n'ouvre plus rien, sauf une décision bloquante. `cle` empêche d'annoncer deux fois le même fait. Un entretien avec la presse n'ouvre pas de fenêtre : la raison du blocage s'affiche près de « Continuer », avec un lien.
 
 ## Raccourcis
 
@@ -75,6 +75,7 @@ Espace et C continuent la carrière. Espace garde son sens dans un champ, sur un
 ## Règles d'affichage
 
 - Jamais de moral ni de cohésion, même si la base les contient.
+- Jamais de note de match ni de moyenne de notes ; la MOY, elle, reste visible.
 - Salaires toujours par an et en euros. Attributs toujours sur 100.
 - Dates du monde du jeu uniquement ; l'horloge de l'ordinateur ne sert qu'à dater les sauvegardes.
 - Le onze entier, gardien compris, se voit sans défiler dans l'écran de tactique, avec le poste et la note de chacun.

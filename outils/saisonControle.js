@@ -14,6 +14,7 @@ import { RAISONS } from '../src/carriere/regles.js';
 import { ageDe } from '../src/carriere/joueurs.js';
 import { avisDuJoueur, prixDemande, salaireAttendu } from '../src/carriere/marche.js';
 import { disponible } from '../src/carriere/finances.js';
+import { decider, enCours } from '../src/carriere/presse/entretien.js';
 
 export const GRAINE = 509;
 export const CLUB = 'C000048';
@@ -32,10 +33,12 @@ export async function preparer() {
   const profils = JSON.parse(await readFile(new URL('../src/donnees/coachs/profils.json', import.meta.url), 'utf8'));
   return { base, contrats, profils };
 }
-/** Un jour de plus ; notre match est joué par notre entraîneur, avec les mêmes règles que les autres. */
+/** Un jour de plus ; notre match est joué par notre entraîneur, avec les mêmes règles que les autres. L'adjoint répond à la presse. */
 export function passerUnJour(m) {
   if (m.matchDuJour) m.simuler(m.matchDuJour);
   m.jour();
+  for (let e = enCours(m); e; e = enCours(m))
+    decider(m, { id: e.id, choix: e.statut === 'cours' ? 'quitter' : 'deleguer' });
 }
 const cause = (f) => {
   try {
@@ -67,7 +70,7 @@ function signer(m, joueurId, offreId) {
   }
   return r;
 }
-const cibles = (m, filtre) =>
+export const cibles = (m, filtre) =>
   [...m.joueurs.values()]
     .filter((j) => !j.retraite && !j.fictif && !j.pret && j.clubId !== m.moi && filtre(j))
     .sort((a, b) => b.moy - a.moy || (a.id < b.id ? -1 : 1));

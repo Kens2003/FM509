@@ -19,6 +19,10 @@
 - [x] Temps forts de trois à cinq minutes
 - [x] Ballon d'or : nommés, scrutin, cérémonie, archives ([fonctionnement](saison.md#le-ballon-dor))
 
+- [x] Centre de formation, temps de jeu, prêts détaillés, mandats, demandes à la direction, pronostics ([liens](systemes-lies.md))
+- [x] Trophées de fin de saison, chiffres de la saison, résultat rapide animé
+
 ## À faire
 
+- [ ] Moteur : revenir à 24 tirs et 2,85 buts par match sans perdre la possession logique ni les buts des milieux
 - [ ] Identités fictives, à la toute fin du développement

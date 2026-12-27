@@ -97,7 +97,9 @@ L'intérêt d'un joueur est « inconnu » tant que personne ne l'a observé : ce
 
 Un club ne répond jamais au hasard : `src/carriere/negociations.js` compare l'offre, bonus et clauses compris, à ce que le joueur vaut pour lui. Chaque tour rapproche les positions, use la patience et peut finir par une rupture. Une discussion se met en pause, se reprend et se retire. Les clauses (buts, matchs, titres, pourcentage à la revente) sont payées quand le fait se produit, une seule fois. Le contrat du joueur se discute à part, avec statut, primes et clause libératoire.
 
-Le budget des salaires est séparé de celui des transferts. On peut passer une somme de l'un à l'autre, ou demander un effort à la direction, qui juge les comptes.
+Le budget des salaires est séparé de celui des transferts. On peut passer une somme de l'un à l'autre, ou demander un effort à la direction, avec une raison. Elle accorde tout, une partie, propose de vendre d'abord ou refuse, et vérifie six semaines plus tard ce que l'argent a permis. Elle ne promet jamais deux fois la même somme.
+
+Le directeur sportif peut négocier seul dans des limites fixées d'avance (mandats). Voir [les systèmes liés](systemes-lies.md).
 
 ## Le Ballon d'or
 
@@ -114,6 +116,10 @@ Une édition par saison (`src/carriere/recompenses/`). C'est un prix du jeu, san
 - **Mesures** (`releve.js`) : seulement ce que le jeu produit pour tous les matchs. Interceptions et occasions créées n'existent que dans les matchs dirigés : elles ne comptent pas. Le poste retenu est le poste principal du joueur.
 - **Secret** : les écrans ne reçoivent que `vuePublique`, sans mérite ni place avant leur dévoilement. La sauvegarde, elle, contient de quoi retrouver le classement.
 - Un joueur transféré garde les clubs de la saison récompensée. Les joueurs fictifs des clubs extérieurs ne peuvent pas être nommés.
+
+### Les autres trophées
+
+`trophees.js` lit les mêmes feuilles de match : Trophée Yachine, meilleur défenseur, milieu et attaquant, Trophée Kopa (21 ans au plus), Soulier d'or FM509 (un but vaut 2, 1,5 ou 1 point selon le championnat), prix de chaque championnat et onze de l'année. Le onze choisit parmi les 37 formations celle qui réunit les meilleurs joueurs à leur vrai poste ; une formation déjà utilisée les années précédentes part avec un léger retard.
 
 ## Vie du club
 
@@ -141,6 +147,10 @@ Chaque lundi, la direction de chaque club revoit sa confiance (`src/carriere/con
 - Les autres passent par un calcul rapide : le niveau des onze alignés, la fatigue, le style, le terrain et le hasard, avec la même formule pour tous. Une saison entière se joue en une quinzaine de secondes.
 - Les confrontations directes comptent une fois toutes jouées. Fair-play, tirage au sort et match d'appui ne sont pas simulés ; l'ordre alphabétique départage alors.
 
+## Pronostics
+
+Dans un championnat, l'onglet Pronostics rejoue trois cents fois le reste du calendrier avec la force des onze probables. Il donne les points attendus et les chances de titre, de places hautes et de descente. Le lire ne change rien au monde.
+
 ## Vérifier
 
 `npm run saison` joue la saison 2026-2027 avec la graine 509 et raconte les mouvements, les refus et leurs raisons, le budget, les vainqueurs, les repos courts et les incidents. `tests/monde.test.js` fait la même saison et contrôle les règles.
@@ -149,8 +159,8 @@ Chaque lundi, la direction de chaque club revoit sa confiance (`src/carriere/con
 
 ## Sauvegarde
 
-`donnees.monde` contient la saison en cours, l'état des joueurs et des clubs, les négociations, les messages et les archives. Une saison passée est réduite à ses classements, ses finales et ses statistiques, avec les noms du jour : une finale ne change pas quand un joueur part. Compter 2 à 5 Mo par carrière. `programme`, `travail`, `staff`, `clauses`, `memoires`, `pourparlers` et `recompenses` sont facultatifs : une sauvegarde plus ancienne les reçoit à l'ouverture. Si le navigateur est plein, le jeu le dit et la partie continue : il faut alors exporter ou supprimer une carrière.
+`donnees.monde` contient la saison en cours, l'état des joueurs et des clubs, les négociations, les messages et les archives. Une saison passée est réduite à ses classements, ses finales et ses statistiques, avec les noms du jour : une finale ne change pas quand un joueur part. Compter 2 à 5 Mo par carrière. `programme`, `travail`, `staff`, `clauses`, `memoires`, `pourparlers`, `recompenses`, `formation`, `mandats`, `demandes` et `accueils` sont facultatifs : une sauvegarde plus ancienne les reçoit à l'ouverture. Si le navigateur est plein, le jeu le dit et la partie continue : il faut alors exporter ou supprimer une carrière.
 
 `habits` (écart avec les habitudes naturelles) et `apprend` (travail en cours) sont gardés par joueur, seulement s'ils existent.
 
-Le format de `codage.js` est figé, sauf la liste des formations, qui s'allonge par la fin. Pour le changer, augmenter `VERSION` dans `src/interface/noyau/sauvegardes.js` et écrire la migration.
+Le format de `codage.js` est figé, sauf la liste des formations, qui s'allonge par la fin ; le 4-6-0, retiré du jeu, s'y lit comme un 4-3-3 sans avant-centre fixe. Pour le changer, augmenter `VERSION` dans `src/interface/noyau/sauvegardes.js` et écrire la migration.
