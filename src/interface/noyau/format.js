@@ -23,6 +23,7 @@ export const ABSENT = 'Non disponible';
 
 const enTemps = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
 export const ajouterJours = (iso, n) => new Date(enTemps(iso) + n * 864e5).toISOString().slice(0, 10);
+export const joursDepuis = (a, b) => Math.max(0, ecartJours(a, b));
 export const ecartJours = (a, b) => Math.round((enTemps(b) - enTemps(a)) / 864e5);
 /** 0 = lundi. */
 export const jourSemaine = (iso) => (new Date(enTemps(iso)).getUTCDay() + 6) % 7;

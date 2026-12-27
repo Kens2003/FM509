@@ -4,6 +4,7 @@ const MANIERES = {
   tetePlongeante: 'tête plongeante',
   volee: 'de volée',
   demiVolee: 'demi-volée',
+  retourne: 'retourné acrobatique',
   reprise: 'en une touche',
   enroule: 'frappe enroulée',
   exterieur: 'extérieur du pied',

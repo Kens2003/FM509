@@ -13,10 +13,12 @@ import { tactique } from './tactique.js';
 import { preparation } from './preparation.js';
 import { transferts, proposer, offre, contrat } from './transferts.js';
 import { finances } from './finances.js';
+import { formation } from './formation.js';
 import { personnel, staff } from './personnel.js';
 import { competitions, competition } from './competitions.js';
 import { monde, article, palmares } from './monde.js';
 import { ballonDor } from './ballonDor.js';
+import { entraineur } from './entraineur.js';
 import { chiffres } from './chiffres.js';
 import { manager, bilan, celebration, saisonSuivante } from './saison.js';
 import { jourDeMatch, direct, final, rapport, pageAmical } from './match.js';
@@ -38,6 +40,7 @@ export const PAGES = {
   preparation,
   transferts,
   finances,
+  formation,
   personnel,
   competitions,
   monde,
@@ -52,6 +55,7 @@ export const PAGES = {
   offre,
   contrat,
   staff,
+  entraineur,
   competition,
   article,
   palmares,

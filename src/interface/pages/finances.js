@@ -1,6 +1,8 @@
 /** Finances : comptes mois par mois, tenus par le responsable financier. */
 import { h } from '../noyau/html.js';
-import { euros, majuscule, MOIS, salaire } from '../noyau/format.js';
+import { icone } from '../noyau/icones.js';
+import { lien } from '../noyau/routeur.js';
+import { date, euros, majuscule, MOIS, salaire } from '../noyau/format.js';
 import {
   bouton,
   carte,
@@ -14,11 +16,13 @@ import {
   choix,
   filtres,
 } from '../composants/elements.js';
+import { RAISONS, USAGES } from '../../carriere/direction.js';
 import { courbe, barres, repartition } from '../composants/graphiques.js';
 
 const ONGLETS = [
   ['ensemble', 'Vue d’ensemble'],
   ['details', 'Détails'],
+  ['direction', 'Direction'],
 ];
 const nomMois = (m, court) =>
   court ? MOIS[+m.slice(5, 7) - 1].slice(0, 4) : `${majuscule(MOIS[+m.slice(5, 7) - 1])} ${m.slice(0, 4)}`;
@@ -55,14 +59,61 @@ const salairesAVenir = (s, f) => {
     ])}<h3>Salaires déjà engagés</h3>${barres(
       x.saisons.map((y, i) => ({ nom: y.saison, v: y.montant, fort: !i })),
       { fmt: euros, titre: 'Salaires engagés par saison' },
-    )}<div class="rang">${bouton('Transférer du budget', { action: 'basculer', icone: 'faRightLeft', raison: ouvert('basculerBudget') })}${bouton('Demander une rallonge', { action: 'rallonge', icone: 'faHandshake', raison: ouvert('demanderSalaires') })}</div>`,
+    )}<div class="rang">${bouton('Transférer du budget', { action: 'basculer', icone: 'faRightLeft', raison: ouvert('basculerBudget') })}${bouton('Demander une rallonge', { action: 'rallonge', icone: 'faHandshake', raison: ouvert('demanderSalaires') })}${bouton('Contrats et salaires', { href: lien('effectif?onglet=contrats'), icone: 'faFileSignature' })}</div>`,
   );
 };
+const ETATS = {
+  attente: ['À l’étude', 'accent'],
+  accorde: ['Acceptée', 'bon'],
+  partiel: ['Acceptée en partie', 'bon'],
+  refuse: ['Refusée', 'mauvais'],
+};
+const BILANS = { utile: 'Argent bien employé', decevant: 'Emploi jugé décevant' };
+/** Ce que pense la direction, et les moyens que l'on peut lui demander. */
+const direction = (s) =>
+  h`<div class="grille"><div class="c5">${
+    s.direction &&
+    carte(
+      s.direction.nom,
+      h`<p class="gros-texte">${s.direction.confiance}</p><p>${s.direction.texte}</p>${['pour', 'contre'].map((k) => s.direction[k].length > 0 && h`<ul class="pour-contre">${s.direction[k].map((t) => h`<li class="${k === 'pour' ? 'pour' : 'contre-un'}">${icone(k === 'pour' ? 'faPlus' : 'faMinus')}${t}</li>`)}</ul>`)}`,
+      { ic: 'faLandmark' },
+    )
+  }${carte(
+    'Demander un budget supplémentaire',
+    h`<p>Dites pour quoi, combien, et le minimum qui vous serait utile. La direction répond en quelques jours, puis regarde ce que l’argent a permis.</p>${bouton('Préparer une demande', { action: 'demanderBudget', genre: 'fort', icone: 'faHandshake', raison: s.refus('demanderBudget') })}`,
+  )}</div><div class="c7">${carte(
+    'Vos demandes',
+    s.demandes.length
+      ? h`<ul class="demandes">${s.demandes.map((d) => h`<li><header><time>${date(d.date, 'courte')}</time><b>${USAGES[d.usage]}</b>${puce(...ETATS[d.etat])}</header><p>${euros(d.montant)} demandés, pour : ${RAISONS[d.raison].toLowerCase()}.${d.accorde ? h` <b>${euros(d.accorde)} accordés.</b>` : ''}</p>${d.motif ? h`<p class="doux">${d.motif}</p>` : h`<p class="doux">Réponse vers le ${date(d.reponseLe)}.</p>`}${d.bilan ? puce(BILANS[d.bilan], d.bilan === 'utile' ? 'bon' : 'moyen') : ''}</li>`)}</ul>`
+      : vide('faHandshake', 'Aucune demande pour le moment.'),
+  )}</div></div>`;
+async function demanderBudget(ctx) {
+  const r = await ctx.fenetre({
+    titre: 'Demander un budget supplémentaire',
+    corps: h`<div class="champs"><label class="champ"><span>Pour</span><select name="usage">${Object.entries(USAGES).map(([k, n]) => h`<option value="${k}">${n}</option>`)}</select></label><label class="champ"><span>Raison</span><select name="raison">${Object.entries(RAISONS).map(([k, n]) => h`<option value="${k}">${n}</option>`)}</select></label><label class="champ"><span>Montant demandé</span><span class="champ-ic apres"><input type="number" name="montant" min="100000" step="500000" value="10000000" inputmode="numeric" /><i>€</i></span></label><label class="champ"><span>Minimum utile</span><span class="champ-ic apres"><input type="number" name="minimum" min="0" step="500000" value="0" inputmode="numeric" /><i>€</i></span><small>En dessous, la direction préférera refuser</small></label></div><p class="doux">Une raison que les faits confirment pèse plus qu’un grand montant.</p>`,
+    boutons: [
+      { id: 'non', nom: 'Annuler' },
+      { id: 'oui', nom: 'Envoyer la demande', genre: 'fort' },
+    ],
+    surAction: async (id, d) => {
+      if (id !== 'oui') return;
+      const v = (n) => d.querySelector(`[name=${n}]`).value;
+      await ctx.agir('demanderBudget', {
+        ...{ usage: v('usage'), raison: v('raison') },
+        ...{ montant: Math.round(Number(v('montant'))), minimum: Math.round(Number(v('minimum')) || 0) },
+      });
+    },
+  });
+  if (r !== 'oui') return;
+  ctx.avis('La direction étudie votre demande');
+  ctx.redessiner();
+}
 export function finances(ctx) {
   const { s, q } = ctx,
     f = s.finances;
   if (!f) return { titre: 'Finances', corps: vide('faCoins', 'Les finances du club ne sont pas encore disponibles.') };
-  const o = ongletActif(ctx, ONGLETS),
+  const L = ONGLETS.filter(([k]) => k !== 'direction' || s.demandes),
+    o = ongletActif(ctx, L),
     m = f.mois,
     /* les chiffres du mois portent sur le dernier mois clôturé ; le premier mois de la saison, sur le mois en cours */
     clos = m.filter((x) => !x.encours),
@@ -71,6 +122,7 @@ export function finances(ctx) {
     duMois = d.encours ? 'depuis le début du mois' : `en ${nomMois(d.mois).toLowerCase()}`;
   const ecart = (a, b) => `${duMois}, ${a >= b ? '+' : '−'}${euros(Math.abs(a - b))} sur un mois`;
   const vues = {
+    direction: () => direction(s),
     ensemble: () =>
       h`<div class="chiffres quatre">${chiffre('Trésorerie', euros(f.tresorerie), { ton: 'accent', sous: 'Aujourd’hui' })}${chiffre('Recettes du mois', euros(d.totalR), { sous: p ? ecart(d.totalR, p.totalR) : duMois })}${chiffre('Dépenses du mois', euros(d.totalD), { sous: p ? ecart(d.totalD, p.totalD) : duMois })}${chiffre('Résultat de la saison', euros(m.reduce((t, x) => t + x.totalR - x.totalD, 0)))}</div>
       <div class="grille"><div class="c6">${budget('Budget transferts', f.transferts, f.transferts.initial)}</div><div class="c6">${f.salaires.saisons ? salairesAVenir(s, f) : budget('Masse salariale', f.salaires, f.salaires.plafond, true)}</div>
@@ -138,8 +190,9 @@ export function finances(ctx) {
   };
   return {
     titre: 'Finances',
-    corps: h`${onglets(ONGLETS, o)}${panneau(vues[o](), o)}`,
+    corps: h`${onglets(L, o)}${panneau(vues[o](), o)}`,
     actions: {
+      demanderBudget: () => demanderBudget(ctx),
       basculer: () =>
         saisir(
           'Transférer vers les salaires',

@@ -7,6 +7,7 @@ import { empreinte } from '../../donnees/services/hasard.js';
 import * as R from './raccordement.js';
 import { basculable, etatSalarial } from '../../carriere/budgets.js';
 import { ageDe, ficheDe, statut, valeurDe } from '../../carriere/joueurs.js';
+import { etat as etatTransit } from '../../carriere/transit.js';
 import { deplacerAnnee } from '../../carriere/monde.js';
 import { consignesDe, styleAttaque, styleDefense } from '../../tactique/styles.js';
 import { ligneCompetition } from '../../carriere/competitions.js';
@@ -28,7 +29,10 @@ export function rafraichir(m, j, u) {
   Object.assign(u, {
     ...{ clubId: j.clubId, numero: j.numero, age: ageDe(j, m.date), condition: Math.round(j.cond) },
     ...{ enPret: Boolean(j.pret), proprietaireId: j.pret ? j.proprietaireId : null, blessure: j.blessure },
-    ...{ surListe: j.liste, valeur: euros(valeurDe(j, m.date)) },
+    /* au centre de formation : jeune de la maison, ou joueur du groupe écarté */
+    ...{ jeune: j.equipe === 'jeunes', ecarte: Boolean(j.sanction), intransferable: Boolean(j.intransferable) },
+    sansSuite: Boolean(j.sansSuite),
+    ...{ transit: etatTransit(j, m.date), surListe: j.liste, valeur: euros(valeurDe(j, m.date)) },
     suspendu: vide(j.suspensions) ? null : { ...j.suspensions },
     contrat: j.contrat && {
       ...{
@@ -46,6 +50,8 @@ export function rafraichir(m, j, u) {
       rappel: Boolean(j.pret.rappel),
       ...{ condition: j.pret.condition ?? 0, joues: j.pret.joues ?? 0 },
     },
+    /* matchs du championnat des jeunes, tenus à part de ceux du groupe professionnel */
+    statsJeunes: j.statsJeunes ?? null,
     minutesClub: j.minutes,
     matchsClub: j.matchsEquipe,
   });
@@ -89,7 +95,13 @@ const enDetail = (x) => Object.fromEntries(Object.entries(x ?? {}).map(([k, v]) 
 /** Le prix plafond, le plancher et la patience de l'autre club restent secrets : ils ne passent pas ici. */
 export const offre = (o) => ({
   ...{ id: o.id, sens: o.sens, joueurId: o.joueurId, clubId: o.clubId, type: o.type, statut: o.statut, etape: o.etape },
-  ...{ montant: euros(o.montant), bonus: euros(o.bonus), option: euros(o.option || null), date: o.date },
+  ...{
+    part: o.part ?? 50,
+    montant: euros(o.montant),
+    bonus: euros(o.bonus),
+    option: euros(o.option || null),
+    date: o.date,
+  },
   ...{ echeance: o.echeance, tour: o.tour, contre: euros(o.contre ?? null), arrivee: o.arrivee ?? null },
   ...{ echangeId: o.echangeId ?? null, optionDemandee: euros(o.optionDemandee ?? null) },
   ...{ clauses: enDetail(o.clauses), contreClauses: o.contreClauses ? enDetail(o.contreClauses) : null },

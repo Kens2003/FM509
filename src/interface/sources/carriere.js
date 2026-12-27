@@ -5,6 +5,7 @@
 import { NON_INTEGRE } from './source.js';
 import { SourceBase } from './avecBase.js';
 import { conseils } from './conseils.js';
+import { attentes } from '../../carriere/attentes.js';
 import * as R from './raccordement.js';
 import * as T from './traduction.js';
 import * as sauvegardes from '../noyau/sauvegardes.js';
@@ -32,6 +33,16 @@ import * as E from '../../carriere/recruteur.js';
 import { peutPreSigner } from '../../carriere/regles.js';
 import { signature } from '../../tactique/signature.js';
 import { ageDe, ficheDe } from '../../carriere/joueurs.js';
+import * as formation from '../../carriere/formation.js';
+import * as mandats from '../../carriere/mandats.js';
+import * as budget from '../../carriere/direction.js';
+import * as contrats from '../../carriere/contrats.js';
+import * as valeurs from '../../carriere/valeurs.js';
+import * as prets from '../../carriere/prets.js';
+import * as pronostics from '../../carriere/pronostics.js';
+import * as suites from '../../carriere/suites.js';
+import * as temps from '../../carriere/tempsDeJeu.js';
+import * as transit from '../../carriere/transit.js';
 import * as echanges from '../../carriere/echanges.js';
 import { notesRecentes } from '../../carriere/presse/faits.js';
 import * as presse from '../../carriere/presse/entretien.js';
@@ -44,13 +55,16 @@ const enCentimes = (x) => Object.fromEntries(Object.entries(x ?? {}).map(([k, v]
 function conditions(x) {
   const r = {};
   for (const k of ['montant', 'bonus', 'option']) if (x[k] !== undefined) r[k] = x[k] * CENT;
-  for (const k of ['revente', 'versements', 'condition']) if (x[k] !== undefined) r[k] = x[k];
+  for (const k of ['revente', 'versements', 'condition', 'part']) if (x[k] !== undefined) r[k] = x[k];
   if (x.clauses) r.clauses = enCentimes(x.clauses);
   return r;
 }
+/** Vitesse de circulation du ballon par pays, à peine différente : elle colore le match sans favoriser personne. */
+const RYTHMES = { ENG: 1.05, GER: 1.03, ITA: 0.98 };
 const PAUSE = () => new Promise((ok) => setTimeout(ok));
 /** Au-delà, « Continuer » rend la main même s'il ne s'est rien passé. */
-const JOURS_MAX = 10;
+const JOURS_MAX = 10,
+  JOURS_CALMES = 24;
 
 export class SourceCarriere extends SourceBase {
   /** `raccord` : { base, catalogue, profils }, voir base.js. Sans lui, la carrière s'ouvre sans clubs ni joueurs. */
@@ -145,7 +159,12 @@ export class SourceCarriere extends SourceBase {
       if (!this.clubs.some((x) => x.id === c.id)) this.clubs.push(T.club(m, c, this.stades));
     for (const x of this.clubs) {
       const c = m.clubs.get(x.id);
-      Object.assign(x, { entraineur: nomDe(m, c.coach.id), interim: Boolean(c.interim), grade: c.coach.grade });
+      Object.assign(x, {
+        entraineur: nomDe(m, c.coach.id),
+        entraineurId: c.coach.id,
+        interim: Boolean(c.interim),
+        grade: c.coach.grade,
+      });
       x.jeu = { ...T.jeu(c.coach), formation: c.coach.formation };
     }
     this.competitions = [...this.championnats, ...Object.values(m.epreuves).map((e) => T.epreuve(m, e))];
@@ -180,6 +199,21 @@ export class SourceCarriere extends SourceBase {
     this.staff = (personnel.equipe(m)?.membres ?? []).map((p) => T.membre(m, p));
     this.objectifs = m.moi ? lireObjectifs(m) : [];
     this.direction = this.lireDirection();
+    this.formation = formation.vue(m);
+    this.mandats = m.mandats.map((x) => ({
+      ...x,
+      nomEtat: mandats.ETATS[x.etat],
+      actif: mandats.actif(x),
+      ...{ garanti: R.enEuros(mandats.garanti(x)), montant: R.enEuros(x.montant), maximum: R.enEuros(x.maximum) },
+      salaire: R.enEuros(x.salaire),
+    }));
+    this.demandes = m.demandes.map((d) => ({
+      ...d,
+      ...{ montant: R.enEuros(d.montant), minimum: R.enEuros(d.minimum), accorde: R.enEuros(d.accorde ?? 0) },
+    }));
+    this.arriveesPrevues = m.futurs
+      .filter((f) => f.vers === m.moi)
+      .map((f) => ({ joueurId: f.joueurId, date: f.arrivee, salaire: R.enEuros(f.salaire ?? 0) }));
     this.opportunites = bancs.postesOuverts(m);
     this.lireParcours();
     /* un club quitté en cours de route : sa composition ne sert plus */
@@ -193,8 +227,7 @@ export class SourceCarriere extends SourceBase {
       : null;
     /* jeunes formés chez nous : arrivés pendant la carrière, encore au club et âgés de 21 ans au plus */
     this.academie = m.moi
-      ? m
-          .effectif(m.moi)
+      ? [...m.effectif(m.moi), ...m.jeunesDe(m.moi)]
           .filter((j) => j.jeuneDuClub === m.moi && ageDe(j, m.date) <= 21)
           .map((j) => this.joueur(j.id))
       : [];
@@ -249,7 +282,7 @@ export class SourceCarriere extends SourceBase {
     this.bilanSaison = saisonFinie(m)
       ? {
           ...{ saison: this.saison, prochaine: `${a}-${a + 1}` },
-          joueurId: this.clubId ? (this.meilleurs('note', { clubId: this.clubId, n: 1 })[0]?.j.id ?? null) : null,
+          joueurId: this.clubId ? (this.meilleurs('decisif', { clubId: this.clubId, n: 1 })[0]?.j.id ?? null) : null,
         }
       : null;
     this.rapports = null;
@@ -300,7 +333,8 @@ export class SourceCarriere extends SourceBase {
     return this.monde.plans(m);
   }
   regleDuMatch(m) {
-    return this.monde.regleDe(m) ?? {};
+    const rythme = RYTHMES[this.monde.base.championnats.get(m.comp)?.pays];
+    return { ...(this.monde.regleDe(m) ?? {}), ...(rythme ? { rythme } : {}) };
   }
   compteRendu(m) {
     if (this.relus.has(m.id)) return this.relus.get(m.id);
@@ -406,8 +440,68 @@ export class SourceCarriere extends SourceBase {
     };
   }
   /** Entraînement, blessés et marché : où peut partir un joueur en prêt. */
-  destinations(id) {
-    return N.destinations(this.monde, id);
+  destinations(id, n = 3) {
+    return N.destinations(this.monde, id, n);
+  }
+  /** Ce que coûte un prêt à chaque club, par semaine et au total, en euros. */
+  coutDuPret({ salaire, part, montant = 0 }) {
+    const semaines = Math.max(1, Math.round(joursEntre(this.date, this.monde.finSaison()) / 7));
+    return { ...prets.cout({ salaire, accueil: part, frais: montant, semaines }), semaines };
+  }
+  /** Raisons d'une mise à l'écart, et réactions possibles du joueur envoyé avec les jeunes. */
+  get motifsEcart() {
+    return Object.entries(formation.MOTIFS).map(([id, x]) => ({ id, nom: x.nom }));
+  }
+  /** Temps de jeu lu sur les derniers matchs possibles d'un joueur, avec la promesse en cours. */
+  tempsDeJeu(id) {
+    const j = this.monde?.joueurs.get(id);
+    if (!j || j.clubId !== this.monde.moi) return null;
+    const x = temps.lire(j);
+    return { ...(x ?? {}), lu: Boolean(x), promesse: j.suivi?.promesse ?? null };
+  }
+  /** Où en est une arrivée : en route, en cours d'inscription, ou null une fois disponible. */
+  transit(id) {
+    const j = this.monde?.joueurs.get(id);
+    return j ? transit.etat(j, this.date) : null;
+  }
+  /** Mouvement de la valeur d'un joueur ce mois-ci et cette saison, en pour cent, avec sa raison. */
+  coursDe(id) {
+    const j = this.monde?.joueurs.get(id);
+    return j ? valeurs.lireCours(j) : null;
+  }
+  variationValeur(id) {
+    return this.coursDe(id)?.saison ?? 0;
+  }
+  /** Ce que l'on sait d'un entraîneur, en poste ou non : son jeu, son club, ses passages. */
+  entraineur(id) {
+    const m = this.monde,
+      nom = m && (id === 'moi' ? m.manager : nomDe(m, id));
+    if (!nom) return null;
+    const c = [...m.clubs.values()].find((x) => x.coach.id === id),
+      p = m.profils.get(id),
+      jeu = c?.coach ?? p ?? null,
+      passages = [...m.clubs.values()]
+        .flatMap((x) => (x.bancs ?? []).filter((b) => b.id === id).map((b) => ({ ...b, clubId: x.id })))
+        .sort((a, b) => (a.fin < b.fin ? 1 : -1));
+    return {
+      ...{ id, nom, pays: p?.pays ?? null, grade: jeu?.grade ?? null, passages, clubId: c?.id ?? null },
+      ...{ formation: jeu?.formation ?? null, variante: c?.coach.variante ?? null, motif: c?.coach.motif ?? null },
+      ...{ jeu: jeu?.attaque ? T.jeu(jeu) : null, interim: Boolean(c?.interim), bilan: c?.bilan ?? null },
+      ...{ contrat: c?.contratCoach ?? null, depuis: c?.siege?.depuis ?? null },
+    };
+  }
+  /** Chances de titre, de places hautes et de descente. */
+  pronostic(comp) {
+    return this.monde ? this.memo(`pron${comp}`, () => pronostics.pronostic(this.monde, comp)) : null;
+  }
+  /** Prix, salaire et rôle raisonnables pour remplir un mandat, en euros. */
+  estimationMandat(id) {
+    const m = this.monde,
+      j = m?.moi && m.joueurs.get(id);
+    if (!j) return null;
+    const x = mandats.estimation(m, j),
+      p = j.clubId ? E.fourchette(m, j) : [0, 0];
+    return { salaire: R.enEuros(x.salaire), prix: p.map(R.enEuros), statut: statutPour(m, j, m.moi) };
   }
   /* ----- Recruteurs : ce qui est inconnu le reste jusqu'à une observation ----- */
   interet(id) {
@@ -474,9 +568,10 @@ export class SourceCarriere extends SourceBase {
       j = m?.joueurs.get(id);
     if (!j || j.clubId !== m.moi) return null;
     const l = notesRecentes(m, id, 5),
+      moyenne = l.reduce((s, x) => s + x, 0) / Math.max(1, l.length),
       ecart = echanges.ecartTemps(j);
     return {
-      notes: l,
+      prestations: !l.length ? null : moyenne >= 7 ? 'Très convaincantes' : moyenne >= 6.3 ? 'Correctes' : 'Décevantes',
       temps: j.matchsEquipe >= 4 ? Math.round((100 * j.minutes) / (90 * j.matchsEquipe)) : null,
       promesse: ecart < -0.2 ? 'moins' : ecart > 0.2 ? 'plus' : 'conforme',
     };
@@ -557,8 +652,8 @@ export class SourceCarriere extends SourceBase {
   }
   get arret() {
     if (!this.monde) return { type: 'indisponible', raison: 'Les championnats n’ont pas pu être chargés.' };
-    const d = this.decisionBloquante;
-    if (d) return { type: 'decision', id: d.id };
+    const [d] = attentes(this.monde);
+    if (d) return d;
     const m = this.matchDuJour;
     if (m) return { type: 'match', id: m.id };
     return this.bilanSaison && this.date >= `${this.monde.annee + 1}-07-01` && this.monClub ? { type: 'saison' } : null;
@@ -570,9 +665,13 @@ export class SourceCarriere extends SourceBase {
       message = m.messages[0]?.id;
     let matchs = 0;
     try {
-      for (let k = 0; k < JOURS_MAX; k++) {
+      const h = m.moi ? m.horizon(m.moi) : null,
+        /* les trois derniers jours du marché se jouent un par un ; marché fermé, on file au prochain fait utile */
+        max = h?.ouvert && h.jours <= 3 ? 1 : h && !h.ouvert ? JOURS_CALMES : JOURS_MAX;
+      for (let k = 0; k < max; k++) {
         const joues = m.jour();
         matchs += joues.length;
+        if (attentes(m).length) break;
         if (saisonFinie(m) && m.date >= `${m.annee + 1}-07-01`) {
           /* sans club, il n'y a pas de bilan : la saison suivante commence d'elle-même */
           if (!m.moi) {
@@ -632,12 +731,15 @@ export class SourceCarriere extends SourceBase {
             match: 'Un match vous attend aujourd’hui.',
             saison: 'La saison est terminée : ouvrez le bilan pour commencer la suivante.',
             decision: 'Une décision importante attend votre réponse.',
+            offre: 'Une offre formelle attend votre réponse.',
+            presse: 'La presse attend votre réponse.',
           }[a.type]
         );
       }
       case 'saison':
         return this.arret?.type === 'saison' ? null : 'La saison en cours n’est pas terminée.';
       case 'resultat':
+      case 'resultatSecours':
         return m.moi ? null : 'Vous n’avez pas de club.';
       case 'offre':
         return N.refusOffre(m, x.joueurId);
@@ -649,6 +751,11 @@ export class SourceCarriere extends SourceBase {
         return B.refusDemande(m, x.montant === undefined ? undefined : x.montant * CENT);
       case 'contrat':
         return N.refusContrat(m, x.joueurId, x.offreId);
+      case 'deleguerContrat':
+        return N.refusContrat(m, x.joueurId);
+      case 'laisserContrat':
+        if (!m.moi || j?.clubId !== m.moi || j.pret) return 'Ce contrat ne dépend pas de votre club.';
+        return null;
       case 'liste':
         if (!m.moi || j?.clubId !== m.moi) return 'Ce joueur n’est pas dans votre club.';
         return j.pret ? 'Un joueur prêté ne peut pas être vendu.' : null;
@@ -656,6 +763,22 @@ export class SourceCarriere extends SourceBase {
         if (!m.moi || j?.clubId !== m.moi) return 'Ce joueur n’est pas dans votre club.';
         if (j.pret) return 'Ce joueur est déjà prêté.';
         return this.marche.ouvert ? null : 'Le marché est fermé : le prêt est impossible à cette date.';
+      case 'intransferable':
+        if (!m.moi || j?.clubId !== m.moi) return 'Ce joueur n’est pas dans votre club.';
+        return j.pret ? 'Ce joueur appartient à un autre club.' : null;
+      case 'envoyerJeunes':
+        return formation.refusEnvoi(m, x.joueurId, x.motif ?? null);
+      case 'revenirPro':
+        return formation.refusRetour(m, x.joueurId);
+      case 'mandat':
+        return mandats.refus(m, { ...x, ...enCentimes(x.limites) });
+      case 'annulerMandat':
+        return m.mandats.some((y) => y.id === x.id && mandats.actif(y)) ? null : 'Ce mandat est déjà clos.';
+      case 'demanderBudget':
+        return budget.refus(
+          m,
+          x.montant === undefined ? {} : { ...x, ...enCentimes({ montant: x.montant, minimum: x.minimum }) },
+        );
       case 'rappel':
         return N.refusRappel(m, x.joueurId);
       case 'suivre':
@@ -723,6 +846,12 @@ export class SourceCarriere extends SourceBase {
       case 'resultat':
         this.noterResultat(x);
         break;
+      case 'resultatSecours': {
+        /* le direct n'a pas abouti : la rencontre se joue comme celles des autres clubs */
+        const y = m.matchDuJour;
+        if (y?.id === x.id) m.simuler(y);
+        break;
+      }
       case 'saison':
         changerDeSaison(m);
         this.installer();
@@ -753,6 +882,13 @@ export class SourceCarriere extends SourceBase {
         };
         break;
       }
+      case 'deleguerContrat':
+        retour = contrats.deleguer(m, { joueurId: x.joueurId, maximum: x.maximum * CENT, duree: x.duree });
+        for (const k of ['salaire', 'demande']) if (retour[k]) retour[k] = R.enEuros(retour[k]);
+        break;
+      case 'laisserContrat':
+        contrats.laisser(m, x.joueurId, !m.joueurs.get(x.joueurId).sansSuite);
+        break;
       case 'basculerBudget':
         retour = R.enEuros(B.basculer(m, x.montant * CENT));
         break;
@@ -762,7 +898,29 @@ export class SourceCarriere extends SourceBase {
         break;
       }
       case 'pret':
-        N.preter(m, x.joueurId, x.clubId);
+        retour = N.preter(m, x.joueurId, x.clubId, {
+          part: x.part ?? 50,
+          ...enCentimes({ montant: x.montant ?? 0, option: x.option ?? 0 }),
+        });
+        if (retour.contre) retour.contre.montant = R.enEuros(retour.contre.montant);
+        break;
+      case 'intransferable':
+        N.declarerIntransferable(m, x.joueurId, x.oui ?? !m.joueurs.get(x.joueurId).intransferable);
+        break;
+      case 'envoyerJeunes':
+        retour = formation.envoyer(m, x.joueurId, x.motif);
+        break;
+      case 'revenirPro':
+        retour = formation.revenir(m, x.joueurId);
+        break;
+      case 'mandat':
+        retour = mandats.confier(m, { ...x, ...enCentimes(x.limites) });
+        break;
+      case 'annulerMandat':
+        mandats.annuler(m, x.id);
+        break;
+      case 'demanderBudget':
+        retour = budget.demander(m, { ...x, ...enCentimes({ montant: x.montant, minimum: x.minimum ?? 0 }) });
         break;
       case 'rappel':
         N.rappeler(m, x.joueurId);
@@ -815,6 +973,7 @@ export class SourceCarriere extends SourceBase {
       this.installer();
     }
     if (x.decision.presse) repondrePresse(this.monde, x, reponse);
+    if (x.decision.suite) suites.repondre(this.monde, x.decision.suite, reponse);
     if (x.decision.reunion) bancs.repondreReunion(this.monde, reponse);
     if (x.decision.prolongation) bancs.repondreProlongation(this.monde, x, reponse);
     Object.assign(x, { lu: true });

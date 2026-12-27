@@ -143,9 +143,9 @@ export function palmares(ctx) {
                       ],
                       ['Ballon d’or', a.prix ? h`${lienJoueur(s.joueur(a.prix.id))}, ${a.prix.club}` : null],
                       [
-                        'Meilleure note',
+                        'Joueur de la saison',
                         a.note
-                          ? h`${lienJoueur(s.joueur(a.note.id))}, ${nombre(a.note.note / a.note.matchs, 2)}`
+                          ? h`${lienJoueur(s.joueur(a.note.id))}, ${pluriel(a.note.matchs, 'match', 'matchs')}`
                           : null,
                       ],
                     ])}`

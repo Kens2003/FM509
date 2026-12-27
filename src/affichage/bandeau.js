@@ -3,6 +3,8 @@ const COULEURS = { yellow: '#ffd21f', red: '#e0342b' };
 
 const texte = (m, e) => {
   if (e.type === 'goal') return `But pour ${m.data[e.team].article} : ${e.text}`;
+  if (e.type === 'eclair') return `Inspiration de ${e.text}`;
+  if (e.type === 'poteau') return e.text.includes('barre') ? 'Barre !' : 'Poteau !';
   if (e.type === 'yellow') return `Carton jaune : ${e.text}`;
   if (e.type === 'half' || e.type === 'end') return `${e.text}, ${m.score.join(' – ')}`;
   return e.text;

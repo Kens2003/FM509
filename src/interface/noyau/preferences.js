@@ -17,6 +17,7 @@ export const DEFAUT = {
   sauvegardeAuto: true,
   effetsLegers: false,
   maillot: 'numero',
+  vitesseMatch: '1',
   avatar: 'silhouette',
 };
 /** Valeurs acceptées ; une valeur inconnue revient au réglage par défaut. */
@@ -27,6 +28,7 @@ const CHOIX = {
   contraste: ['normal', 'renforce'],
   formatDate: ['lettres', 'chiffres'],
   formatNombre: ['virgule', 'point'],
+  vitesseMatch: ['1', '1.25', '1.5', '2', '3', '4', '5'],
   maillot: ['numero', 'uni'],
   avatar: ['silhouette', 'initiales'],
 };

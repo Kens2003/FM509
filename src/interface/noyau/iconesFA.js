@@ -1,5 +1,10 @@
 /** Liste des icônes utilisées ; ajouter ici toute nouvelle icône. */
 export {
+  faHourglassHalf,
+  faLocationDot,
+  faVideo,
+  faLandmark,
+  faStopwatch,
   faAnglesLeft,
   faArrowLeft,
   faArrowRight,

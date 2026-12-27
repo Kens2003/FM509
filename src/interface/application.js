@@ -6,11 +6,19 @@ import { preparerStockage, signalerEchec } from './noyau/stockage.js';
 import { creerRouteur, lien } from './noyau/routeur.js';
 import * as f from './noyau/fenetres.js';
 import { date, nombre, cle, euros, ans, pluriel } from './noyau/format.js';
-import { sourceDe, preparerBase, changerApercu, carriereOuverte, fermerCarriere } from './noyau/session.js';
+import {
+  sourceDe,
+  preparerBase,
+  changerApercu,
+  carriereOuverte,
+  fermerCarriere,
+  ouvrirCarriere,
+} from './noyau/session.js';
 import { ecusson, avatar, logo, maillot, drapeau } from './composants/dessins.js';
 import { bouton, vide, condition } from './composants/elements.js';
 import { actionsJoueur } from './composants/menuJoueur.js';
 import { annoncer, retirerCartes } from './evenements.js';
+import { echecSauvegarde, ouvrirAttente, raisonDe } from './attente.js';
 import { PAGES, ENTREE } from './pages/index.js';
 
 export const MENU = [
@@ -18,11 +26,12 @@ export const MENU = [
   ['calendrier', 'Calendrier', 'faCalendarDays'],
   ['messagerie', 'Messagerie', 'faEnvelope'],
   ['effectif', 'Effectif', 'faShirt'],
+  ['formation', 'Formation', 'faSeedling'],
   ['tactique', 'Tactique', 'faChessBoard'],
   ['preparation', 'Préparation', 'faDumbbell'],
   ['transferts', 'Transferts', 'faRightLeft'],
   ['finances', 'Finances', 'faCoins'],
-  ['personnel', 'Personnel & Académie', 'faPeopleGroup'],
+  ['personnel', 'Personnel', 'faPeopleGroup'],
   ['competitions', 'Compétitions', 'faTrophy'],
   ['monde', 'Monde du football', 'faEarthEurope'],
   ['chiffres', 'Les chiffres de la saison', 'faChartLine'],
@@ -299,7 +308,7 @@ function compteurs(el) {
 const attente = () => h`<div class="attente" role="status"><i class="rotor"></i><p>Veuillez patienter…</p></div>`;
 const coquille = (espace) => h`<div class="coquille" data-espace="${espace}">
   <a class="evitement" href="#page" data-a="evitement">Aller au contenu</a>
-  <aside class="lateral" id="lateral"><a class="lateral-logo" href="${lien('quartier')}" aria-label="FM509, Quartier général">${logo()}<b class="logo-court" aria-hidden="true">${brut('<svg class="logo-zero" viewBox="0 0 60 72"><rect x="6" y="6" width="48" height="60" rx="24"/><path d="M6 36h12M42 36h12"/><circle cx="30" cy="36" r="11"/></svg>')}</b></a><nav aria-label="Rubriques" id="rubriques"></nav><div class="lateral-bas"><a href="${lien('parametres')}" data-nom="Paramètres" data-page="parametres">${icone('faGear')}<span>Paramètres</span></a><button type="button" data-a="menuPrincipal" data-nom="Menu principal">${icone('faArrowRightFromBracket')}<span>Menu principal</span></button><button type="button" class="reduire" data-a="reduire" data-nom="Déplier">${icone('faAnglesLeft')}<span>Réduire</span></button></div></aside>
+  <aside class="lateral" id="lateral"><a class="lateral-logo" href="${lien('quartier')}" aria-label="FM509, Quartier général">${logo()}<b class="logo-court" aria-hidden="true">${brut('<svg class="logo-zero" viewBox="0 0 60 72"><rect x="6" y="6" width="48" height="60" rx="24"/><path d="M6 36h12M42 36h12"/><circle cx="30" cy="36" r="11"/></svg>')}</b></a><button type="button" class="reduire" data-a="reduire" data-nom="Déplier le menu" aria-label="Replier ou déplier le menu">${icone('faAnglesLeft')}<span>Replier le menu</span></button><nav aria-label="Rubriques" id="rubriques"></nav><div class="lateral-bas"><a href="${lien('parametres')}" data-nom="Paramètres" data-page="parametres">${icone('faGear')}<span>Paramètres</span></a><button type="button" data-a="menuPrincipal" data-nom="Menu principal">${icone('faArrowRightFromBracket')}<span>Menu principal</span></button></div></aside>
   <div class="voile" data-a="fermerLateral"></div>
   <div class="principal"><header class="barre" id="barre"></header><div id="ruban"></div><main id="page" tabindex="-1"></main></div>
 </div>`;
@@ -317,7 +326,8 @@ function majCoquille() {
   else param.removeAttribute('aria-current');
   const c = s.monClub,
     a = s.arret;
-  const texte = a?.type === 'match' ? 'Jour de match' : a?.type === 'saison' ? 'Bilan de saison' : 'Continuer';
+  const texte = a?.type === 'match' ? 'Jour de match' : a?.type === 'saison' ? 'Bilan de saison' : 'Continuer',
+    raison = raisonDe(a);
   racine.querySelector('#barre').innerHTML = h`<div class="barre-g">
     <button type="button" class="btn-ic mobile" data-a="ouvrirLateral" aria-label="Ouvrir le menu" aria-controls="lateral">${icone('faBars')}</button>
     <button type="button" class="btn-ic" data-a="reculer" aria-label="Page précédente" title="Page précédente"${routeur.peutReculer ? '' : brut(' disabled')}>${icone('faArrowLeft')}</button>
@@ -327,7 +337,7 @@ function majCoquille() {
     <div class="barre-d"><time class="barre-date" datetime="${s.date}">${icone('faCalendarDay')}<span class="bureau">${date(s.date, 'longue')}</span><span class="mobile">${date(s.date, 'courte')}</span></time>
     <button type="button" class="btn-ic cloche" data-a="notifications" aria-label="Notifications${n ? `, ${n} non lues` : ''}" aria-expanded="false">${icone('faBell')}${n && preferences.notifications ? h`<b class="pastille">${n}</b>` : ''}</button>
     <a class="barre-manager" href="${lien('manager')}" aria-label="Profil du manager" title="${s.manager?.nom}">${avatar(s.manager, 34)}</a>
-    ${bouton(texte, { action: 'continuer', icone: a?.type === 'match' ? 'faFutbol' : 'faForward', genre: 'fort continuer', raison: a?.type === 'indisponible' ? a.raison : null, attrs: { 'aria-keyshortcuts': 'Space C', title: `Espace — ${texte}` } })}${preferences.raccourcis && h`<kbd class="aide-espace" aria-hidden="true">Espace</kbd>`}</div>`;
+    ${bouton(texte, { action: 'continuer', icone: a?.type === 'match' ? 'faFutbol' : 'faForward', genre: 'fort continuer', raison: a?.type === 'indisponible' ? a.raison : null, attrs: { 'aria-keyshortcuts': 'Space C', title: `Espace — ${texte}` } })}<small class="barre-raison ${raison ? 'attend' : ''}">${raison ? h`${icone('faHourglassHalf')}${raison}` : preferences.raccourcis ? 'Appuyer sur Espace pour continuer' : ''}</small></div>`;
   racine.querySelector('#ruban').innerHTML = s.mode === 'apercu' ? rubanApercu() : '';
 }
 const rubanApercu = () =>
@@ -341,26 +351,28 @@ const rubanApercu = () =>
   )}</select></label><a href="${lien('etats')}">États des écrans</a></div>`;
 
 /** L'action est faite, mais le navigateur n'a pas pu l'enregistrer : le joueur doit le savoir. */
-const signalerSauvegarde = () => s?.echecSauvegarde && f.avis(s.echecSauvegarde, 'mauvais');
+function signalerSauvegarde() {
+  if (!s?.echecSauvegarde || document.querySelector('dialog[open]')) return;
+  const texte = s.echecSauvegarde;
+  echecSauvegarde(contexte(), texte, {
+    enregistrer: () => {
+      s.sauvegarder();
+      s.echecSauvegarde = null;
+      f.avis('Partie enregistrée');
+    },
+    revenir: async () => {
+      s = await ouvrirCarriere(s.sauvegarde.id);
+      routeur.aller(lien('quartier'));
+    },
+  });
+}
 
 /* ---------- Continuer ---------- */
 async function continuer() {
   if (!s) return;
   const a = s.arret;
   if (a?.type === 'indisponible') return f.avis(a.raison, 'mauvais');
-  if (a?.type === 'decision') {
-    const m = s.messages.find((x) => x.id === a.id);
-    const r = await f.fenetre({
-      titre: 'Une décision importante attend votre réponse',
-      corps: h`<p><b>${m.objet}</b></p><p class="doux">${m.de}, ${date(m.date)}. Répondez à ce message pour poursuivre.</p>`,
-      boutons: [
-        { id: 'non', nom: 'Plus tard' },
-        { id: 'voir', nom: 'Voir le message', genre: 'fort' },
-      ],
-    });
-    if (r === 'voir') routeur.aller(lien(`messagerie/${m.id}`));
-    return;
-  }
+  if (['decision', 'offre', 'presse'].includes(a?.type)) return ouvrirAttente(contexte(), a);
   if (a?.type === 'match') return routeur.aller(lien(`match/${a.id}`));
   if (a?.type === 'saison') return routeur.aller(lien('bilan'));
   retirerCartes();
@@ -370,7 +382,17 @@ async function continuer() {
   signalerSauvegarde();
   majCoquille();
   redessiner();
-  annoncerIci();
+  if (['offre', 'presse'].includes(s.arret?.type)) {
+    /* la décision qui vient d'arriver se présente seule ; la fermer ne décide rien */
+    const moi = jeton;
+    await annoncer(contexte(), () => moi === jeton);
+    const suite = s.arret;
+    if (moi === jeton && !document.querySelector('dialog[open]') && ['offre', 'presse'].includes(suite?.type))
+      setTimeout(
+        () => moi === jeton && !document.querySelector('dialog[open]') && ouvrirAttente(contexte(), suite),
+        60,
+      );
+  } else annoncerIci();
 }
 
 /* ---------- Actions communes ---------- */
@@ -584,16 +606,19 @@ let libere = null;
 /** Endroits où la barre d'espace a déjà un sens : saisir, cocher, activer, choisir. */
 const ESPACE_PRISE =
   'input, select, textarea, button, a[href], summary, label, dialog, [contenteditable], [role=menuitem], [role=tab], [role=option], [role=slider]';
+let enfoncee = false;
+addEventListener('keyup', (e) => e.key === ' ' && (enfoncee = false));
+addEventListener('blur', () => (enfoncee = false));
 function espace(e) {
   if (!preferences.raccourcis || !s || route.page === 'direct') return;
   if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   if (e.target.closest?.(ESPACE_PRISE)) return;
   /* ici, Espace ne fait jamais défiler la page, même quand elle ne continue pas */
   e.preventDefault();
-  if (e.repeat || occupe) return;
+  if (e.repeat || occupe || enfoncee) return;
+  enfoncee = true;
   if (document.querySelector('dialog[open], .menu-contexte, .panneau-notifs, .fantome')) return;
   if (racine.querySelector('.coquille.lateral-ouvert')) return;
-  if (s.arret?.type === 'decision') return f.avis('Une décision attend votre réponse dans la messagerie.');
   const b = racine.querySelector('.continuer');
   if (b && !b.disabled) lancer('continuer', b);
 }

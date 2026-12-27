@@ -99,8 +99,34 @@
   margin: 0 12px 8px;
   background: var(--bord);
 }
-.reduire {
+.lateral .reduire {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  margin-bottom: 6px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: var(--t-petit);
   color: var(--texte-2);
+  white-space: nowrap;
+}
+.barre-raison {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 1px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  line-height: 1;
+  color: var(--texte-2);
+  white-space: nowrap;
+}
+.barre-raison.attend {
+  color: var(--orange-texte);
+  font-weight: 650;
 }
 .reduire .ic {
   transition: rotate var(--moyen);
@@ -148,6 +174,7 @@
   min-width: 0;
 }
 .barre-d {
+  position: relative;
   margin-left: auto;
   gap: 10px;
 }
@@ -311,7 +338,7 @@ kbd {
   text-underline-offset: 3px;
 }
 @media (min-width: 1024px) {
-  [data-sidebar='reduite'] :is(.lateral a > span, .lateral-bas button > span, .lateral-logo .logo) {
+  [data-sidebar='reduite'] :is(.lateral a > span, .lateral-bas button > span, .reduire span, .lateral-logo .logo) {
     display: none;
   }
   [data-sidebar='reduite'] .logo-court {
@@ -321,7 +348,7 @@ kbd {
   [data-sidebar='reduite'] .lateral-logo {
     padding: 0;
   }
-  [data-sidebar='reduite'] :is(.lateral nav a, .lateral-bas a, .lateral-bas button) {
+  [data-sidebar='reduite'] :is(.lateral nav a, .lateral-bas a, .lateral-bas button, .lateral .reduire) {
     justify-content: center;
     padding: 0;
   }
@@ -463,14 +490,4 @@ kbd {
 }
 .en-match .principal {
   margin: 0;
-}
-
-/* Rappel discret du raccourci, là où un clavier est probable et où la place ne manque pas */
-.aide-espace {
-  display: none;
-}
-@media (hover: hover) and (min-width: 1280px) {
-  .aide-espace {
-    display: inline-block;
-  }
 }

@@ -1,4 +1,5 @@
 /** Compétitions : catalogue, classement, coupe, statistiques et palmarès. */
+import { equipes as chiffresEquipes, joueurs as chiffresJoueurs } from './chiffresLigue.js';
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
@@ -110,6 +111,10 @@ export const meilleursListe = (s, titre, cle, opt, { dec = 0, ic } = {}) => {
   );
 };
 
+const CHIFFRES = [
+  ['equipes', 'Équipes'],
+  ['joueurs', 'Joueurs'],
+];
 export function competition(ctx) {
   const { s, q } = ctx,
     c = s.competition(ctx.id);
@@ -121,7 +126,8 @@ export function competition(ctx) {
       ...(europe ? [['phase', 'Phase finale']] : []),
       ['calendrier', 'Calendrier'],
       ['resultats', 'Résultats'],
-      ['statistiques', 'Statistiques'],
+      ['statistiques', 'Chiffres de la saison'],
+      ...(!coupe && !europe && s.pronostic?.(c.id) ? [['pronostics', 'Pronostics']] : []),
       ['clubs', 'Clubs'],
       ['historique', 'Historique'],
     ],
@@ -176,45 +182,48 @@ export function competition(ctx) {
         ? parJournee([...joues].sort((a, b) => b.journee - a.journee))
         : vide('faFutbol', 'Aucune rencontre jouée.'),
     statistiques: () => {
-      const cl = c.clubs.map((id) => ({ c: s.club(id), x: s.statsClub(id, { comp: c.id }) })).filter((y) => y.x);
-      if (!cl.length) return vide('faChartSimple', 'La saison n’a pas commencé.');
-      const top = (titre, f, fmt, inv) =>
-        carte(
-          titre,
-          barres(
-            [...cl]
-              .sort((a, b) => (inv ? 1 : -1) * (f(a.x) - f(b.x)))
-              .slice(0, 6)
-              .map((y) => ({ nom: y.c.court, v: f(y.x), fort: y.c.id === s.clubId })),
-            { fmt, titre },
+      const vue = ongletActif(ctx, CHIFFRES, 'de'),
+        corps = vue === 'joueurs' ? chiffresJoueurs(ctx, c) : chiffresEquipes(ctx, c);
+      return h`${onglets(CHIFFRES, vue, 'de', 'Équipes ou joueurs')}${corps}`;
+    },
+    pronostics: () => {
+      const p = s.pronostic(c.id),
+        l = c.clubs.map((id) => ({ id, ...p[id] })),
+        pct = (v) => (v > 0 && v < 0.01 ? 'moins de 1 %' : `${nombre(100 * v)} %`),
+        col = (id, nom, f, rendu) => ({ id, nom, num: true, val: f, rendu });
+      return h`${tableau(
+        ctx,
+        [
+          ...[
+            { id: 'club', nom: 'Club', cls: 'fige', val: (x) => s.club(x.id).nom, rendu: (x) => nomClub(s.club(x.id)) },
+          ],
+          col(
+            'points',
+            'Points attendus',
+            (x) => x.points,
+            (x) => x.points,
           ),
-        );
-      return h`<div class="chiffres trois"><div class="chiffre"><span class="chiffre-nom">Rencontres jouées</span><strong>${joues.length}</strong></div><div class="chiffre"><span class="chiffre-nom">Buts</span><strong>${joues.reduce((t, m) => t + m.score[0] + m.score[1], 0)}</strong></div><div class="chiffre"><span class="chiffre-nom">Buts par match</span><strong>${nombre(joues.reduce((t, m) => t + m.score[0] + m.score[1], 0) / joues.length, 2)}</strong></div></div><div class="trois-cartes">${meilleursListe(s, 'Buteurs', 'buts', { comp: c.id }, { ic: 'faFutbol' })}${meilleursListe(s, 'Passeurs', 'passes', { comp: c.id }, { ic: 'faShareNodes' })}${meilleursListe(s, 'Notes moyennes', 'note', { comp: c.id }, { dec: 2, ic: 'faStar' })}${top(
-        'Buts marqués par match',
-        (x) => x.bp / x.mj,
-        (v) => nombre(v, 2),
-      )}${top(
-        'Buts encaissés par match',
-        (x) => x.bc / x.mj,
-        (v) => nombre(v, 2),
-        true,
-      )}${top(
-        'Possession moyenne',
-        (x) => x.possession,
-        (v) => `${nombre(v)} %`,
-      )}${top(
-        'Tirs par match',
-        (x) => x.tirs / x.mj,
-        (v) => nombre(v, 1),
-      )}${top(
-        'Matchs sans but encaissé',
-        (x) => x.inviole,
-        (v) => nombre(v),
-      )}${top(
-        'Buts pour cent tirs',
-        (x) => (100 * x.bp) / Math.max(1, x.tirs),
-        (v) => nombre(v, 1),
-      )}</div>`;
+          ...[
+            ['titre', 'Titre'],
+            ['haut', c.niveau === 1 ? 'Places européennes' : 'Montée directe'],
+            ['descente', 'Descente'],
+          ].map(([k, nom]) =>
+            col(
+              k,
+              nom,
+              (x) => x[k],
+              (x) => h`<span class="chance"><i style="--v:${100 * x[k]}%"></i>${pct(x[k])}</span>`,
+            ),
+          ),
+        ],
+        l,
+        {
+          defaut: 'points:desc',
+          cleTri: 'tri_p',
+          legende: 'Pronostics',
+          attrsLigne: (x) => ({ class: x.id === s.clubId ? 'nous' : null }),
+        },
+      )}<p class="doux">Le reste du calendrier est rejoué trois cents fois. Regarder ce tableau ne change rien à la saison.</p>`;
     },
     clubs: () =>
       h`<div class="grille-clubs">${c.clubs

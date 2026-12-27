@@ -439,7 +439,7 @@ function messages(s) {
       objet: `Rapport : ${s.club(dern.dom).court} ${dern.score.join(' – ')} ${s.club(dern.ext).court}`,
       corps: [
         `Le compte rendu de [[m:${dern.id}|la rencontre]] est disponible.`,
-        `[[j:${dern.cr.homme.id}]] a été le meilleur joueur du match avec ${nombre(dern.cr.homme.note, 1)}.`,
+        `[[j:${dern.cr.homme.id}]] a été désigné joueur du match.`,
       ],
       lien: `rapport/${dern.id}`,
     },
@@ -518,7 +518,7 @@ function messages(s) {
   s.messages.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.decision ? 1 : 0) - (a.decision ? 1 : 0)));
 }
 function finSaison(s) {
-  const l = s.meilleurs('note', { clubId: s.clubId, n: 1 })[0];
+  const l = s.meilleurs('decisif', { clubId: s.clubId, n: 1 })[0];
   s.bilanSaison = { saison: s.saison, joueurId: l?.j.id ?? null, prochaine: '2027-2028' };
   s.poster({
     type: 'club',

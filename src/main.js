@@ -6,6 +6,7 @@ import './styles/interface/coquille.css';
 import './styles/interface/composants.css';
 import './styles/interface/entree.css';
 import './styles/interface/pages.css';
+import './styles/interface/carriere.css';
 import './styles/interface/tactique.css';
 import './styles/interface/ballonDor.css';
 import { demarrer } from './interface/application.js';

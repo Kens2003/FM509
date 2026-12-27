@@ -1,10 +1,10 @@
 /** Résultats rapides de l'aperçu. Les matchs du club dirigé peuvent passer par le moteur 11 contre 11. */
 import { hasard, grain } from './hasard.js';
-import { FORMATIONS } from '../interface/tactique/formations.js';
+import { FORMATIONS, formationActuelle } from '../interface/tactique/formations.js';
 import { affecter } from '../interface/tactique/composition.js';
 
 const niveauDe = (j) => j.niveau ?? 60;
-export const formationClub = (club) => (FORMATIONS[club.formation] ? club.formation : '4-3-3');
+export const formationClub = (club) => formationActuelle(club.formation) ?? '4-3-3';
 
 export function onze(club, joueurs, date) {
   const f = formationClub(club),

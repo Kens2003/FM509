@@ -404,3 +404,15 @@
     gap: 6px;
   }
 }
+
+/* Les autres trophées */
+.nom-prix {
+  min-width: 190px;
+}
+.onze-annee {
+  max-width: 420px;
+  margin-inline: auto;
+}
+.tableau td > .lien-joueur + small {
+  display: block;
+}

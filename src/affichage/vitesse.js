@@ -1,8 +1,9 @@
 /** Choix de la vitesse pendant le match. */
-const VITESSES = [1, 1.5, 2, 3, 4, 5];
+export const VITESSES = [1, 1.25, 1.5, 2, 3, 4, 5];
 
-export function creerVitesse(el) {
-  let valeur = 1,
+/** `depart` : vitesse retenue lors du dernier match ; `retenir` : appelé quand elle change. */
+export function creerVitesse(el, { depart = 1, retenir } = {}) {
+  let valeur = VITESSES.includes(depart) ? depart : 1,
     forts = false;
   const bascule = document.createElement('button');
   const marquer = () => {
@@ -16,6 +17,7 @@ export function creerVitesse(el) {
     b.textContent = `${String(v).replace('.', ',')}×`;
     b.onclick = () => {
       valeur = v;
+      retenir?.(v);
       if (forts) api.basculer(false);
       marquer();
     };
@@ -24,7 +26,7 @@ export function creerVitesse(el) {
   bascule.type = 'button';
   bascule.className = 'forts';
   bascule.textContent = 'Temps forts';
-  bascule.title = 'Le résumé du match en trois à cinq minutes';
+  bascule.title = 'Le résumé du match en deux à cinq minutes';
   bascule.onclick = () => api.basculer(!forts);
   el.append(bascule);
   const api = {

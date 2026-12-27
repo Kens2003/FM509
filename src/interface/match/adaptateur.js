@@ -47,7 +47,9 @@ export function equipeDuPlan(base, plan, ficheDe, etatDe) {
   const nom = (id) => {
     const e = etats.get(id),
       c = e.court ?? e.nom;
-    return courts.filter((x) => x === c).length === 1 ? c : e.nom;
+    if (courts.filter((x) => x === c).length === 1) return c;
+    /* deux homonymes parfaits gardent chacun leurs buts : le numéro les distingue */
+    return [...etats.values()].filter((x) => x.nom === e.nom).length === 1 ? e.nom : `${e.nom} ${e.numero ?? id}`;
   };
   /* deux joueurs ne portent jamais le même numéro ; un numéro inconnu est comblé pour ce seul match */
   const numero = (id) => {
@@ -126,7 +128,9 @@ export function planDeCompo(compo, joueurDe) {
  */
 export function creerMatch(graine, equipes, { regle = {}, cle = [], ordres = [] } = {}) {
   if (!equipes.every((e) => e.places)) return new Match(graine, equipes);
-  const m = new Match(graine, equipes, {
+  /* le tempo du championnat vaut pour les deux équipes : il n'en avantage aucune */
+  const jouees = regle.rythme ? equipes.map((e) => ({ ...e, rythme: regle.rythme })) : equipes;
+  const m = new Match(graine, jouees, {
     regle,
     direction: creerDirection(equipes, {
       ...{ cle: [graine, ...cle], enjeu: regle.prolongation ? 1 : 0, cumul: regle.cumul ?? null },
@@ -166,7 +170,12 @@ export function compteRendu(m, equipes) {
     })),
     faits: m.events
       .filter((e) => e.type !== 'refus')
-      .map((e) => ({ min: e.min, type: e.type, camp: e.team, texte: e.text })),
+      .map((e) => ({
+        min: e.min,
+        type: e.type,
+        camp: e.team,
+        texte: e.type === 'eclair' ? `Inspiration de ${e.text}` : e.text,
+      })),
     equipes: s.teams.map((t, i) => ({
       nom: t.name,
       stats: {

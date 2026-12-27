@@ -1,4 +1,5 @@
 /** Manager, bilan de saison, célébrations et passage à la saison suivante. */
+import { faitDeLaSaison } from '../composants/actions.js';
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
@@ -43,7 +44,7 @@ const ETATS = {
 };
 const objectifs = (s) =>
   s.objectifs.length
-    ? h`<div class="grille-objectifs">${s.objectifs.map((o) => h`<details class="carte objectif"><summary><span>${puce(o.importance, 'accent')}${o.statut ? puce(...ETATS[o.statut]) : puce('Pas commencé')}</span><b>${o.nom}</b><small>Échéance : ${date(o.echeance)}</small></summary><p>${o.detail}</p>${o.comp && bouton('Voir la compétition', { href: lien('competition/' + o.comp), genre: 'petit' })}</details>`)}</div>`
+    ? h`<div class="grille-objectifs">${s.objectifs.map((o) => h`<details class="carte objectif"><summary><span>${puce(o.importance, 'accent')}${o.statut ? puce(...ETATS[o.statut]) : puce('Pas commencé')}</span><b>${o.nom}</b><small>Échéance : ${date(o.echeance)}</small></summary><p>${o.detail}</p>${o.attendu && h`<p class="doux">Place attendue : entre ${o.attendu[0]} et ${o.attendu[1]}. En dessous de la ${o.minimum}e, la direction s’inquiéterait. Son rêve : ${o.ambition === 1 ? 'la première place' : `la ${o.ambition}e place`}.</p>`}${o.comp && bouton('Voir la compétition', { href: lien('competition/' + o.comp), genre: 'petit' })}</details>`)}</div>`
     : vide('faBullseye', 'Aucun objectif fixé par une direction.');
 const NIVEAUX = { Totale: 'bon', Solide: 'bon', Correcte: '', Fragile: 'moyen', Faible: 'mauvais' };
 function direction(s) {
@@ -206,7 +207,7 @@ export function bilan(ctx) {
         return h`<li>${trophee(k.type, 30)}<a href="${lien('competition/' + k.id)}">${k.nom}</a><b>${k.type === 'championnat' ? `${cl.place}${cl.place === 1 ? 'er' : 'e'}` : !d ? ABSENT : d.tour === 'Finale' && s.issue(d, c.id) === 'V' ? 'Vainqueur' : `Éliminé en ${d.tour.toLowerCase()}`}</b></li>`;
       })}</ul>`,
     )}</div><div class="c6">${carte('Rencontres marquantes', h`<div class="liste-matchs">${[...forts.slice(0, 2), ...forts.slice(-2)].map((m) => ligneMatch(s, m))}</div>`, { sous: 'Plus larges victoires et défaites' })}</div></div></section>
-    <section id="joueurs"><h2 class="titre-groupe">Joueurs</h2><div class="trois-cartes">${carte('Joueur de la saison', star ? h`<div class="homme">${maillot(c.tenue, star.numero, { taille: 96 })}<div><b>${lienJoueur(star)}</b><p>${pluriel(ss.matchs, 'match', 'matchs')}, ${pluriel(ss.buts, 'but')}</p><strong>${nombre(ss.note, 2)}</strong></div></div>` : vide('faStar', ABSENT), { sous: 'Meilleure note moyenne' })}${meilleursListe(s, 'Buteurs', 'buts', { clubId: c.id, n: 5 })}${meilleursListe(s, 'Passeurs', 'passes', { clubId: c.id, n: 5 })}</div></section>
+    <section id="joueurs"><h2 class="titre-groupe">Joueurs</h2><div class="trois-cartes">${carte('Joueur de la saison', star ? h`<div class="homme">${maillot(c.tenue, star.numero, { taille: 96 })}<div><b>${lienJoueur(star)}</b><p>${pluriel(ss.matchs, 'match', 'matchs')}, ${pluriel(ss.buts, 'but')}</p><strong class="fait">${faitDeLaSaison(ss)}</strong></div></div>` : vide('faStar', ABSENT), { sous: 'Le plus décisif' })}${meilleursListe(s, 'Buteurs', 'buts', { clubId: c.id, n: 5 })}${meilleursListe(s, 'Passeurs', 'passes', { clubId: c.id, n: 5 })}</div></section>
     <section id="equipe"><h2 class="titre-groupe">Jeu</h2><div class="grille"><div class="c4">${carte('Formation principale', formes[0] ? h`${miniTerrain(pointsFormation(formes[0][0]), { titre: formes[0][0], cls: 'moyen' })}` : vide('faChessBoard', ABSENT), { sous: formes[0]?.[0] })}</div><div class="c8">${carte(
       'Statistiques collectives',
       h`<div class="chiffres trois">${chiffre('Possession', st.possession, { suffixe: ' %' })}${chiffre('Tirs par match', st.tirs / st.mj, { dec: 1 })}${chiffre('Sans but encaissé', st.inviole)}</div>${barres(

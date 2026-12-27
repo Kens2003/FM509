@@ -16,7 +16,7 @@ import {
   etatJoueur,
   menuJoueur,
 } from '../composants/elements.js';
-import { FORMATIONS, POSTES } from '../tactique/formations.js';
+import { FORMATIONS, formationActuelle, POSTES } from '../tactique/formations.js';
 import * as C from '../tactique/composition.js';
 import { CONSIGNES_JOUEUR } from '../../tactique/individuelles.js';
 import { styleAttaque, styleDefense } from '../../tactique/styles.js';
@@ -128,8 +128,8 @@ export function tactique(ctx) {
   }
 
   /* ----- Dessin ----- */
-  const etiquette = (j, poste) =>
-    h`${j.nom}, numéro ${j.numero}, ${POSTES[poste]}${C.inhabituel(j, poste) && ', poste inhabituel'}${indisponible(j) && ', indisponible'}`;
+  const etiquette = (j, place) =>
+    h`${j.nom}, numéro ${j.numero}, ${POSTES[place.poste]}${C.mentionDePlace(j, place) && `, ${C.mentionDePlace(j, place)}`}${indisponible(j) && ', indisponible'}`;
   function dessinerTerrain() {
     const t = el.querySelector('.terrain-tactique'),
       postes = C.postesDe(compo),
@@ -170,8 +170,8 @@ export function tactique(ctx) {
       e.classList.toggle('choisi', choisi);
       e.classList.toggle('cible', Boolean(sel) && !choisi);
       e.setAttribute('aria-pressed', String(choisi));
-      e.setAttribute('aria-label', etiquette(j, p.poste));
-      const inh = C.inhabituel(j, p.poste);
+      e.setAttribute('aria-label', etiquette(j, p));
+      const inh = C.inhabituel(j, p);
       e.innerHTML = h`${maillot(s.monClub?.tenue, j.numero, { taille: 46 })}${indisponible(j) ? h`<i class="signal grave" title="Indisponible">${icone('faKitMedical')}</i>` : inh ? h`<i class="signal" title="Poste inhabituel">${icone('faTriangleExclamation')}</i>` : ''}<b>${j.court || j.nom}</b><small>${p.poste}${j.moy ? h` · ${j.moy}` : ''}</small>`;
     });
     for (const [id, e] of pions)
@@ -277,7 +277,7 @@ export function tactique(ctx) {
   const voletTactiques = () =>
     h`${bouton('Enregistrer cette tactique', { action: 'enregistrer', genre: 'fort', icone: 'faFloppyDisk' })}${
       s.tactiques.length
-        ? h`<ul class="mes-tactiques">${s.tactiques.map((t) => h`<li>${apercu(FORMATIONS[t.compo.formation] ? t.compo.formation : '4-3-3', C.lireConsignes(t.compo.consignes))}<div><b>${t.nom}</b><small>${t.compo.formation} · ${styleAttaque(C.lireConsignes(t.compo.consignes)).nom} · ${styleDefense(C.lireConsignes(t.compo.consignes)).nom}</small><span class="resume-tactique">${resumer(C.lireConsignes(t.compo.consignes)).map((x) => h`<span class="puce">${x}</span>`)}</span><small>Modifiée le ${date(t.modifieLe)}</small><div class="rang">${bouton('Charger', { action: 'charger', id: t.id, genre: 'petit' })}${boutonIcone('faFloppyDisk', 'Remplacer par la tactique actuelle', { action: 'remplacer', id: t.id })}${boutonIcone('faCopy', 'Dupliquer', { action: 'dupliquer', id: t.id })}${boutonIcone('faPen', 'Renommer', { action: 'renommer', id: t.id })}${boutonIcone('faTrash', 'Supprimer', { action: 'supprimer', id: t.id })}</div></div></li>`)}</ul>`
+        ? h`<ul class="mes-tactiques">${s.tactiques.map((t) => h`<li>${apercu(formationActuelle(t.compo.formation) ?? '4-3-3', C.lireConsignes(t.compo.consignes))}<div><b>${t.nom}</b><small>${formationActuelle(t.compo.formation) ?? t.compo.formation} · ${styleAttaque(C.lireConsignes(t.compo.consignes)).nom} · ${styleDefense(C.lireConsignes(t.compo.consignes)).nom}</small><span class="resume-tactique">${resumer(C.lireConsignes(t.compo.consignes)).map((x) => h`<span class="puce">${x}</span>`)}</span><small>Modifiée le ${date(t.modifieLe)}</small><div class="rang">${bouton('Charger', { action: 'charger', id: t.id, genre: 'petit' })}${boutonIcone('faFloppyDisk', 'Remplacer par la tactique actuelle', { action: 'remplacer', id: t.id })}${boutonIcone('faCopy', 'Dupliquer', { action: 'dupliquer', id: t.id })}${boutonIcone('faPen', 'Renommer', { action: 'renommer', id: t.id })}${boutonIcone('faTrash', 'Supprimer', { action: 'supprimer', id: t.id })}</div></div></li>`)}</ul>`
         : vide('faChessBoard', 'Aucune tactique enregistrée.')
     }`;
   function dessinerVolet() {

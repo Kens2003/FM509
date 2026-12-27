@@ -6,6 +6,7 @@ import { ecusson, maillot, drapeau, nomPays, trace, trophee } from '../composant
 import {
   carte,
   lienJoueur,
+  lienCoach,
   vide,
   fiche,
   onglets,
@@ -51,7 +52,11 @@ export function club(ctx) {
         fiche([
           [
             'Entraîneur',
-            c.entraineur ? h`${c.entraineur}${c.interim ? ' (intérim)' : ''}` : c.interim ? 'Intérim' : null,
+            c.entraineur
+              ? h`${lienCoach(c.entraineurId, c.entraineur)}${c.interim ? ' (intérim)' : ''}`
+              : c.interim
+                ? 'Intérim'
+                : null,
           ],
           ...(c.grade ? [['Grade de l’entraîneur', gradeCoach(c.grade)]] : []),
           ...(c.jeu
@@ -87,7 +92,7 @@ export function club(ctx) {
     effectif: () =>
       h`<div class="filtres">${filtrePoste(ctx.q)}</div>${tableau(
         ctx,
-        [C.joueur, C.poste, C.age, C.nat, C.valeur, C.note, C.buts, C.contrat, C.menu],
+        [C.joueur, C.poste, C.moy, C.age, C.nat, C.valeur, C.temps, C.buts, C.contrat, C.menu],
         s.effectif(c.id).filter((j) => auPoste(j, ctx.q.poste)),
         { defaut: 'poste:asc', attrsLigne: attrsJoueur, legende: `Effectif de ${c.nom}` },
       )}`,
@@ -124,7 +129,7 @@ export function club(ctx) {
                 : ''
             }`
           : h`${fiche([
-              ['Entraîneur', c.entraineur],
+              ['Entraîneur', c.entraineur && lienCoach(c.entraineurId, c.entraineur)],
               ['Grade', c.grade ? gradeCoach(c.grade) : null],
               ...(b.depuis ? [['Depuis le', date(b.depuis)]] : []),
               ...(b.contrat

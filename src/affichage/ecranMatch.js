@@ -19,7 +19,7 @@ const graine = () => crypto.getRandomValues(new Uint32Array(1))[0];
 export function lancerEcranMatch(equipes, suivi = {}) {
   const terrain = creerTerrain($('terrain')),
     bandeau = creerBandeau($('bandeau')),
-    vitesse = creerVitesse($('vitesse'));
+    vitesse = creerVitesse($('vitesse'), suivi.vitesse);
   const { phys, sim } = CONFIG.time;
   const creer = (g, ordres) => suivi.creer?.(g, equipes, ordres) ?? new Match(g, equipes);
   let m = creer(suivi.graine ?? graine()),
@@ -34,7 +34,9 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     prevenu = 0,
     /* temps forts : lecture d'avance en cours, puis moments choisis et temps déjà passé */
     eclaireur = null,
-    resume = null;
+    resume = null,
+    /* une seconde copie du match prend de l'avance pendant qu'une action se regarde */
+    relais = null;
 
   function nommer() {
     for (const [i, cote] of ['dom', 'ext'].entries()) {
@@ -59,7 +61,7 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     reste = 0;
     fin = 0;
     pause = prevenu = 0;
-    eclaireur = resume = null;
+    eclaireur = resume = relais = null;
     vitesse.cocher(false);
     entete = '';
     bandeau.reset();
@@ -93,6 +95,34 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     voile.hidden = !texte;
     if (texte && voile.lastElementChild.textContent !== texte) voile.lastElementChild.textContent = texte;
   }
+  /**
+   * Prépare l'action suivante en arrière-plan. À la fin de l'action regardée, les deux copies s'échangent : même graine,
+   * mêmes ordres, mêmes pas, donc même match. Elle s'arrête avant une mi-temps, que le manager doit voir passer.
+   */
+  function avancerRelais() {
+    const suivant = resume.moments.find((x) => x.de > m.pas + 40);
+    if (!suivant) return;
+    if (relais?.ordres !== m.journalOrdres.length || relais.m.pas > suivant.de) {
+      relais = { m: creer(m.seed, [...m.journalOrdres]), ordres: m.journalOrdres.length, barre: 0 };
+    }
+    if (relais.barre >= m.half) return;
+    relais.barre = 0;
+    const limite = performance.now() + 7;
+    while (relais.m.pas < suivant.de && performance.now() < limite) {
+      relais.m.step();
+      if (relais.m.half > m.half || (relais.m.phase !== 'play' && relais.m.half === m.half)) {
+        relais.barre = m.half;
+        return;
+      }
+    }
+  }
+  /** Vrai si la copie avancée attend déjà au début de l'action suivante : elle prend la place du match affiché. */
+  function relayer(vers) {
+    if (!relais || relais.barre || relais.m.pas !== vers || relais.m.journalOrdres.length !== m.journalOrdres.length)
+      return false;
+    [m, relais.m] = [relais.m, m];
+    return true;
+  }
   /** Lit le match d'avance avec les ordres donnés jusqu'ici, pour savoir où sont les occasions. */
   function lireDavance() {
     const { seed } = m,
@@ -104,7 +134,7 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     );
   }
   vitesse.surTempsForts = (oui) => {
-    eclaireur = resume = null;
+    eclaireur = resume = relais = null;
     voiler(null);
     if (oui) lireDavance();
   };
@@ -130,6 +160,7 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     const r = rythme(m, resume.moments, resume.terme);
     if (!r.montre) {
       resume.attente = TRANSITION;
+      if (relayer(r.vers)) return null;
       voiler(`${m.minute()}e minute`);
       return { saut: r.vers };
     }
@@ -139,6 +170,7 @@ export function lancerEcranMatch(equipes, suivi = {}) {
       return null;
     }
     voiler(null);
+    avancerRelais();
     return { pas: r.pas * dt };
   }
 
@@ -196,7 +228,7 @@ export function lancerEcranMatch(equipes, suivi = {}) {
     m = creer(graine());
     enCours = commence = false;
     pause = prevenu = 0;
-    eclaireur = resume = null;
+    eclaireur = resume = relais = null;
     voiler(null);
     entete = '';
     bandeau.reset();

@@ -37,7 +37,7 @@ export class SourceSaison extends Source {
   statsJoueur(id, { comp } = {}) {
     const l = this.matchsJoueur(id).filter((y) => !comp || y.m.comp === comp);
     if (!l.length) return null;
-    const s = { matchs: l.length, titulaire: 0, minutes: 0, buts: 0, passes: 0, jaunes: 0, rouges: 0, note: 0 };
+    const s = { matchs: l.length, titulaire: 0, minutes: 0, buts: 0, passes: 0, jaunes: 0, rouges: 0 };
     for (const { x } of l) {
       s.titulaire += x.debut ? 0 : 1;
       s.minutes += Math.max(0, (x.fin ?? 90) - x.debut);
@@ -45,9 +45,7 @@ export class SourceSaison extends Source {
       s.passes += x.passesD;
       s.jaunes += x.jaunes;
       s.rouges += x.rouge ? 1 : 0;
-      s.note += x.note;
     }
-    s.note = Math.round((s.note / l.length) * 100) / 100;
     return s;
   }
   classement(comp, { journee, lieu } = {}) {
@@ -99,7 +97,7 @@ export class SourceSaison extends Source {
     s.possession = Math.round(s.possession / l.length);
     return s;
   }
-  /** cle : buts, passes, note ou minutes. La note demande un tiers des matchs joués au moins. */
+  /** cle : buts, passes, minutes, ou decisif (buts et passes décisives, sinon le temps de jeu). */
   meilleurs(cle, { comp, clubId, pays, niveau, n = 5 } = {}) {
     const comps = this.competitions.filter(
         (c) => (!comp || c.id === comp) && (!pays || c.pays === pays) && (!niveau || c.niveau === Number(niveau)),
@@ -113,14 +111,23 @@ export class SourceSaison extends Source {
       const v = l.reduce(
         (s, { x }) =>
           s +
-          (cle === 'buts' ? x.buts : cle === 'passes' ? x.passesD : cle === 'note' ? x.note : (x.fin ?? 90) - x.debut),
+          (cle === 'buts'
+            ? x.buts
+            : cle === 'passes'
+              ? x.passesD
+              : cle === 'decisif'
+                ? x.buts * 3 + x.passesD * 2 + ((x.fin ?? 90) - x.debut) / 1000
+                : (x.fin ?? 90) - x.debut),
         0,
       );
-      r.push({ j, matchs: l.length, v: cle === 'note' ? Math.round((v / l.length) * 100) / 100 : v });
+      r.push({
+        ...{ j, matchs: l.length, v },
+        buts: l.reduce((t, { x }) => t + x.buts, 0),
+        passes: l.reduce((t, { x }) => t + x.passesD, 0),
+      });
     }
-    const max = Math.max(1, ...r.map((x) => x.matchs));
     return r
-      .filter((x) => x.v > 0 && (cle !== 'note' || x.matchs >= max / 3))
+      .filter((x) => x.v > 0)
       .sort((a, b) => b.v - a.v || a.matchs - b.matchs || (a.j.id < b.j.id ? -1 : 1))
       .slice(0, n);
   }

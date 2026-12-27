@@ -1,17 +1,17 @@
 /**
- * Temps forts : un résumé de trois à cinq minutes. Une seconde copie du match, avec la même graine et les mêmes ordres,
+ * Temps forts : un résumé de deux à cinq minutes. Une seconde copie du match, avec la même graine et les mêmes ordres,
  * est jouée d'avance sans écran : elle dit où sont les occasions. Le vrai match garde ensuite exactement les mêmes pas de
  * temps : les actions choisies se regardent, le reste est joué d'un trait. Le résultat ne change donc jamais.
  */
 import { xgF } from '../moteur/evaluation.js';
 
 /** Durée visée et durée à ne pas dépasser, en secondes, pour un match de 90 minutes. */
-export const DUREE = { min: 215, max: 290, prolongation: 60 };
+export const DUREE = { min: 150, max: 285, prolongation: 60 };
 /** Pas joués par seconde : une action ordinaire, un but (vitesse normale : 30), le ballon arrêté. */
 const LECTURE = { action: 30, but: 28, arret: 75 };
 /** Temps pendant lequel la minute s'affiche entre deux actions, en secondes. */
-export const TRANSITION = 0.45;
-const NOMBRE = { min: 8, max: 15 };
+export const TRANSITION = 0.2;
+const NOMBRE = { min: 6, max: 15 };
 /** Au-dessus de ce score, une action est toujours montrée : but, penalty, expulsion, tirs au but. */
 const OBLIGATOIRE = 50;
 const ECART = 60;
@@ -72,6 +72,9 @@ export function eclairer(creer) {
         noter({ de, a: m.pas + 85, score: 100, genre: 'but', cle: 'but' });
       } else if (e.type === 'red') noter({ de: m.pas - 170, a: m.pas + 70, score: 70, genre: 'rouge', cle: 'rouge' });
       else if (e.type === 'poteau' && tir) tir.n.score += 3;
+      else if (e.type === 'eclair')
+        /* une idée que personne n'attendait mérite d'être vue, but ou non */
+        noter({ de: Math.max(0, m.pas - 60), a: m.pas + 170, score: 2.6, genre: 'eclair', cle: 'eclair' });
       else if (e.type === 'injury') noter({ de: m.pas - 100, a: m.pas + 40, score: 0.9, genre: 'blessure' });
       else if (e.type === 'tab') tab = m.pas;
     }

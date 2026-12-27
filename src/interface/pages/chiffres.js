@@ -1,4 +1,4 @@
-/** Les chiffres de la saison : uniquement le club dirigé, uniquement des matchs joués. */
+/** Les chiffres de la saison : le club dirigé, puis toute sa compétition. Uniquement des matchs joués. */
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
@@ -14,11 +14,19 @@ import {
   lienJoueur,
   ligneJoueur,
   riche,
+  onglets,
+  ongletActif,
 } from '../composants/elements.js';
 import { courbe, barres, repartition } from '../composants/graphiques.js';
+import { equipes, joueurs } from './chiffresLigue.js';
 import { FORMATIONS } from '../tactique/formations.js';
 import { affecter } from '../tactique/composition.js';
 
+const ONGLETS = [
+  ['club', 'Mon club'],
+  ['equipes', 'Équipes'],
+  ['joueurs', 'Joueurs'],
+];
 export function chiffres(ctx) {
   const { s, q } = ctx,
     c = s.monClub,
@@ -33,6 +41,21 @@ export function chiffres(ctx) {
         'Vos statistiques commenceront au premier match.',
       ),
     };
+  const o = ongletActif(ctx, ONGLETS);
+  if (o !== 'club') {
+    const l = s.competitionsDe(c.id),
+      comp = l.find((x) => x.id === q.comp) ?? l.find((x) => x.type === 'championnat') ?? l[0],
+      quelle = choix(
+        'comp',
+        l.map((x) => [x.id, x.nom]),
+        comp?.id,
+        'Compétition',
+      );
+    return {
+      titre,
+      corps: h`${onglets(ONGLETS, o)}${comp ? (o === 'equipes' ? equipes : joueurs)(ctx, comp, quelle) : vide('faChartSimple', 'Aucune compétition.')}`,
+    };
+  }
   const comp = q.comp || undefined,
     debut = q.periode ? ajouterJours(s.date, -Number(q.periode)) : undefined,
     opt = { comp, debut },
@@ -54,7 +77,7 @@ export function chiffres(ctx) {
   if (!st)
     return {
       titre,
-      corps: h`${s.resultats(c.id).length ? F : ''}${vide('faChartLine', s.resultats(c.id).length ? 'Aucun match dans ce périmètre.' : 'Aucun match joué cette saison.', bouton('Voir le calendrier', { href: lien('calendrier') }))}`,
+      corps: h`${onglets(ONGLETS, o)}${s.resultats(c.id).length ? F : ''}${vide('faChartLine', s.resultats(c.id).length ? 'Aucun match dans ce périmètre.' : 'Aucun match joué cette saison.', bouton('Voir le calendrier', { href: lien('calendrier') }))}`,
     };
   const l = s.resultats(c.id).filter((m) => (!comp || m.comp === comp) && (!debut || m.date >= debut)),
     i = (m) => (m.dom === c.id ? 0 : 1),
@@ -105,12 +128,12 @@ export function chiffres(ctx) {
       for (const x of m.cr.equipes[i(m)].joueurs) {
         const y = r.get(x.id) || { n: 0, v: 0 };
         y.n++;
-        y.v += cle === 'buts' ? x.buts : cle === 'passes' ? x.passesD : x.note;
+        y.v += cle === 'buts' ? x.buts : cle === 'passes' ? x.passesD : Math.max(0, (x.fin ?? 90) - x.debut);
         r.set(x.id, y);
       }
     const t = [...r]
-      .map(([id, y]) => ({ j: s.joueur(id), v: cle === 'note' ? Math.round((100 * y.v) / y.n) / 100 : y.v, n: y.n }))
-      .filter((x) => x.j?.clubId === c.id && x.v > 0 && (cle !== 'note' || x.n >= l.length / 3))
+      .map(([id, y]) => ({ j: s.joueur(id), v: y.v, n: y.n }))
+      .filter((x) => x.j?.clubId === c.id && x.v > 0)
       .sort((a, b) => b.v - a.v || a.n - b.n)
       .slice(0, 5);
     if (!t.length) return carte(nom, vide('faChartSimple', 'Rien à afficher.'), { ic });
@@ -127,7 +150,7 @@ export function chiffres(ctx) {
   return {
     titre,
     entete: h`<header class="page-tete chiffres-tete"><div>${ecusson(c, 56)}<div><h1 tabindex="-1">${titre}</h1><p class="doux">${c.nom} · Saison ${s.saison}</p></div></div>${F}</header>`,
-    corps: h`<div class="chiffres quatre vedettes">${chiffre('Points par match', (3 * st.v + st.n) / st.mj, { dec: 2, anime: true, ton: 'accent', sous: `${st.v} V, ${st.n} N, ${st.d} D` })}${chiffre('Buts marqués', st.bp, { anime: true, sous: `${nombre(st.bp / st.mj, 2)} par match` })}${chiffre('Buts encaissés', st.bc, { anime: true, sous: `${nombre(st.bc / st.mj, 2)} par match` })}${chiffre('Matchs sans but encaissé', st.inviole, { anime: true, sous: `sur ${st.mj} joués` })}</div>
+    corps: h`${onglets(ONGLETS, o)}<div class="chiffres quatre vedettes">${chiffre('Points par match', (3 * st.v + st.n) / st.mj, { dec: 2, anime: true, ton: 'accent', sous: `${st.v} V, ${st.n} N, ${st.d} D` })}${chiffre('Buts marqués', st.bp, { anime: true, sous: `${nombre(st.bp / st.mj, 2)} par match` })}${chiffre('Buts encaissés', st.bc, { anime: true, sous: `${nombre(st.bc / st.mj, 2)} par match` })}${chiffre('Matchs sans but encaissé', st.inviole, { anime: true, sous: `sur ${st.mj} joués` })}</div>
     <div class="grille"><div class="c6">${carte(
       'Place au classement',
       places.length > 1
@@ -156,7 +179,7 @@ export function chiffres(ctx) {
       ),
       { sous: `Différence : ${signe(st.bp - st.bc)}` },
     )}</div></div>
-    <div class="trois-cartes">${leaders('Buteurs', 'buts', 0, 'faFutbol')}${leaders('Passeurs', 'passes', 0, 'faShareNodes')}${leaders('Notes moyennes', 'note', 2, 'faStar')}</div>
+    <div class="trois-cartes">${leaders('Buteurs', 'buts', 0, 'faFutbol')}${leaders('Passeurs', 'passes', 0, 'faShareNodes')}${leaders('Temps de jeu', 'minutes', 0, 'faStopwatch')}</div>
     <div class="grille"><div class="c4">${carte(
       'Onze le plus utilisé',
       f

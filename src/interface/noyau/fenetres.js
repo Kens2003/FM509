@@ -1,5 +1,5 @@
 /** Fenêtres, menus contextuels, messages brefs et bulles d'aide. */
-import { h } from './html.js';
+import { h, brut } from './html.js';
 import { icone } from './icones.js';
 
 export function fenetre({
@@ -16,7 +16,7 @@ export function fenetre({
       avant = document.activeElement;
     d.className = `fenetre ${large ? 'large' : ''} ${cls}`;
     d.setAttribute('aria-labelledby', 'titre-fenetre');
-    d.innerHTML = h`<form method="dialog"><header><h2 id="titre-fenetre">${titre}</h2><button type="button" class="btn-ic" data-f="" aria-label="Fermer">${icone('faXmark')}</button></header><div class="fenetre-corps">${corps}</div>${boutons.length ? h`<footer>${boutons.map((b) => h`<button type="button" class="btn ${b.genre || ''}" data-f="${b.id}">${b.nom}</button>`)}</footer>` : ''}</form>`;
+    d.innerHTML = h`<form method="dialog"><header><h2 id="titre-fenetre">${titre}</h2><button type="button" class="btn-ic" data-f="" aria-label="Fermer">${icone('faXmark')}</button></header><div class="fenetre-corps">${corps}</div>${boutons.length ? h`<footer>${boutons.map((b) => h`<button type="button" class="btn ${b.genre || ''}" data-f="${b.id}"${b.raison ? brut(' disabled') : ''}>${b.nom}</button>`)}</footer>` : ''}</form>`;
     let clos = false,
       occupe = false;
     const fermer = (v) => {
@@ -56,6 +56,18 @@ export function fenetre({
       e.preventDefault();
       d.querySelector('footer .btn.fort, footer .btn.danger')?.click();
     });
+    /* touches annoncées sur les boutons ; celle qui a ouvert la fenêtre doit d'abord être relâchée */
+    if (boutons.some((b) => b.touche)) {
+      let pret = false;
+      setTimeout(() => (pret = true), 250);
+      d.addEventListener('keyup', () => (pret = true));
+      d.addEventListener('keydown', (e) => {
+        const b = boutons.find((x) => x.touche && x.touche === e.key.toLowerCase());
+        if (!b || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea, a[href]')) return;
+        e.preventDefault();
+        if (pret && !e.repeat && !b.raison) d.querySelector(`[data-f="${b.id}"]`).click();
+      });
+    }
     addEventListener('popstate', () => fermer(null), { once: true });
     document.body.append(d);
     d.showModal();

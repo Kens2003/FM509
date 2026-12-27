@@ -108,7 +108,7 @@ function entretien(ctx) {
   };
   const invitation = () => {
     const delegue = s.refus('presse', { id, choix: 'deleguer' });
-    return h`<section class="carte entretien"><p class="entretien-qui">${icone('faComments')}<b>${j.nom}</b> ${j.media}</p><h2 tabindex="-1" id="question">${j.nom} souhaite vous interroger</h2><p>${j.profil}. Comptez ${e.prevu} questions environ. Vous pourrez éluder une question ou partir avant la fin.</p><footer class="rang">${bouton('Répondre à la presse', { action: 'participer', genre: 'fort', icone: 'faComments' })}${bouton(e.adjoint ? `Envoyer ${e.adjoint}` : 'Envoyer l’adjoint', { action: 'deleguer', raison: delegue })}${bouton('Refuser', { action: 'refuser', genre: 'doux' })}</footer><p class="doux">Rien ne presse : le calendrier continue sans attendre votre réponse.</p></section>`;
+    return h`<section class="carte entretien"><p class="entretien-qui">${icone('faComments')}<b>${j.nom}</b> ${j.media}</p><h2 tabindex="-1" id="question">${j.nom} souhaite vous interroger</h2><p>${j.profil}. Comptez ${e.prevu} questions environ. Vous pourrez éluder une question ou partir avant la fin.</p><footer class="rang">${bouton('Répondre à la presse', { action: 'participer', genre: 'fort', icone: 'faComments' })}${bouton(e.adjoint ? `Envoyer ${e.adjoint}` : 'Envoyer l’adjoint', { action: 'deleguer', raison: delegue })}${bouton('Refuser', { action: 'refuser', genre: 'doux' })}</footer><p class="doux">Le calendrier est en pause. Choisissez qui répond à la presse.</p></section>`;
   };
   const termine = () =>
     h`<section class="carte entretien"><h2 tabindex="-1" id="question">${

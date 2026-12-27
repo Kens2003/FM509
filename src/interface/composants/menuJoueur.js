@@ -8,6 +8,7 @@ import { euros, pluriel } from '../noyau/format.js';
 import { fiche, indisponible, puce } from './elements.js';
 import { INTERETS } from '../pages/transferts.js';
 import { preter, travailler } from '../pages/joueur.js';
+import { confier } from '../pages/mandats.js';
 import { compoCourante, compoDuMatch } from '../pages/tactique.js';
 import { POSTES } from '../tactique/formations.js';
 import * as C from '../tactique/composition.js';
@@ -56,7 +57,7 @@ async function placer(ctx, j) {
     l = C.postesDe(compo)
       .map((p, i) => ({ i, p, occupant: s.joueur(compo.xi[i]) }))
       .filter((x) => x.i !== ici)
-      .sort((a, b) => C.aptitude(j, b.p.poste) - C.aptitude(j, a.p.poste));
+      .sort((a, b) => C.aptitude(j, b.p) - C.aptitude(j, a.p));
   const r = await choisir(ctx, {
     titre: ici < 0 ? `Titulariser ${j.court}` : `Changer ${j.court} de poste`,
     texte: ici < 0 ? null : `Il joue ${POSTES[C.postesDe(compo)[ici].poste].toLowerCase()} en ce moment.`,
@@ -66,7 +67,7 @@ async function placer(ctx, j) {
         'Place',
         l.map(({ i, p, occupant }) => [
           String(i),
-          `${POSTES[p.poste]}${occupant ? `, à la place de ${occupant.court}` : ', place libre'}${C.inhabituel(j, p.poste) ? ' (poste inhabituel)' : ''}`,
+          `${POSTES[p.poste]}${occupant ? `, à la place de ${occupant.court}` : ', place libre'}${C.mentionDePlace(j, p) ? ` (${C.mentionDePlace(j, p)})` : ''}`,
         ]),
         String(l[0].i),
       ],
@@ -180,6 +181,33 @@ async function consigner(ctx, j) {
   );
 }
 
+/* ---------- Groupe et centre de formation ---------- */
+/** Envoie un joueur du groupe chez les jeunes : une raison, puis sa réaction. */
+export async function ecarter(ctx, j) {
+  const { s } = ctx,
+    r = await choisir(ctx, {
+      titre: `Envoyer ${j.court} avec les jeunes`,
+      texte:
+        'Il s’entraînera et jouera avec l’équipe des jeunes jusqu’à ce que vous le rappeliez. Une raison que les faits ne confirment pas se paie dans le vestiaire et devant la presse.',
+      champs: [['motif', 'Raison annoncée', s.motifsEcart.map((x) => [x.id, x.nom])]],
+      oui: 'L’envoyer',
+    });
+  if (!r) return;
+  const texte = await ctx.agir('envoyerJeunes', { joueurId: j.id, motif: r.motif });
+  await ctx.fenetre({ titre: j.nom, corps: h`<p>${texte}</p>` });
+  ctx.redessiner();
+}
+export async function reintegrer(ctx, j) {
+  const texte = await ctx.agir('revenirPro', { joueurId: j.id });
+  ctx.avis(typeof texte === 'string' ? texte : `${j.court} rejoint le groupe professionnel`);
+  ctx.redessiner();
+}
+async function proteger(ctx, j) {
+  const oui = !j.intransferable;
+  await ctx.agir('intransferable', { joueurId: j.id, oui });
+  ctx.avis(oui ? `${j.court} est intransférable : les clubs sont prévenus` : 'Les clubs peuvent de nouveau appeler');
+  ctx.redessiner();
+}
 /* ---------- Échanges et rapports ---------- */
 async function parler(ctx, j, sujet) {
   const texte = await ctx.agir('parler', { joueurId: j.id, sujet });
@@ -214,10 +242,7 @@ async function rapportDuStaff(ctx, j) {
           .map((t) => t.nom)
           .join(', ') || 'Jeu simple, sans habitude marquée',
       ],
-      [
-        'Dernières notes',
-        r.notes.length ? r.notes.map((n) => n.toFixed(1).replace('.', ',')).join(' · ') : 'Pas encore joué',
-      ],
+      ['Dernières prestations', r.prestations ?? 'Pas encore joué'],
       ['Minutes jouées', r.temps === null ? 'Trop tôt pour le dire' : `${r.temps} % du temps possible`],
       [
         'Face au contrat',
@@ -281,6 +306,7 @@ export function actionsJoueur(ctx, j, { enMatch = false, autre = null, basculerL
               lien(`proposer/${j.id}`),
               offre,
             ),
+            faire('Confier au directeur sportif', 'faBriefcase', () => confier(ctx, j), refus('mandat')),
             ...(suivi && s.interet ? [faire('Disponibilité et prix', 'faTag', () => disponibilite(ctx, j))] : []),
           ],
         },
@@ -314,7 +340,18 @@ export function actionsJoueur(ctx, j, { enMatch = false, autre = null, basculerL
   if (j.jeune)
     return [
       { nom: 'Profil', entrees: profil },
-      { nom: 'Suivi', entrees: [voir('Voir l’académie', 'faSeedling', lien('personnel?onglet=academie'))] },
+      {
+        nom: 'Formation',
+        entrees: [
+          faire(
+            j.ecarte ? 'Le réintégrer au groupe' : 'L’appeler dans le groupe professionnel',
+            'faRotateLeft',
+            () => reintegrer(ctx, j),
+            refus('revenirPro'),
+          ),
+          voir('Voir l’équipe des jeunes', 'faSeedling', lien('formation')),
+        ],
+      },
     ];
   const { compo } = compoVisee(s),
     titulaire = compo.xi.includes(j.id),
@@ -354,6 +391,7 @@ export function actionsJoueur(ctx, j, { enMatch = false, autre = null, basculerL
           s.habitudes?.(j.id)?.choix ? refus('habitude') : s.refus('habitude'),
         ),
         voir('Entraînement de l’équipe', 'faCalendarWeek', lien('preparation?onglet=entrainement')),
+        faire('Envoyer avec les jeunes', 'faSeedling', () => ecarter(ctx, j), match ?? refus('envoyerJeunes')),
       ],
     },
     {
@@ -380,6 +418,12 @@ export function actionsJoueur(ctx, j, { enMatch = false, autre = null, basculerL
           'faTag',
           () => basculerListe(j.id, ctx),
           refus('liste'),
+        ),
+        faire(
+          j.intransferable ? 'Écouter de nouveau les offres' : 'Le déclarer intransférable',
+          'faLock',
+          () => proteger(ctx, j),
+          refus('intransferable'),
         ),
         faire('Prêter', 'faPlane', () => preter(ctx, j), s.destinations ? refus('pret') : s.refus('pret')),
         voir(

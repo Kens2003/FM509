@@ -17,13 +17,23 @@ import {
   ligneJoueur,
   lienJoueur,
   menuJoueur,
+  onglets,
+  ongletActif,
+  panneau,
   pays,
   bouton,
 } from '../composants/elements.js';
-import { NOMS_LIGNES, LIGNES_POSTES, POSTES } from '../tactique/formations.js';
+import { NOMS_LIGNES, POSTES } from '../tactique/formations.js';
+import { auPoste } from '../recherche/filtres.js';
+import { contrats, deleguerProlongation } from './contrats.js';
 
 export const ORDRE = Object.keys(POSTES);
-const poste = (j) => h`<abbr class="poste" title="${POSTES[j.poste]}">${j.poste}</abbr>`;
+const poste = (j) =>
+  h`<abbr class="poste" title="${POSTES[j.poste]}">${j.poste}</abbr>${j.autresPostes?.length ? h` <small class="doux" title="Postes maîtrisés : ${j.autresPostes.map((p) => POSTES[p]).join(', ')}">${j.autresPostes.join(', ')}</small>` : ''}`;
+/** Un jeune de la maison compte ses matchs de jeunes ; un joueur du groupe garde ceux des professionnels. */
+const compteDe = (s, j, cleStat, cleJeune) =>
+  j.jeune && !j.ecarte ? (j.statsJeunes?.[cleJeune] ?? 0) : (s.statsJoueur(j.id)?.[cleStat] ?? 0);
+const minutesDe = (s, j) => compteDe(s, j, 'minutes', 'min');
 export const COLONNES = (s) => ({
   joueur: { id: 'joueur', nom: 'Joueur', cls: 'fige', val: (j) => j.court || j.nom, rendu: (j) => ligneJoueur(s, j) },
   poste: { id: 'poste', nom: 'Poste', val: (j) => ORDRE.indexOf(j.poste), rendu: poste },
@@ -46,16 +56,14 @@ export const COLONNES = (s) => ({
   },
   valeur: { id: 'valeur', nom: 'Valeur', num: true, val: (j) => j.valeur, rendu: (j) => euros(j.valeur) },
   condition: { id: 'condition', nom: 'Condition', val: (j) => j.condition, rendu: condition },
-  note: {
-    id: 'note',
-    nom: 'Note',
-    titre: 'Note moyenne cette saison',
+  temps: {
+    id: 'temps',
+    nom: 'Temps de jeu',
+    titre: 'Minutes jouées cette saison',
     num: true,
-    val: (j) => s.statsJoueur(j.id)?.note ?? null,
+    val: (j) => minutesDe(s, j),
     rendu: (j) =>
-      s.statsJoueur(j.id)
-        ? h`<b class="note">${nombre(s.statsJoueur(j.id).note, 2)}</b>`
-        : h`<span class="doux" title="Non évalué">–</span>`,
+      minutesDe(s, j) ? `${nombre(minutesDe(s, j))} min` : h`<span class="doux" title="Pas encore joué">–</span>`,
   },
   contrat: {
     id: 'contrat',
@@ -74,15 +82,15 @@ export const COLONNES = (s) => ({
     id: 'matchs',
     nom: 'Matchs',
     num: true,
-    val: (j) => s.statsJoueur(j.id)?.matchs ?? 0,
-    rendu: (j) => s.statsJoueur(j.id)?.matchs ?? 0,
+    val: (j) => compteDe(s, j, 'matchs', 'm'),
+    rendu: (j) => compteDe(s, j, 'matchs', 'm'),
   },
   buts: {
     id: 'buts',
     nom: 'Buts',
     num: true,
-    val: (j) => s.statsJoueur(j.id)?.buts ?? 0,
-    rendu: (j) => s.statsJoueur(j.id)?.buts ?? 0,
+    val: (j) => compteDe(s, j, 'buts', 'b'),
+    rendu: (j) => compteDe(s, j, 'buts', 'b'),
   },
   etat: { id: 'etat', nom: 'État', val: (j) => (indisponible(j) ? 0 : 1), rendu: (j) => etatJoueur(s, j) },
   menu: { id: 'menu', nom: '', rendu: menuJoueur },
@@ -99,13 +107,11 @@ export const filtrePoste = (q) =>
     q.poste,
     'Poste',
   );
-export const auPoste = (j, p) =>
-  !p || (p[0] === 'l' ? LIGNES_POSTES[j.poste] === +p[1] : j.poste === p || j.autresPostes?.includes(p));
+export { auPoste } from '../recherche/filtres.js';
 
 export function effectif(ctx) {
-  const { s, q } = ctx,
-    ef = s.effectif(),
-    C = COLONNES(s);
+  const { s } = ctx,
+    ef = s.effectif();
   if (!ef.length)
     return {
       titre: 'Effectif',
@@ -116,17 +122,42 @@ export function effectif(ctx) {
         'Votre effectif apparaîtra ici.',
       ),
     };
-  const l = ef.filter(
-    (j) =>
-      auPoste(j, q.poste) &&
-      (!q.q || cle(j.nom).includes(cle(q.q))) &&
-      (!q.etat || (q.etat === 'dispo' ? !indisponible(j) : q.etat === 'liste' ? j.surListe : indisponible(j))),
-  );
-  const plus = q.col === '1';
-  const moy = moyenneAge(ef);
+  const V = [
+      ['groupe', 'Groupe'],
+      ['contrats', 'Contrats et salaires'],
+    ],
+    o = ongletActif(ctx, V);
   return {
     titre: 'Effectif',
-    corps: h`<ul class="synthese"><li><b>${ef.length}</b> joueurs</li><li><b>${nombre(moy, 1)}</b> ans en moyenne</li><li><b>${euros(ef.reduce((t, j) => t + (j.valeur || 0), 0))}</b> de valeur</li>${s.suitLaSante && h`<li><b>${ef.filter(indisponible).length}</b> ${ef.filter(indisponible).length > 1 ? 'indisponibles' : 'indisponible'}</li>`}</ul>
+    corps: h`${onglets(V, o)}${panneau(o === 'contrats' ? contrats(ctx) : tableauEffectif(ctx, ef), o)}`,
+    actions: {
+      vendre: async (b) => {
+        await ctx.agir('liste', { joueurId: b.dataset.id });
+        ctx.avis(s.joueur(b.dataset.id).surListe ? 'Les clubs intéressés sont prévenus' : 'Il n’est plus à vendre');
+        ctx.redessiner();
+      },
+      laisserContrat: async (b) => {
+        await ctx.agir('laisserContrat', { joueurId: b.dataset.id });
+        ctx.avis(s.joueur(b.dataset.id).sansSuite ? 'Son contrat ira à son terme' : 'La discussion reste ouverte');
+        ctx.redessiner();
+      },
+      deleguerContrat: (b) => deleguerProlongation(ctx, s.joueur(b.dataset.id)),
+    },
+  };
+}
+/** Synthèse, filtres et tableau d'un groupe. Le même sert à l'équipe professionnelle et au centre de formation. */
+export function tableauEffectif(ctx, ef, { legende = 'Effectif', marche = true } = {}) {
+  const { s, q } = ctx,
+    C = COLONNES(s),
+    absents = ef.filter(indisponible).length,
+    plus = q.col === '1',
+    l = ef.filter(
+      (j) =>
+        auPoste(j, q.poste, q.strict === '1') &&
+        (!q.q || cle(j.nom).includes(cle(q.q))) &&
+        (!q.etat || (q.etat === 'dispo' ? !indisponible(j) : q.etat === 'liste' ? j.surListe : indisponible(j))),
+    );
+  return h`<ul class="synthese"><li><b>${ef.length}</b> joueurs</li><li><b>${nombre(moyenneAge(ef), 1)}</b> ans en moyenne</li><li><b>${euros(ef.reduce((t, j) => t + (j.valeur || 0), 0))}</b> de valeur</li>${s.suitLaSante && h`<li><b>${absents}</b> ${absents > 1 ? 'indisponibles' : 'indisponible'}</li>`}</ul>
     ${filtres(
       recherche('q', q.q, 'Rechercher un joueur'),
       filtrePoste(q),
@@ -136,15 +167,16 @@ export function effectif(ctx) {
           ['', 'Tous'],
           ['dispo', 'Disponibles'],
           ['indispo', 'Indisponibles'],
-          ['liste', 'Sur la liste des transferts'],
+          ...(marche ? [['liste', 'Sur la liste des transferts']] : []),
         ],
         q.etat,
         'État',
       ),
+      q.poste &&
+        h`<label class="case"><input type="checkbox" data-filtre="strict"${q.strict === '1' ? brut(' checked') : ''} /><span>Poste principal uniquement</span></label>`,
       h`<label class="case"><input type="checkbox" data-filtre="col"${plus ? brut(' checked') : ''} /><span>Salaire, matchs et buts</span></label>`,
     )}
-    ${tableau(ctx, [C.joueur, C.poste, C.moy, C.age, C.nat, C.valeur, C.condition, C.note, ...(plus ? [C.matchs, C.buts, C.salaire] : []), C.contrat, C.etat, C.menu], l, { defaut: 'poste:asc', attrsLigne: attrsJoueur, legende: 'Effectif', videTexte: 'Aucun joueur avec ces filtres.' })}`,
-  };
+    ${tableau(ctx, [C.joueur, C.poste, C.moy, C.age, C.nat, C.valeur, C.condition, C.temps, ...(plus ? [C.matchs, C.buts, C.salaire] : []), C.contrat, C.etat, C.menu], l, { defaut: 'poste:asc', attrsLigne: attrsJoueur, legende, videTexte: 'Aucun joueur avec ces filtres.' })}`;
 }
 
 /* ---------- Comparateur ---------- */
@@ -181,7 +213,7 @@ export function comparer(ctx) {
                   ['Passes décisives', 'passes'],
                 ].map(([n, k]) =>
                   ligne(n, sa?.[k], sb?.[k]),
-                )}${ligne('Note moyenne', sa?.note, sb?.note, { dec: 2, max: 10 })}${ligne('Cartons jaunes', sa?.jaunes, sb?.jaunes, { sens: -1 })}`
+                )}${ligne('Cartons jaunes', sa?.jaunes, sb?.jaunes, { sens: -1 })}`
               : vide('faChartSimple', 'Aucun match dans ce périmètre.'),
           )}</div><div class="c6">${['gardien', 'technique', 'physique', 'mental'].filter((g) => a.attributs[g] || b.attributs[g]).map((g) => carte({ gardien: 'Gardien', technique: 'Technique', physique: 'Physique', mental: 'Mental' }[g], h`${[...new Set([...Object.keys(a.attributs[g] ?? {}), ...Object.keys(b.attributs[g] ?? {})])].map((k) => ligne(k, a.attributs[g]?.[k], b.attributs[g]?.[k], { max: 100 }))}`))}</div></div>`
         : vide('faCodeCompare', 'Choisissez deux joueurs à comparer.')

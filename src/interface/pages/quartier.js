@@ -101,15 +101,34 @@ export function quartier(ctx) {
               return h`<a href="${lien('rapport/' + x.id)}">${lettre(s.issue(x, c.id))}<b>${x.score.join(' – ')}</b>${ecusson(adv, 28)}<span>${adv.court}</span><small>${date(x.date, 'courte')}</small></a>`;
             })}</div>`
           : vide('faFutbol', 'Aucun match joué cette saison.'),
-        { ic: 'faClockRotateLeft', action: lienCarte('Calendrier', lien('calendrier?vue=liste')) },
+        { ic: 'faClockRotateLeft', action: lienCarte('Calendrier', lien('calendrier')) },
       )}</div>
       <div class="c4">${carte(comp?.nom || 'Classement', cl ? h`<table class="tableau mini"><thead><tr><th scope="col">Place</th><th scope="col">Club</th><th scope="col" class="num">Points</th><th scope="col" class="num">Diff.</th></tr></thead><tbody>${fenetreClassement(cl, c.id).map((x) => h`<tr class="${x.clubId === c.id ? 'nous' : ''}"><td><i class="zone ${(x.mj && zoneDe(comp, x.place)?.[3]) || ''}"></i>${x.mj ? x.place : '–'}</td><td>${nomClub(s.club(x.clubId), { court: true, taille: 20 })}</td><td class="num"><b>${x.pts}</b></td><td class="num">${signe(x.diff)}</td></tr>`)}</tbody></table>` : vide('faTableList', 'Classement non disponible.'), { ic: 'faTableList', action: comp && lienCarte('Complet', lien('competition/' + comp.id)) })}
       ${carte('Condition du groupe', ef.some((j) => j.condition !== null) ? h`<div class="trio">${groupes.map(([n, v, t]) => h`<div><strong>${v}</strong><i class="${t}"></i><span>${n}</span></div>`)}</div>` : vide('faHeartPulse', ef.length ? 'Condition des joueurs non disponible.' : 'Aucun effectif.'), { ic: 'faHeartPulse', action: lienCarte('Détail', lien('preparation?onglet=condition')) })}</div>
+      <div class="c12">${matchsDuJour(s)}</div>
       <div class="c5">${carte('À surveiller', s.conseils.length ? h`<ul class="conseils">${s.conseils.slice(0, 4).map((x) => h`<li class="${x.priorite}">${icone(x.ic)}<div><b>${x.titre}</b><p>${riche(s, x.texte)}</p></div>${lienCarte(x.action, lien(x.lien))}</li>`)}</ul>` : vide('faClipboardCheck', 'Le staff n’a rien à signaler.'), { ic: 'faClipboardList', sous: 'Conseils du staff' })}</div>
       <div class="c4">${carte('Compétitions', competitions(s, c), { ic: 'faTrophy' })}</div>
       <div class="c3">${carte('Finances', fin ? h`<div class="pile-serree"><div class="gros-chiffre"><small>Marge pour les transferts</small><strong>${euros(fin.transferts.initial - fin.transferts.utilise - fin.transferts.engage)}</strong></div>${jauge('Masse salariale', fin.salaires.utilise, { max: fin.salaires.plafond, texte: euros(fin.salaires.utilise), ton: 'accent' })}<small class="doux">Plafond : ${euros(fin.salaires.plafond)} par an</small></div>` : vide('faCoins', 'Finances non disponibles.'), { ic: 'faCoins', action: lienCarte('Détail', lien('finances')) })}</div>
     </div>`,
   };
+}
+/** Les rencontres du jour dans tous les championnats suivis, ou celles de la prochaine journée de notre championnat. */
+export function matchsDuJour(s, { sauf } = {}) {
+  const ici = s.matchs.filter((m) => m.date === s.date && m.id !== sauf),
+    ligue = s.competitionsDe(s.clubId).find((c) => c.type === 'championnat'),
+    suivante = !ici.length && s.matchs.filter((m) => m.comp === ligue?.id && !m.score && m.date > s.date),
+    jour = ici.length ? s.date : suivante?.reduce((d, m) => (!d || m.date < d ? m.date : d), null),
+    l = ici.length ? ici : (suivante || []).filter((m) => m.date === jour);
+  if (!l.length) return '';
+  const g = new Map(),
+    rang = (c) => (c.id === ligue?.id ? 0 : c.type === 'europe' ? 1 : (c.niveau ?? 3) + 1);
+  for (const m of l) g.set(m.comp, [...(g.get(m.comp) ?? []), m]);
+  const groupes = [...g].map(([id, ms]) => ({ c: s.competition(id), ms })).sort((a, b) => rang(a.c) - rang(b.c));
+  return carte(
+    ici.length ? 'Les matchs du jour' : `Prochains matchs, ${date(jour, 'jour').toLowerCase()}`,
+    h`<div class="jour-matchs">${groupes.slice(0, 6).map(({ c, ms }) => h`<section><h3><a href="${lien('competition/' + c.id)}">${c.nom}</a></h3><div class="liste-matchs">${ms.slice(0, 10).map((m) => ligneMatch(s, m, { avecDate: false }))}</div></section>`)}</div>`,
+    { ic: 'faCalendarDay', sous: groupes.length > 6 ? `et ${groupes.length - 6} autres compétitions` : undefined },
+  );
 }
 const carteDefi = (d) =>
   carte(

@@ -112,7 +112,9 @@ export const menuJoueur = (j) =>
   h`<button type="button" class="btn-ic menu-j" data-a="menuJoueur" data-id="${j.id}" aria-haspopup="menu" aria-label="Actions pour ${j.nom}" title="Actions">${icone('faEllipsis')}</button>`;
 export const pays = (code, texte) => h`<span class="pays">${drapeau(code)}${texte && h`<span>${texte}</span>`}</span>`;
 
-/** Texte avec liens : [[j:id]] joueur, [[c:id]] club, [[k:id]] compétition, [[m:id|texte]] rencontre. */
+/** Nom d'un entraîneur, avec son lien. */
+export const lienCoach = (id, nom) => (id && nom ? h`<a href="${lien('entraineur/' + id)}">${nom}</a>` : (nom ?? ''));
+/** Texte avec liens : [[j:id]] joueur, [[c:id]] club, [[k:id]] compétition, [[m:id|texte]] rencontre, [[e:id|nom]] entraîneur. */
 export function riche(s, texte) {
   return texte.split(/(\[\[\w:[^\]]+\]\])/).map((t) => {
     const m = /^\[\[(\w):([^|\]]+)(?:\|([^\]]+))?\]\]$/.exec(t);
@@ -121,6 +123,7 @@ export function riche(s, texte) {
     if (g === 'j') return s.joueur(id) ? lienJoueur(s.joueur(id), libelle) : libelle || '';
     if (g === 'c')
       return s.club(id) ? h`<a href="${lien('club/' + id)}">${libelle || s.club(id).nom}</a>` : libelle || '';
+    if (g === 'e') return lienCoach(id, libelle);
     if (g === 'k')
       return s.competition(id) ? h`<a href="${lien('competition/' + id)}">${libelle || s.competition(id).nom}</a>` : '';
     return h`<a href="${lien('rencontre/' + id)}">${libelle || 'la rencontre'}</a>`;
@@ -137,14 +140,16 @@ export const condition = (j) =>
     ? h`<span class="doux">–</span>`
     : h`<span class="condition" title="Condition physique"><i><b class="${teinte(j.condition)}" style="--v:${j.condition}%"></b></i>${j.condition} %</span>`;
 export const etatJoueur = (s, j) => {
+  if (j.transit) return puce(`${j.transit.nom}, ${date(j.transit.date, 'jour')}`, 'moyen', 'faPlane');
   if (j.blessure) return puce('Blessé', 'mauvais', 'faKitMedical');
   if (j.suspendu) return puce('Suspendu', 'mauvais', 'faBan');
+  if (j.ecarte) return puce('Avec les jeunes', 'moyen', 'faSeedling');
   if (j.condition !== null && j.condition < 65) return puce('Fatigué', 'moyen', 'faBatteryQuarter');
   if (j.enPret) return puce('En prêt', '', 'faRightLeft');
   if (j.condition === null || j.condition === undefined) return h`<span class="doux">–</span>`;
   return puce('Disponible', 'bon', 'faCheck');
 };
-export const indisponible = (j) => Boolean(j.blessure || j.suspendu);
+export const indisponible = (j) => Boolean(j.blessure || j.suspendu || j.transit);
 
 const LETTRES = { V: ['Victoire', 'v'], N: ['Nul', 'n'], D: ['Défaite', 'd'] };
 export const lettre = (r) =>

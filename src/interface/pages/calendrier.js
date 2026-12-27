@@ -15,7 +15,6 @@ import {
   filtres,
   ligneMatch,
   lettre,
-  statutMatch,
   STATUTS,
   ligneJoueur,
   nomClub,
@@ -24,10 +23,11 @@ import {
   boutonIcone,
   forme,
 } from '../composants/elements.js';
+import { faitDeLaSaison } from '../composants/actions.js';
 import { affiche } from './quartier.js';
 
 const VUES = [
-  ['liste', 'Liste'],
+  ['saison', 'Saison'],
   ['mois', 'Mois'],
 ];
 const TYPES = [
@@ -45,6 +45,16 @@ const evt = (e) => {
   return l ? h`<a class="evt ${e.type}" href="${l}">${c}</a>` : h`<span class="evt ${e.type}">${c}</span>`;
 };
 
+const LIEUX = [
+  ['', 'Partout'],
+  ['dom', 'Domicile'],
+  ['ext', 'Extérieur'],
+];
+const ETATS = [
+  ['', 'Tous'],
+  ['joue', 'Joués'],
+  ['venir', 'À venir'],
+];
 export function calendrier(ctx) {
   const { s, q } = ctx,
     vue = ongletActif(ctx, VUES, 'vue'),
@@ -53,17 +63,35 @@ export function calendrier(ctx) {
     mois = /^\d{4}-\d{2}$/.test(q.mois) ? q.mois : ((club && s.prochains(club, 1)[0]?.date) || s.date).slice(0, 7),
     comps = club ? s.competitionsDe(club) : [];
   const matchs =
-      !club || (q.type && q.type !== 'match') ? [] : s.matchsDe(club).filter((m) => !q.comp || m.comp === q.comp),
+      !club || (q.type && q.type !== 'match')
+        ? []
+        : s
+            .matchsDe(club)
+            .filter(
+              (m) =>
+                (!q.comp || m.comp === q.comp) &&
+                (!q.lieu || (m.dom === club) === (q.lieu === 'dom')) &&
+                (!q.etat || Boolean(m.score) === (q.etat === 'joue')),
+            ),
     evts =
-      q.type === 'match' || club !== s.clubId || q.comp ? [] : s.evenements.filter((e) => !q.type || e.type === q.type);
+      q.type === 'match' || club !== s.clubId || q.comp || q.lieu || q.etat
+        ? []
+        : s.evenements.filter((e) => !q.type || e.type === q.type);
   const decaler = (n) => {
     const [a, m] = mois.split('-').map(Number),
       t = a * 12 + m - 1 + n;
     return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
   };
-  const nomMois = `${majuscule(MOIS[+mois.slice(5) - 1])} ${mois.slice(0, 4)}`;
-  const barre = h`<div class="barre-cal">${onglets(VUES, vue, 'vue', 'Vue du calendrier')}<div class="nav-mois">${boutonIcone('faChevronLeft', 'Mois précédent', { action: 'mois', id: decaler(-1) })}<h2 aria-live="polite">${nomMois}</h2>${boutonIcone('faChevronRight', 'Mois suivant', { action: 'mois', id: decaler(1) })}${bouton('Aujourd’hui', { action: 'mois', id: s.date.slice(0, 7), genre: 'discret' })}</div>${filtres(
+  const nomMois = `${majuscule(MOIS[+mois.slice(5) - 1])} ${mois.slice(0, 4)}`,
+    joues = matchs.filter((m) => m.score).length;
+  const barre = h`<div class="barre-cal">${onglets(VUES, vue, 'vue', 'Vue du calendrier')}${
+    vue === 'mois'
+      ? h`<div class="nav-mois">${boutonIcone('faChevronLeft', 'Mois précédent', { action: 'mois', id: decaler(-1) })}<h2 aria-live="polite">${nomMois}</h2>${boutonIcone('faChevronRight', 'Mois suivant', { action: 'mois', id: decaler(1) })}${bouton('Aujourd’hui', { action: 'mois', id: s.date.slice(0, 7), genre: 'discret' })}</div>`
+      : h`<p class="doux">Saison ${s.saison} : ${joues} joués, ${matchs.length - joues} à venir</p>${bouton('Prochain match', { action: 'prochain', genre: 'discret', icone: 'faCalendarDay' })}`
+  }${filtres(
     choix('comp', [['', 'Toutes'], ...comps.map((c) => [c.id, c.nom])], q.comp, 'Compétition'),
+    choix('lieu', LIEUX, q.lieu, 'Lieu'),
+    choix('etat', ETATS, q.etat, 'Matchs'),
     choix('type', TYPES, q.type, 'Événement'),
     s.clubs.length > 0 &&
       choix(
@@ -78,16 +106,55 @@ export function calendrier(ctx) {
         'Équipe',
       ),
   )}</div>`;
-  const dans = (x) => x.date.slice(0, 7) === mois;
-  const contenu =
-    vue === 'mois' ? grille(s, mois, matchs, evts, club) : liste(s, matchs.filter(dans), evts.filter(dans), club);
+  const contenu = vue === 'mois' ? grille(s, mois, matchs, evts, club) : saison(s, matchs, evts, club);
+  /* la saison s'ouvre sur la prochaine date, sans animation au premier affichage */
+  const viser = (el, doux) =>
+    el
+      .querySelector('.saison-liste .prochain')
+      ?.scrollIntoView({ block: 'center', behavior: doux ? 'smooth' : 'auto' });
   return {
     titre: 'Calendrier',
     corps: h`${barre}${panneau(contenu, vue, 'vue')}${semaineEnBref(s)}`,
-    actions: { mois: (b, c) => c.maj({ mois: b.dataset.id }) },
-    /* la liste s'ouvre sur la prochaine date */
-    monter: (el) => q.mois || el.querySelector('.chrono .prochain')?.scrollIntoView({ block: 'center' }),
+    actions: {
+      mois: (b, c) => c.maj({ mois: b.dataset.id }),
+      prochain: () => viser(document, true),
+    },
+    monter: (el) => {
+      const cle = `${ctx.q.vue ?? ''}|${club}|${s.date}`;
+      if (vue !== 'mois' && vuePour !== cle) requestAnimationFrame(() => viser(el));
+      vuePour = cle;
+    },
   };
+}
+/** Dernière liste déjà placée : un filtre ou un tri ne ramène pas de force au prochain match. */
+let vuePour = null;
+/** Toute la saison d'un seul tenant, mois après mois, une ligne par date. */
+function saison(s, matchs, evts, club) {
+  const l = [...matchs.map((m) => ({ date: m.date, m })), ...evts.map((e) => ({ date: e.date, e }))].sort((a, b) =>
+    a.date < b.date ? -1 : a.date > b.date ? 1 : a.m ? -1 : 1,
+  );
+  if (!l.length) return vide('faCalendarDays', 'Aucune date avec ces filtres.', null, 'Changez de filtre ou d’équipe.');
+  const suivant = l.find((x) => x.m && !x.m.score && x.date >= s.date) ?? l.find((x) => x.date >= s.date),
+    mois = new Map();
+  for (const x of l) {
+    const k = x.date.slice(0, 7);
+    if (!mois.has(k)) mois.set(k, []);
+    mois.get(k).push(x);
+  }
+  const autre = (m) => s.club(m.dom === club ? m.ext : m.dom);
+  return h`<div class="saison-liste">${[...mois].map(
+    ([k, xs]) =>
+      h`<section><h3>${majuscule(MOIS[+k.slice(5) - 1])} ${k.slice(0, 4)}</h3><ol>${xs.map((x) => {
+        const { date: d, m, e } = x,
+          c = m && s.competition(m.comp),
+          jour = h`<time datetime="${d}">${JOURS[jourSemaine(d)].slice(0, 3)}. <b>${+d.slice(8)}</b></time>`,
+          cls = `${d === s.date ? 'auj' : ''} ${x === suivant ? 'prochain' : ''}`;
+        if (!m) return h`<li class="ligne-evt ${cls}">${jour}${evt(e)}</li>`;
+        const chez = m.dom === club,
+          adv = autre(m);
+        return h`<li class="${cls}">${jour}<a class="sl-comp" href="${lien('competition/' + c.id)}" title="${c.nom}"><i class="type-${c.type}"></i>${c.court ?? c.nom}</a><span class="sl-tour">${m.tour || `J${m.journee}`}</span><span class="sl-lieu" title="${m.neutre ? 'Terrain neutre' : chez ? 'Domicile' : 'Extérieur'}">${icone(m.neutre ? 'faLocationDot' : chez ? 'faHouse' : 'faPlane')}</span><a class="sl-adv" href="${lien('club/' + adv.id)}">${ecusson(adv, 24)}<b>${adv.nom}</b></a><a class="sl-res" href="${lien((m.score ? 'rapport/' : 'rencontre/') + m.id)}">${m.score ? h`${lettre(s.issue(m, club))}<b>${scoreDe(m)}</b>` : h`<span>${m.dateInitiale ? h`<s>${date(m.dateInitiale, 'courte')}</s> ` : ''}${STATUTS[m.statut]?.[0] ?? m.heure ?? 'À fixer'}</span>`}${icone('faChevronRight')}</a></li>`;
+      })}</ol></section>`,
+  )}</div>`;
 }
 function grille(s, mois, matchs, evts, club) {
   const debut = lundiDe(mois + '-01'),
@@ -112,33 +179,6 @@ function grille(s, mois, matchs, evts, club) {
     },
   )}</div></div><ul class="legende-cal"><li>${icone('faHouse')} Domicile</li><li>${icone('faPlane')} Extérieur</li><li>${lettre('V')} Victoire</li><li>${lettre('N')} Nul</li><li>${lettre('D')} Défaite</li></ul>`;
 }
-function liste(s, matchs, evts, club) {
-  const l = [...matchs.map((m) => ({ date: m.date, m })), ...evts.map((e) => ({ date: e.date, e }))].sort((a, b) =>
-    a.date < b.date ? -1 : 1,
-  );
-  if (!l.length) return vide('faCalendarDays', 'Rien de prévu ce mois-ci.', null, 'Changez de mois ou de filtre.');
-  const suivant = l.find((x) => x.date >= s.date && (!x.m || !x.m.score)),
-    sem = new Map();
-  for (const x of l) {
-    const k = lundiDe(x.date);
-    if (!sem.has(k)) sem.set(k, []);
-    sem.get(k).push(x);
-  }
-  return h`<div class="chrono">${[...sem].map(
-    ([k, xs]) =>
-      h`<section><h3>Semaine du ${date(k)}</h3><ol>${xs.map(
-        ({ date: d, m, e }) =>
-          h`<li class="${d === s.date ? 'auj' : ''} ${suivant && (m ? m === suivant.m : e === suivant.e) ? 'prochain' : ''}"><time datetime="${d}"><b>${+d.slice(8)}</b>${JOURS[jourSemaine(d)].slice(0, 3)}.</time>${
-            m
-              ? h`<a class="chrono-match" href="${lien((m.score ? 'rapport/' : 'rencontre/') + m.id)}"><span class="cm-equipes">${nomEc(s, m.dom)}<strong>${scoreDe(m)}</strong>${nomEc(s, m.ext, true)}</span><span class="cm-detail">${s.competition(m.comp).nom} · ${m.tour || `${ordinal(m.journee, 're')} journée`} · ${m.dom === club ? 'Domicile' : 'Extérieur'}${m.dateInitiale && h` · <s>${date(m.dateInitiale)}</s>`}</span>${m.score ? lettre(s.issue(m, club)) : statutMatch(m)}</a>`
-              : evt(e)
-          }</li>`,
-      )}</ol></section>`,
-  )}</div>`;
-}
-const nomEc = (s, id, droite) =>
-  h`<span class="${droite ? 'droite' : ''}">${ecusson(s.club(id), 26)}<b>${s.club(id).court}</b></span>`;
-
 const semaineEnBref = (s) =>
   s.semaine &&
   carte(
@@ -156,7 +196,7 @@ export function rencontre(ctx) {
   const nous = m.dom === s.clubId || m.ext === s.clubId,
     adv = nous ? (m.dom === s.clubId ? m.ext : m.dom) : m.ext,
     jouable = nous && m.date === s.date && !['annule', 'reporte', 'aconfirmer'].includes(m.statut);
-  const suivre = (id) => s.meilleurs('note', { clubId: id, n: 3 });
+  const suivre = (id) => s.meilleurs('decisif', { clubId: id, n: 3 });
   return {
     titre: `${s.club(m.dom).court} – ${s.club(m.ext).court}`,
     fil: [['Calendrier', 'calendrier']],
@@ -198,7 +238,7 @@ export function rencontre(ctx) {
       )}</div>`,
       { ic: 'faChartLine' },
     )}</div>
-    <div class="c4">${carte('Joueurs à suivre', [m.dom, m.ext].some((id) => suivre(id).length) ? h`<div class="formes">${[m.dom, m.ext].map((id) => h`<div>${nomClub(s.club(id))}<ul class="simple">${suivre(id).map((x) => h`<li>${ligneJoueur(s, x.j, { sous: x.j.poste })}<b>${String(x.v.toFixed(2)).replace('.', ',')}</b></li>`)}</ul></div>`)}</div>` : vide('faStar', 'Aucune note cette saison.'), { ic: 'faStar', sous: 'Notes moyennes' })}</div></div>`,
+    <div class="c4">${carte('Joueurs à suivre', [m.dom, m.ext].some((id) => suivre(id).length) ? h`<div class="formes">${[m.dom, m.ext].map((id) => h`<div>${nomClub(s.club(id))}<ul class="simple">${suivre(id).map((x) => h`<li>${ligneJoueur(s, x.j, { sous: x.j.poste })}<small>${faitDeLaSaison(x)}</small></li>`)}</ul></div>`)}</div>` : vide('faStar', 'Personne ne s’est encore signalé.'), { ic: 'faStar', sous: 'Depuis le début de la saison' })}</div></div>`,
   };
 }
 

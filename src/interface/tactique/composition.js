@@ -3,7 +3,8 @@
  * Règle constante : aucun joueur en double, aucun joueur perdu.
  * Place = { zone: 'xi' | 'banc', i } ; `banc` contient tous les autres joueurs disponibles.
  */
-import { FORMATIONS, LIGNES_POSTES } from './formations.js';
+import { FORMATIONS, LIGNES_POSTES, formationActuelle } from './formations.js';
+import { pistonCompatible } from '../../tactique/onze.js';
 import { consigneConnue } from '../../tactique/individuelles.js';
 import { AXES, AXES_FINS, NEUTRES, consignesDe } from '../../tactique/styles.js';
 
@@ -67,16 +68,33 @@ const PROCHES = {
   AG: ['MG', 'AD', 'BU'],
   BU: ['AD', 'AG', 'MOC'],
 };
-/** 100 = poste naturel ; sert à remplir les places et à signaler un poste inhabituel. */
-export function aptitude(j, poste) {
+/**
+ * 100 = poste naturel ; sert à remplir les places et à signaler un poste inhabituel. `place` : un poste, ou une place de
+ * formation, qui peut demander un piston.
+ */
+export function aptitude(j, place) {
   if (!j) return 0;
+  const poste = place.poste ?? place;
+  if (place.piston && pistonDe(j, poste)) return j.poste === poste ? 100 : 92;
   if (j.poste === poste) return 100;
   if (j.autresPostes?.includes(poste)) return 85;
   if (j.poste === 'G' || poste === 'G') return 5;
   if (PROCHES[j.poste]?.includes(poste)) return 60;
   return LIGNES_POSTES[j.poste] === LIGNES_POSTES[poste] ? 45 : 25;
 }
-export const inhabituel = (j, poste) => aptitude(j, poste) < 85;
+/** Un latéral peut-il tenir ce couloir comme piston ? Même verdict sur tous les écrans. */
+const COULOIR = { DD: 'd', MD: 'd', DG: 'g', MG: 'g' };
+export const pistonDe = (j, poste) =>
+  ['DD', 'DG'].some((p) => COULOIR[p] === COULOIR[poste] && (j.poste === p || j.autresPostes?.includes(p))) &&
+  pistonCompatible(j);
+export const inhabituel = (j, place) => aptitude(j, place) < 85;
+/** Ce que l'écran dit d'un joueur à cette place, ou null quand il n'y a rien à dire. */
+export const mentionDePlace = (j, place) =>
+  inhabituel(j, place)
+    ? 'poste inhabituel'
+    : place.piston && ['MD', 'MG'].includes(place.poste) && ['DD', 'DG'].includes(j.poste)
+      ? 'piston compatible'
+      : null;
 export const postesDe = (compo) => FORMATIONS[compo.formation].postes;
 
 /** Remet la composition en accord avec l'effectif réel : départs retirés, arrivées sur le banc. */
@@ -84,7 +102,7 @@ export function normaliser(compo, joueurs) {
   const ids = new Set(joueurs.map((j) => j.id)),
     vus = new Set(),
     garder = (id) => id !== null && ids.has(id) && !vus.has(id) && Boolean(vus.add(id));
-  const base = vierge(FORMATIONS[compo?.formation] ? compo.formation : '4-3-3');
+  const base = vierge(formationActuelle(compo?.formation) ?? '4-3-3');
   const xi = base.xi.map((_, i) => {
     const id = compo?.xi?.[i] ?? null;
     return garder(id) ? id : null;
@@ -125,7 +143,7 @@ export function deplacer(compo, de, vers) {
 /** Répartit des joueurs sur des postes, du plus adapté au moins adapté. */
 export function affecter(joueurs, postes, valeur = () => 0) {
   const paires = [];
-  postes.forEach((p, i) => joueurs.forEach((j) => paires.push([aptitude(j, p.poste) * 10 + valeur(j), i, j.id])));
+  postes.forEach((p, i) => joueurs.forEach((j) => paires.push([aptitude(j, p) * 10 + valeur(j), i, j.id])));
   paires.sort((a, b) => b[0] - a[0]);
   const xi = Array(postes.length).fill(null),
     pris = new Set();
@@ -164,9 +182,9 @@ export function controler(compo, joueurDe, indisponible) {
   compo.xi.forEach((id, i) => {
     if (id === null) return;
     const j = joueurDe(id),
-      p = postesDe(compo)[i].poste;
+      p = postesDe(compo)[i];
     if (indisponible(j)) erreurs.push(`${j.nom} est indisponible.`);
-    else if (inhabituel(j, p)) avis.push(`${j.nom} : poste inhabituel (${p}).`);
+    else if (inhabituel(j, p)) avis.push(`${j.nom} : poste inhabituel (${p.poste}).`);
   });
   return { erreurs, avis };
 }

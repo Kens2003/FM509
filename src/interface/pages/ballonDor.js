@@ -2,11 +2,13 @@
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
-import { date, ordinal, pluriel } from '../noyau/format.js';
+import { date, nombre, ordinal, pluriel } from '../noyau/format.js';
 import { mouvementReduit } from '../noyau/preferences.js';
-import { ballonOr, ecusson } from '../composants/dessins.js';
-import { bouton, carte, lienJoueur, nomClub, puce, vide } from '../composants/elements.js';
+import { ballonOr, ecusson, miniTerrain } from '../composants/dessins.js';
+import { bouton, carte, lienJoueur, ligneJoueur, nomClub, puce, vide } from '../composants/elements.js';
 import { ETAPES, ETAPE_LAUREAT, LIBELLES } from '../../carriere/recompenses/ballonOr.js';
+import { PRIX, SOULIER } from '../../carriere/recompenses/trophees.js';
+import { FORMATIONS } from '../../tactique/formations.js';
 import { POSTES } from '../../donnees/configuration/postes.js';
 import { joursEntre } from '../../donnees/services/calculAge.js';
 
@@ -95,7 +97,7 @@ function accueil(ctx, e, editions) {
             h`<ul class="bo-nommes">${e.nommes.map((n) => h`<li class="${s.clubId && s.joueur(n.id)?.clubId === s.clubId ? 'nous' : ''}">${ecusson(s.club(n.clubs[0].id), 34)}<div><b>${nomDe(s, n)}</b><small>${poste(n)}</small>${clubs(s, n, false)}<p>${n.faits.slice(0, 3).join(', ')}</p></div></li>`)}</ul>`,
             { ic: 'faListUl', sous: 'Ordre alphabétique' },
           )
-    }${
+    }${autresPrix(s, e)}${
       editions.length > 1 &&
       carte(
         'Toutes les éditions',
@@ -117,6 +119,44 @@ function accueil(ctx, e, editions) {
       },
     },
   };
+}
+
+/* ---------- Les autres trophées ---------- */
+const laureat = (s, x, texte) =>
+  s.joueur(x.id)
+    ? ligneJoueur(s, s.joueur(x.id), { sous: `${x.club}${texte ? ` · ${texte}` : ''}` })
+    : h`<span class="qui">${x.nom}<small>${x.club}</small></span>`;
+const chiffresDe = (x) =>
+  x.poste === 'GK'
+    ? pluriel(x.inviolables, 'match sans encaisser', 'matchs sans encaisser')
+    : [x.buts && pluriel(x.buts, 'but'), x.passes && pluriel(x.passes, 'passe décisive', 'passes décisives')]
+        .filter(Boolean)
+        .join(', ') || pluriel(x.matchs, 'match', 'matchs');
+function autresPrix(s, e) {
+  if (!e.soulier) return '';
+  const nous = (x) => (s.clubId && x.clubId === s.clubId ? 'nous' : '');
+  return h`${
+    e.onze &&
+    h`<div class="grille"><div class="c5">${carte(
+      'L’équipe de l’année',
+      miniTerrain(
+        FORMATIONS[e.onze.formation].postes.map((p, i) => ({
+          ...{ x: p.x, y: p.y, r: 4.6, fort: true },
+          texte: e.onze.joueurs[i].nom.split(' ').at(-1).slice(0, 11),
+        })),
+        { titre: `Équipe de l’année en ${e.onze.formation}`, cls: 'onze-annee' },
+      ),
+      { ic: 'faStar', sous: e.onze.formation },
+    )}</div><div class="c7">${carte('Les onze élus', h`<ul class="simple">${e.onze.joueurs.map((x) => h`<li class="${nous(x)}"><abbr>${x.place}</abbr>${laureat(s, x)}<small>${chiffresDe(x)}</small></li>`)}</ul>`)}${carte('Trophées de la saison', h`<ul class="simple">${Object.entries(PRIX).map(([k, nom]) => e.prix[k] && h`<li class="${nous(e.prix[k])}"><b class="nom-prix">${nom}</b>${laureat(s, e.prix[k], chiffresDe(e.prix[k]))}</li>`)}</ul>`, { ic: 'faTrophy' })}</div></div>`
+  }${carte(
+    SOULIER,
+    h`<ol class="rang-liste">${e.soulier.map((x, i) => h`<li class="${nous(x)}"><i>${i + 1}</i>${laureat(s, x)}<small>${pluriel(x.buts, 'but')}</small><b>${nombre(x.points, x.points % 1 ? 1 : 0)} pts</b></li>`)}</ol><p class="doux">Un but vaut 2 points dans les cinq championnats les plus relevés, 1,5 dans les autres et 1 en deuxième division.</p>`,
+    { ic: 'faFutbol', sous: `Saison ${e.saison}` },
+  )}${carte(
+    'Récompenses des championnats',
+    h`<div class="tableau-cadre" tabindex="0" role="region" aria-label="Récompenses des championnats"><table class="tableau"><thead><tr><th>Championnat</th><th>Joueur de la saison</th><th>Meilleur buteur</th><th>Meilleur passeur</th><th>Meilleur gardien</th><th>Meilleur jeune</th></tr></thead><tbody>${e.championnats.map((c) => h`<tr><td><a href="${lien(`competition/${c.ligue}`)}">${c.nom}</a></td>${['joueur', 'buteur', 'passeur', 'gardien', 'jeune'].map((k) => h`<td>${c[k] ? h`${nomDe(s, c[k])}<small>${c[k].club}${k === 'buteur' ? `, ${c[k].buts}` : k === 'passeur' ? `, ${c[k].passes}` : ''}</small>` : '–'}</td>`)}</tr>`)}</tbody></table></div>`,
+    { ic: 'faMedal' },
+  )}`;
 }
 
 /* ---------- Cérémonie ---------- */
