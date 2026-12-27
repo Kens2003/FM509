@@ -53,6 +53,11 @@ test('MOY : une donnée absente reste non évaluée, jamais zéro', () => {
   assert.equal(m.TIR, null);
   assert.equal(m.aRevoir, true);
 });
+test('repères : Frenkie de Jong vaut 86 et chaque joueur corrigé n’a qu’une note voulue', () => {
+  assert.equal(base.index.parId.get('P00001615').profilSportif.moyenne, 86);
+  const l = Object.values(REPERES_MOY).flatMap((g) => Object.keys(g));
+  assert.equal(new Set(l).size, l.length);
+});
 test('repères : la finition ne dépasse pas son plafond et la base sur le disque ne change pas', () => {
   for (const id of Object.keys(MOY_VOULUE))
     assert.ok(base.index.parId.get(id).caracteristiques.techniques.finition <= PLAFOND_FINITION);
