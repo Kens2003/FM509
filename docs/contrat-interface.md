@@ -21,15 +21,19 @@ La carrière commence le 1er juillet 2026. Les résultats relevés après cette 
 
 Un écran appelle `agir(action, donnees)`. `refus(action, donnees)` rend la raison en clair, ou `null`. Le contrôle se fait dans le monde : un bouton masqué ne suffit jamais.
 
-| Action                              | Effet                                                                          |
-| ----------------------------------- | ------------------------------------------------------------------------------ |
-| `avancer`, `resultat`, `saison`     | Passer au jour suivant, enregistrer un match, ouvrir une saison                |
-| `compo`, `planMatch`, `tactique`    | Onze de la saison, plan pour un seul match, tactiques enregistrées             |
-| `offre`, `repondreOffre`, `contrat` | Négocier avec un club, puis avec le joueur                                     |
-| `liste`, `pret`, `rappel`, `suivre` | Mettre en vente, prêter, rappeler un prêt, observer                            |
-| `lire`, `message`                   | Messagerie et décisions                                                        |
-| `programme`                         | Choisir la séance de chaque jour : `{ jours }`, sept clés du lundi au dimanche |
-| `embaucher`, `separer`              | Recruter un candidat du mois, se séparer d'un membre du staff : `{ id }`       |
+| Action                               | Effet                                                                                              |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `avancer`, `resultat`, `saison`      | Passer au jour suivant, enregistrer un match, ouvrir une saison                                    |
+| `compo`, `planMatch`, `tactique`     | Onze de la saison, plan pour un seul match, tactiques enregistrées                                 |
+| `offre`, `repondreOffre`, `contrat`  | Négocier avec un club, puis avec le joueur                                                         |
+| `liste`, `pret`, `rappel`, `suivre`  | Mettre en vente, prêter, rappeler un prêt, observer                                                |
+| `lire`, `message`                    | Messagerie et décisions                                                                            |
+| `programme`                          | Choisir la séance de chaque jour : `{ jours }`, sept clés du lundi au dimanche                     |
+| `embaucher`, `separer`               | Recruter un candidat du mois, se séparer d'un membre du staff : `{ id }`                           |
+| `basculerBudget`, `demanderSalaires` | Déplacer une somme entre transferts et salaires, demander un effort à la direction : `{ montant }` |
+| `ceremonie`, `passerCeremonie`       | Dévoiler l'étape suivante du Ballon d'or, ou afficher les résultats : `{ annee, etape }`           |
+
+`ballonDor` rend les éditions du prix, la plus récente en premier : `{ annee, saison, etat, etape, nommes, devoiles, finalistes, laureat }`. Une place ou un nombre de points n'y figure qu'une fois dévoilé.
 
 `interet(id)` rend `{ etat, motif }` avec `inconnu`, `interesse`, `hesite` ou `refuse`. « Inconnu » n'est jamais présenté comme un refus. Aucune méthode ne rend le potentiel.
 

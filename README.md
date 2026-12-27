@@ -6,19 +6,20 @@ Jeu de gestion de football, dans le navigateur. Projet à deux, chacun avec son 
 
 ## Avancement
 
-| Partie                                                                                               | État                                                          |
-| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Introduction, menu, paramètres, personnalisation, crédits                                            | Fonctionne                                                    |
-| Carrières : créer, reprendre, renommer, copier, exporter, importer, supprimer                        | Fonctionne ; les anciennes sauvegardes s'ouvrent              |
-| Défis (une situation de départ, un objectif) et match test entre deux équipes au choix               | Fonctionne                                                    |
-| Tactique : onze, consignes, tireurs, plan pour un seul match, ballon à déplacer pour voir les appuis | Fonctionne et change le jeu sur le terrain                    |
-| Match en direct ou en temps forts, changements et consignes, prolongation, tirs au but               | Fonctionne                                                    |
-| Championnats, coupes nationales, Europe, supercoupes, barrages, montées et relégations               | Fonctionne, saison après saison                               |
-| Mercato : achats, prêts, échanges, versements, clauses, pré-contrats, joueurs libres, recruteurs     | Fonctionne ; les autres clubs recrutent avec les mêmes règles |
-| Entraîneurs : style, formation, adaptation pendant le match                                          | Fonctionne pour les clubs dirigés par le jeu                  |
-| Fatigue, blessures, suspensions, progression, retraites, jeunes                                      | Fonctionne                                                    |
-| Messagerie, presse, palmarès et musée                                                                | Fonctionne                                                    |
-| Entraînement au choix, recrutement du staff, comptes mois par mois                                   | Fonctionne                                                    |
+| Partie                                                                                                                               | État                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| Introduction, menu, paramètres, personnalisation, crédits                                                                            | Fonctionne                                                    |
+| Carrières : créer, reprendre, renommer, copier, exporter, importer, supprimer                                                        | Fonctionne ; les anciennes sauvegardes s'ouvrent              |
+| Défis (une situation de départ, un objectif) et match test entre deux équipes au choix                                               | Fonctionne                                                    |
+| Tactique : onze, consignes, tireurs, plan pour un seul match, ballon à déplacer pour voir les appuis                                 | Fonctionne et change le jeu sur le terrain                    |
+| Match en direct ou en temps forts, changements et consignes, prolongation, tirs au but                                               | Fonctionne                                                    |
+| Championnats, coupes nationales, Europe, supercoupes, barrages, montées et relégations                                               | Fonctionne, saison après saison                               |
+| Mercato : négociations à plusieurs tours, bonus, budget salarial, prêts, échanges, clauses, pré-contrats, joueurs libres, recruteurs | Fonctionne ; les autres clubs recrutent avec les mêmes règles |
+| Entraîneurs : style, formation, adaptation pendant le match                                                                          | Fonctionne pour les clubs dirigés par le jeu                  |
+| Fatigue, blessures, suspensions, progression, retraites, jeunes                                                                      | Fonctionne                                                    |
+| Ballon d'or : nommés, cérémonie, classement, archives                                                                                | Fonctionne, saison après saison                               |
+| Messagerie, presse, palmarès et musée                                                                                                | Fonctionne                                                    |
+| Entraînement au choix, recrutement du staff, comptes mois par mois                                                                   | Fonctionne                                                    |
 
 L'aperçu (« Voir l'interface ») montre tous les écrans à la tête de Barcelona, avec les vrais clubs et joueurs de la base ; les résultats, blessures, offres, comptes mensuels, membres du staff et jeunes de l'académie y sont simulés. Il est ouvert à tout le monde, y compris sur le site construit, et ne touche jamais aux carrières.
 
@@ -41,6 +42,7 @@ npm run dev
 | `npm run affiches`                        | Joue quatorze affiches entre clubs : possession, tirs, passes, buts (`-- 5 systemes` compare les formations)      |
 | `npm run simuler -- 10`                   | Joue 10 matchs sans écran et affiche les moyennes                                                                 |
 | `npm run simuler -- 10 "PSG" "Marseille"` | Même chose entre deux clubs de la base                                                                            |
+| `npm run analyser -- 20`                  | Joue 20 matchs entre clubs et détaille tirs, buts, passes décisives et gestes (une minute)                        |
 | `npm run data:update`                     | Met à jour les effectifs ; les autres commandes `data:*` sont [décrites ici](docs/base-de-donnees/mise-a-jour.md) |
 | `npm run build`                           | Fabrique le site dans `dist/`                                                                                     |
 | `npm run format`                          | Remet le code en forme                                                                                            |

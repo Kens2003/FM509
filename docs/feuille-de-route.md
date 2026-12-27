@@ -13,6 +13,11 @@
 - [x] Entraînement choisi par le manager, recrutement du staff, comptes mois par mois ([fonctionnement](saison.md#vie-du-club))
 - [x] Possession des formations à cinq défenseurs et buts par match ([mesures](base-de-donnees/moteur.md))
 - [x] Messagerie, presse, défis, match test, musée
+- [x] Notes, valeurs, salaires et budgets calés sur les listes de référence de décembre 2026
+- [x] Négociations à plusieurs tours, bonus et clauses, budget salarial ([fonctionnement](saison.md#négocier))
+- [x] Gestes techniques, mauvais pied, combinaisons et détail de chaque but ([mesures](base-de-donnees/moteur.md))
+- [x] Temps forts de trois à cinq minutes
+- [x] Ballon d'or : nommés, scrutin, cérémonie, archives ([fonctionnement](saison.md#le-ballon-dor))
 
 ## À faire
 

@@ -70,6 +70,19 @@ Campagne du 27 décembre 2026, avec les notes corrigées et le système de chaqu
 | Fautes                                |     16,1 | 9 à 17        |
 | Possession la plus haute sur un match |     72 % | moins de 75 % |
 
+Campagne du 27 décembre 2026 après l'ajout des gestes, du mauvais pied et des combinaisons : 20 matchs entre clubs (`npm run analyser -- 20 21000`).
+
+| Mesure                    |     Résultat | Visé              |
+| ------------------------- | -----------: | ----------------- |
+| Buts                      |         2,95 | 2,85 à 3,10       |
+| Tirs                      |         25,5 | 24 à 28           |
+| Tirs cadrés               |          8,1 | un tiers des tirs |
+| Passes réussies           | 85 % sur 387 | 76 à 90 %         |
+| Fautes                    |         17,7 | 9 à 18            |
+| Changements d'aile dehors |          3 % | moins de 10 %     |
+
+Buteurs : avant-centre 47 %, ailiers 40 %, milieux 11 %, défenseurs 2 %. Restent sous la cible : les buts des milieux, la part de buts venus d'une passe (28 sur 59) et les corners (5,8).
+
 ### Possession
 
 Une équipe qui n'avançait pas pouvait garder le ballon derrière sans limite, face à un seul joueur au pressing. Les formations sans ailiers (cinq défenseurs, losange, 4-3-2-1) en profitaient le plus : 61 à 70 % à effectif égal. `usure` (`src/moteur/config.js`) mesure cette possession stérile. Passé la patience du plan, le porteur cherche davantage vers l'avant et l'adversaire sort à deux. Une équipe plus technique que l'autre tient plus longtemps. À effectif égal, les quinze formations se situent maintenant entre 35 et 53 % ; le 4-2-4, qui saute le milieu, est le plus bas.

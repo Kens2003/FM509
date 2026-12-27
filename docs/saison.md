@@ -93,6 +93,28 @@ Ces règles n'ont pas de nom à l'écran : le joueur lit seulement la raison d'u
 
 L'intérêt d'un joueur est « inconnu » tant que personne ne l'a observé : ce n'est pas un refus. Suivre un joueur (quinze au plus) compte les matchs de son club ; à 1, 3 puis 6 matchs, l'estimation du prix se resserre, chaque intervalle restant dans le précédent. Le potentiel n'apparaît nulle part.
 
+## Négocier
+
+Un club ne répond jamais au hasard : `src/carriere/negociations.js` compare l'offre, bonus et clauses compris, à ce que le joueur vaut pour lui. Chaque tour rapproche les positions, use la patience et peut finir par une rupture. Une discussion se met en pause, se reprend et se retire. Les clauses (buts, matchs, titres, pourcentage à la revente) sont payées quand le fait se produit, une seule fois. Le contrat du joueur se discute à part, avec statut, primes et clause libératoire.
+
+Le budget des salaires est séparé de celui des transferts. On peut passer une somme de l'un à l'autre, ou demander un effort à la direction, qui juge les comptes.
+
+## Le Ballon d'or
+
+Une édition par saison (`src/carriere/recompenses/`). C'est un prix du jeu, sans lien avec un organisme réel.
+
+| Moment                     | Ce qui se passe                                                                         |
+| -------------------------- | --------------------------------------------------------------------------------------- |
+| Passage au 1er juillet     | Les matchs de la saison sont lus une fois ; trente nommés et leurs chiffres sont figés  |
+| Premier jeudi de septembre | La liste paraît, par ordre alphabétique, avec un article et un message si nous y sommes |
+| Dernier lundi d'octobre    | Cent jurés votent (15, 12, 10, 8, 7, 5, 4, 3, 2, 1) ; la cérémonie peut être ouverte    |
+| Cérémonie vue ou passée    | Lauréat, classement et article sont publiés, puis gardés dans les archives              |
+
+- **Mérite** (`notation.js`) : 58 points pour les performances, 30 pour les titres selon la part prise, 6 pour la conduite, 6 pour le contexte. Chaque mesure est comparée aux joueurs du même poste. La MOY, le potentiel, la valeur et la réputation n'entrent pas dans le calcul. Il faut dix matchs et 900 minutes.
+- **Mesures** (`releve.js`) : seulement ce que le jeu produit pour tous les matchs. Interceptions et occasions créées n'existent que dans les matchs dirigés : elles ne comptent pas. Le poste retenu est le poste principal du joueur.
+- **Secret** : les écrans ne reçoivent que `vuePublique`, sans mérite ni place avant leur dévoilement. La sauvegarde, elle, contient de quoi retrouver le classement.
+- Un joueur transféré garde les clubs de la saison récompensée. Les joueurs fictifs des clubs extérieurs ne peuvent pas être nommés.
+
 ## Vie du club
 
 Tout ce qui suit ne concerne que le club dirigé (`src/carriere/entrainement.js` et `personnel.js`).
@@ -115,6 +137,6 @@ Tout ce qui suit ne concerne que le club dirigé (`src/carriere/entrainement.js`
 
 ## Sauvegarde
 
-`donnees.monde` contient la saison en cours, l'état des joueurs et des clubs, les négociations, les messages et les archives. Une saison passée est réduite à ses classements, ses finales et ses statistiques, avec les noms du jour : une finale ne change pas quand un joueur part. Compter 2 à 5 Mo par carrière. `programme`, `travail` et `staff` sont facultatifs : une sauvegarde plus ancienne les reçoit à l'ouverture. Si le navigateur est plein, le jeu le dit et la partie continue : il faut alors exporter ou supprimer une carrière.
+`donnees.monde` contient la saison en cours, l'état des joueurs et des clubs, les négociations, les messages et les archives. Une saison passée est réduite à ses classements, ses finales et ses statistiques, avec les noms du jour : une finale ne change pas quand un joueur part. Compter 2 à 5 Mo par carrière. `programme`, `travail`, `staff`, `clauses`, `memoires`, `pourparlers` et `recompenses` sont facultatifs : une sauvegarde plus ancienne les reçoit à l'ouverture. Si le navigateur est plein, le jeu le dit et la partie continue : il faut alors exporter ou supprimer une carrière.
 
 Le format de `codage.js` est figé. Pour le changer, augmenter `VERSION` dans `src/interface/noyau/sauvegardes.js` et écrire la migration.
