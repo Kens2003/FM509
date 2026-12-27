@@ -9,6 +9,8 @@ import { date, nombre, cle, euros, ans, pluriel } from './noyau/format.js';
 import { sourceDe, preparerBase, changerApercu, carriereOuverte, fermerCarriere } from './noyau/session.js';
 import { ecusson, avatar, logo, maillot, drapeau } from './composants/dessins.js';
 import { bouton, vide, condition } from './composants/elements.js';
+import { actionsJoueur } from './composants/menuJoueur.js';
+import { annoncer, retirerCartes } from './evenements.js';
 import { PAGES, ENTREE } from './pages/index.js';
 
 export const MENU = [
@@ -150,6 +152,14 @@ async function afficher(r, { retour, y }) {
   document.documentElement.classList.toggle('en-match', r.page === 'direct');
   scrollTo(0, y);
   if (!retour) zone().querySelector('h1')?.focus({ preventScroll: true });
+  annoncerIci();
+}
+/** Les grands événements attendent la fin d'un match et ne s'ouvrent que dans la carrière. */
+const SANS_ANNONCE = ['direct', 'match', 'final', 'parametres'];
+function annoncerIci() {
+  if (route.espace !== 'carriere' || SANS_ANNONCE.includes(route.page)) return retirerCartes();
+  const moi = jeton;
+  annoncer(contexte(), () => moi === jeton).catch((e) => f.avis(e.message, 'mauvais'));
 }
 /** Écrans du menu principal qui montrent des clubs. */
 const AVEC_BASE = ['nouvelle', 'continuer', 'defis', 'match-test'];
@@ -317,7 +327,7 @@ function majCoquille() {
     <div class="barre-d"><time class="barre-date" datetime="${s.date}">${icone('faCalendarDay')}<span class="bureau">${date(s.date, 'longue')}</span><span class="mobile">${date(s.date, 'courte')}</span></time>
     <button type="button" class="btn-ic cloche" data-a="notifications" aria-label="Notifications${n ? `, ${n} non lues` : ''}" aria-expanded="false">${icone('faBell')}${n && preferences.notifications ? h`<b class="pastille">${n}</b>` : ''}</button>
     <a class="barre-manager" href="${lien('manager')}" aria-label="Profil du manager" title="${s.manager?.nom}">${avatar(s.manager, 34)}</a>
-    ${bouton(texte, { action: 'continuer', icone: a?.type === 'match' ? 'faFutbol' : 'faForward', genre: 'fort continuer', raison: a?.type === 'indisponible' ? a.raison : null })}</div>`;
+    ${bouton(texte, { action: 'continuer', icone: a?.type === 'match' ? 'faFutbol' : 'faForward', genre: 'fort continuer', raison: a?.type === 'indisponible' ? a.raison : null, attrs: { 'aria-keyshortcuts': 'Space C', title: `Espace — ${texte}` } })}${preferences.raccourcis && h`<kbd class="aide-espace" aria-hidden="true">Espace</kbd>`}</div>`;
   racine.querySelector('#ruban').innerHTML = s.mode === 'apercu' ? rubanApercu() : '';
 }
 const rubanApercu = () =>
@@ -353,12 +363,14 @@ async function continuer() {
   }
   if (a?.type === 'match') return routeur.aller(lien(`match/${a.id}`));
   if (a?.type === 'saison') return routeur.aller(lien('bilan'));
+  retirerCartes();
   const r = await s.agir('avancer');
   if (s.arret?.type === 'match') f.avis('Jour de match');
   else if (r?.matchs) f.avis(pluriel(r.matchs, 'rencontre jouée', 'rencontres jouées'));
   signalerSauvegarde();
   majCoquille();
   redessiner();
+  annoncerIci();
 }
 
 /* ---------- Actions communes ---------- */
@@ -438,30 +450,9 @@ function menuJoueur(id, x, y, retour) {
   const j = s?.joueur(id);
   if (!j) return;
   const ctx = contexte(),
-    mien = j.clubId === s.clubId,
-    e = [{ nom: 'Ouvrir la fiche', ic: 'faIdCard', href: lien(`joueur/${id}`) }];
-  if (route.page === 'comparer' && ctx.id && ctx.id !== id)
-    e.push({ nom: 'Placer à droite', ic: 'faCodeCompare', href: lien(`comparer/${ctx.id}/${id}`) });
-  else e.push({ nom: 'Comparer', ic: 'faCodeCompare', href: lien(`comparer/${id}`) });
-  if (mien && !j.jeune) {
-    e.push({ nom: 'Voir le contrat', ic: 'faFileSignature', href: lien(`joueur/${id}?onglet=contrat`) });
-    e.push({
-      nom: j.surListe ? 'Retirer de la liste des transferts' : 'Placer sur la liste des transferts',
-      ic: 'faTag',
-      raison: s.refus('liste', { joueurId: id }),
-      faire: () => basculerListe(id, ctx),
-    });
-  } else if (!mien) {
-    const r = s.refus('offre', { joueurId: id });
-    e.push(
-      r
-        ? { nom: 'Faire une offre', ic: 'faHandshake', raison: r }
-        : { nom: 'Faire une offre', ic: 'faHandshake', href: lien(`proposer/${id}`) },
-    );
-  }
-  if (j.clubId && !mien)
-    e.push({ nom: `Voir ${s.club(j.clubId).court}`, ic: 'faShieldHalved', href: lien(`club/${j.clubId}`) });
-  f.ouvrirMenu(x, y, j.nom, e, retour);
+    autre = route.page === 'comparer' && ctx.id !== id ? ctx.id : null,
+    groupes = actionsJoueur(ctx, j, { enMatch: route.page === 'direct', autre, basculerListe });
+  f.ouvrirMenu(x, y, j.nom, groupes, retour);
 }
 
 /* ---------- Panneaux ---------- */
@@ -590,6 +581,22 @@ async function lancer(nom, b) {
 }
 let libere = null;
 
+/** Endroits où la barre d'espace a déjà un sens : saisir, cocher, activer, choisir. */
+const ESPACE_PRISE =
+  'input, select, textarea, button, a[href], summary, label, dialog, [contenteditable], [role=menuitem], [role=tab], [role=option], [role=slider]';
+function espace(e) {
+  if (!preferences.raccourcis || !s || route.page === 'direct') return;
+  if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (e.target.closest?.(ESPACE_PRISE)) return;
+  /* ici, Espace ne fait jamais défiler la page, même quand elle ne continue pas */
+  e.preventDefault();
+  if (e.repeat || occupe) return;
+  if (document.querySelector('dialog[open], .menu-contexte, .panneau-notifs, .fantome')) return;
+  if (racine.querySelector('.coquille.lateral-ouvert')) return;
+  if (s.arret?.type === 'decision') return f.avis('Une décision attend votre réponse dans la messagerie.');
+  const b = racine.querySelector('.continuer');
+  if (b && !b.disabled) lancer('continuer', b);
+}
 function brancher() {
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#/"]');
@@ -630,7 +637,10 @@ function brancher() {
   document.addEventListener('contextmenu', (e) => {
     const c = e.target.closest('[data-joueur]');
     if (!c || !s) return;
+    /* au doigt, l'appui long sur le terrain sert à glisser un joueur */
+    if (e.pointerType === 'touch' && c.closest('.terrain-tactique, .banc')) return e.preventDefault();
     e.preventDefault();
+    if (document.querySelector('.menu-contexte')) return;
     menuJoueur(c.dataset.joueur, e.clientX, e.clientY);
   });
   /* Appui long : iOS n'envoie pas « contextmenu ». */
@@ -707,6 +717,7 @@ function brancher() {
     }
     /* La page passe d'abord : Échap y abandonne un déplacement ou une sélection. */
     if (page?.clavier?.(e)) return;
+    if (e.key === ' ') return espace(e);
     if (e.key === 'Escape') {
       f.cacherBulle();
       if (document.querySelector('.panneau-notifs')) {

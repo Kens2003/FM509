@@ -88,6 +88,7 @@ const ONGLETS = [
 ];
 const RACCOURCIS = [
   ['/', 'Rechercher'],
+  ['Espace', 'Continuer, hors des champs et des boutons'],
   ['C', 'Continuer'],
   ['1 à 9', 'Ouvrir une rubrique'],
   ['← →', 'Changer d’onglet'],

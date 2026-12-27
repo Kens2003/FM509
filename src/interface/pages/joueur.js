@@ -90,7 +90,7 @@ export function joueur(ctx) {
   };
 }
 /** Clubs prêts à l'accueillir aujourd'hui, avec le rôle qu'ils lui donnent. */
-async function preter(ctx, j) {
+export async function preter(ctx, j) {
   const { s } = ctx,
     l = s.destinations(j.id);
   if (!l.length) return ctx.avis('Aucun club ne lui offre assez de temps de jeu pour le moment.');

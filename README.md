@@ -19,6 +19,7 @@ Jeu de gestion de football, dans le navigateur. Projet à deux, chacun avec son 
 | Fatigue, blessures, suspensions, progression, retraites, jeunes                                                                      | Fonctionne                                                    |
 | Ballon d'or : nommés, cérémonie, classement, archives                                                                                | Fonctionne, saison après saison                               |
 | Messagerie, interviews à choix multiples, palmarès et musée                                                                          | Fonctionne                                                    |
+| Menu du joueur, consigne individuelle, remplacement prévu, échanges, fenêtres des grands événements, touche Espace                   | Fonctionne                                                    |
 | Entraînement au choix, recrutement du staff, comptes mois par mois                                                                   | Fonctionne                                                    |
 
 L'aperçu (« Voir l'interface ») montre tous les écrans à la tête de Barcelona, avec les vrais clubs et joueurs de la base ; les résultats, blessures, offres, comptes mensuels, membres du staff et jeunes de l'académie y sont simulés. Il est ouvert à tout le monde, y compris sur le site construit, et ne touche jamais aux carrières.

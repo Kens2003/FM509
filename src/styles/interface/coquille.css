@@ -464,3 +464,13 @@ kbd {
 .en-match .principal {
   margin: 0;
 }
+
+/* Rappel discret du raccourci, là où un clavier est probable et où la place ne manque pas */
+.aide-espace {
+  display: none;
+}
+@media (hover: hover) and (min-width: 1280px) {
+  .aide-espace {
+    display: inline-block;
+  }
+}

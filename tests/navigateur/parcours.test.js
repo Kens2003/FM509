@@ -628,6 +628,152 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
     }));
 
+  describe('carrière de novembre', () => {
+    let sauvegarde;
+    before(async () => {
+      sauvegarde = (
+        await promisify(execFile)(process.execPath, [fileURLToPath(new URL('./carrierePrete.js', import.meta.url))], {
+          maxBuffer: 64e6,
+        })
+      ).stdout;
+    });
+    const photo = (p, nom) => process.env.CAPTURES && p.screenshot({ path: `${process.env.CAPTURES}/${nom}.png` });
+    const reprendre = async (p) => {
+      p.setDefaultTimeout(20000);
+      await p.evaluate(async (t) => {
+        const { importer } = await import('/src/interface/noyau/sauvegardes.js');
+        importer(t);
+      }, sauvegarde);
+      await aller(p, '#/continuer');
+      await p.locator('[data-a=reprendre]').first().click();
+      await p.locator('.coquille').waitFor();
+    };
+    const convocation = (p) => p.locator('dialog.evenement-fenetre', { hasText: 'La direction vous convoque' });
+    const repondre = async (p) => {
+      await convocation(p).getByRole('button', { name: 'Présenter un plan précis' }).click();
+      await convocation(p).waitFor({ state: 'detached' });
+    };
+    const jour = (p) => p.locator('.barre-date').getAttribute('datetime');
+
+    test('la convocation bloque le calendrier, ne se rouvre pas seule, puis Espace continue', { timeout: 90000 }, () =>
+      ouvrir('#/menu', {}, async (p) => {
+        await reprendre(p);
+        await convocation(p).waitFor();
+        await photo(p, 'convocation');
+        await p.keyboard.press('Escape');
+        await convocation(p).waitFor({ state: 'detached' });
+        const avant = await jour(p);
+        await aller(p, '#/carriere/effectif');
+        await p.locator('tbody tr').first().waitFor();
+        assert.equal(await p.locator('dialog').count(), 0, 'une fenêtre vue ne revient pas');
+        await p.evaluate(() => document.activeElement?.blur());
+        await p.keyboard.press('Space');
+        await p.getByText('Une décision attend votre réponse').waitFor();
+        assert.equal(await jour(p), avant, 'la décision bloque toujours');
+        await p.locator('.continuer').click();
+        await p.locator('dialog').getByRole('button', { name: 'Voir le message' }).click();
+        await p.locator('.decision').getByRole('button', { name: 'Présenter un plan précis' }).click();
+        await p.locator('dialog').getByRole('button', { name: 'Présenter un plan précis' }).click();
+        await p.getByText('Décision prise').waitFor();
+
+        /* dans un champ, sur un bouton, dans un menu : Espace garde son sens */
+        await aller(p, '#/carriere/effectif');
+        const champ = p.locator('input[type=search]').first();
+        await champ.click();
+        await p.keyboard.press('Space');
+        assert.equal(await champ.inputValue(), ' ');
+        await champ.fill('');
+        await p.locator('tbody tr').first().click({ button: 'right' });
+        await p.locator('.menu-contexte').waitFor();
+        await p.keyboard.press('Escape');
+        assert.equal(await jour(p), avant);
+
+        /* une touche maintenue ne compte qu'une fois */
+        await p.evaluate(() => {
+          document.activeElement?.blur();
+          const e = (repeat) => new KeyboardEvent('keydown', { key: ' ', repeat, bubbles: true, cancelable: true });
+          document.body.dispatchEvent(e(true));
+        });
+        assert.equal(await jour(p), avant);
+        await p.keyboard.press('Space');
+        await p.waitForFunction(
+          (d) =>
+            document.querySelector('.barre-date').getAttribute('datetime') !== d || location.hash.includes('/match/'),
+          avant,
+        );
+      }),
+    );
+
+    test('menu du joueur : consigne, remplacement prévu, échange, puis tout se relit', { timeout: 90000 }, () =>
+      ouvrir('#/menu', {}, async (p) => {
+        await reprendre(p);
+        await repondre(p);
+        await aller(p, '#/carriere/tactique');
+        const menu = p.locator('.menu-contexte'),
+          pion = p.locator('.pion[data-place="xi:6"]');
+        const choisir = async (nom) => {
+          await pion.click({ button: 'right' });
+          await menu.getByRole('menuitem', { name: nom }).click();
+          await p.locator('dialog').waitFor();
+        };
+        await pion.click({ button: 'right' });
+        assert.deepEqual(
+          await menu.locator('[role=group]').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label'))),
+          ['Profil', 'Sportif', 'Interactions', 'Contrat', 'Transfert', 'Suivi'],
+        );
+        await photo(p, 'menu-joueur');
+        await p.keyboard.press('Escape');
+        await choisir('Rôle et consigne individuelle');
+        await p.locator('dialog select').selectOption({ index: 1 });
+        await p.locator('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+        await p.locator('.plans-joueurs li').first().waitFor();
+        await choisir('Prévoir son remplacement');
+        await p.locator('dialog').getByRole('button', { name: 'Prévoir', exact: true }).click();
+        await p.locator('.plans-joueurs li').nth(1).waitFor();
+        await photo(p, 'consigne-individuelle');
+        await choisir('Discuter');
+        await p.locator('dialog').getByRole('button', { name: 'Le féliciter' }).click();
+        await p.locator('dialog').getByRole('button', { name: 'Fermer' }).last().click();
+        await pion.click({ button: 'right' });
+        assert.match(
+          await menu.getByRole('menuitem', { name: /Féliciter/ }).innerText(),
+          /Vous lui avez parlé récemment/,
+        );
+        await p.keyboard.press('Escape');
+        await p.locator('[data-a=retirerPrevu]').click();
+        await p.waitForFunction(() => document.querySelectorAll('.plans-joueurs li').length === 1);
+      }),
+    );
+
+    test('au doigt : le bouton « Actions » ouvre le même menu, et l’entretien se joue', { timeout: 90000 }, () =>
+      ouvrir('#/menu', { mobile: true }, async (p) => {
+        await reprendre(p);
+        await repondre(p);
+        await aller(p, '#/carriere/effectif');
+        await p.locator('[data-a=menuJoueur]').first().tap();
+        const menu = p.locator('.menu-contexte');
+        await menu.getByRole('menuitem', { name: 'Discuter' }).waitFor();
+        await photo(p, 'menu-joueur-mobile');
+        assert.ok(await menu.evaluate((x) => x.getBoundingClientRect().right <= innerWidth));
+        await p.keyboard.press('Escape');
+        await aller(p, '#/carriere/presse');
+        await p.getByRole('link', { name: 'Ouvrir l’entretien' }).click();
+        await p.getByRole('button', { name: 'Répondre à la presse' }).click();
+        let vues = 0;
+        for (; vues < 12; vues++) {
+          await p.locator('.reponse').or(p.getByText('Entretien terminé')).first().waitFor();
+          if (!(await p.locator('.reponse').count())) break;
+          const q = await p.locator('#question').innerText();
+          if (!vues) await photo(p, 'interview-mobile');
+          await p.locator('.reponse').first().click();
+          await p.waitForFunction((t) => document.querySelector('#question').innerText !== t, q);
+        }
+        assert.ok(vues >= 3, `${vues} questions`);
+        await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
+      }),
+    );
+  });
+
   test(
     'Ballon d’or : nommés, cérémonie pas à pas, reprise, classement et éditions passées',
     { timeout: 120000 },

@@ -1332,7 +1332,10 @@ input[type='radio'] {
 .menu-contexte {
   position: fixed;
   z-index: 100;
-  width: 268px;
+  width: min(560px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border-radius: 14px;
   border: 1px solid var(--bord);
@@ -1340,18 +1343,33 @@ input[type='radio'] {
   box-shadow: var(--o3);
   animation: fenetre 140ms var(--elan);
 }
-.menu-contexte p {
+.menu-contexte > p {
   padding: 7px 10px;
   font-weight: 720;
+}
+.menu-groupes {
+  columns: 2;
+  column-gap: 8px;
+}
+.menu-groupes > div {
+  break-inside: avoid;
+  padding-bottom: 6px;
+}
+.menu-groupes h3 {
+  padding: 6px 10px 2px;
+  font-size: var(--t-petit);
+  font-weight: 650;
+  color: #6f6a63;
 }
 .menu-contexte :is(a, button) {
   display: flex;
   align-items: center;
   gap: 11px;
   width: 100%;
-  min-height: 42px;
-  padding: 6px 10px;
+  min-height: 36px;
+  padding: 5px 10px;
   border-radius: 9px;
+  text-align: left;
 }
 .menu-contexte :is(a, button):is(:hover, :focus) {
   background: var(--orange-doux);
@@ -1535,5 +1553,72 @@ input[type='radio'] {
   }
   .lm-club {
     font-size: var(--t-petit);
+  }
+}
+
+/* ---------- Grands événements ---------- */
+.evenements {
+  position: fixed;
+  z-index: 90;
+  right: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 10px;
+  width: min(380px, calc(100vw - 24px));
+}
+.evenement {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: 12px;
+  align-items: start;
+  padding: 14px;
+  border: 1px solid var(--bord-fort);
+  border-radius: 14px;
+  background: var(--blanc);
+  box-shadow: var(--o3);
+  animation: fenetre 200ms var(--elan);
+}
+.evenement > .ic,
+.evenement-de .ic {
+  margin-top: 3px;
+  color: var(--orange);
+}
+.evenement p {
+  margin: 3px 0 6px;
+  font-size: var(--t-petit);
+}
+.evenement-de {
+  display: flex;
+  gap: 10px;
+  color: #6f6a63;
+}
+.choix-evenement {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.choix-evenement .btn {
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+.plans-joueurs {
+  margin-bottom: 14px;
+}
+@media (max-width: 640px) {
+  .evenements {
+    right: 12px;
+  }
+  .menu-contexte {
+    left: 8px !important;
+    top: auto !important;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    max-height: 78dvh;
+  }
+  .menu-groupes {
+    columns: 1;
+  }
+  .menu-contexte :is(a, button) {
+    min-height: 44px;
   }
 }

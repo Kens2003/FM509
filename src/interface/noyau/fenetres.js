@@ -125,18 +125,22 @@ export function fermerMenu() {
   el.remove();
   if (retour?.isConnected) retour.focus({ preventScroll: true });
 }
-/** entrees = [{ nom, ic, href | faire, raison }] */
-export function ouvrirMenu(x, y, titre, entrees, retour = document.activeElement) {
+/** groupes = [{ nom, entrees: [{ nom, ic, href | faire, raison }] }] */
+export function ouvrirMenu(x, y, titre, groupes, retour = document.activeElement) {
   fermerMenu();
-  const el = document.createElement('div');
+  const el = document.createElement('div'),
+    entrees = groupes.flatMap((g) => g.entrees);
   el.className = 'menu-contexte';
   el.setAttribute('role', 'menu');
   el.setAttribute('aria-label', titre);
-  el.innerHTML = h`<p>${titre}</p>${entrees.map((e, i) =>
-    e.href
-      ? h`<a role="menuitem" href="${e.href}">${icone(e.ic)}${e.nom}</a>`
-      : h`<button type="button" role="menuitem" data-i="${i}"${e.raison ? h` aria-disabled="true"` : ''}>${icone(e.ic)}<span>${e.nom}${e.raison && h`<small>${e.raison}</small>`}</span></button>`,
-  )}`;
+  el.innerHTML = h`<p>${titre}</p><div class="menu-groupes">${groupes.map(
+    (g) =>
+      h`<div role="group" aria-label="${g.nom}"><h3 aria-hidden="true">${g.nom}</h3>${g.entrees.map((e) =>
+        e.href
+          ? h`<a role="menuitem" tabindex="-1" href="${e.href}">${icone(e.ic)}<span>${e.nom}</span></a>`
+          : h`<button type="button" role="menuitem" tabindex="-1" data-i="${entrees.indexOf(e)}"${e.raison ? h` aria-disabled="true"` : ''}>${icone(e.ic)}<span>${e.nom}${e.raison && h`<small>${e.raison}</small>`}</span></button>`,
+      )}</div>`,
+  )}</div>`;
   document.body.append(el);
   const r = el.getBoundingClientRect();
   el.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
@@ -149,6 +153,9 @@ export function ouvrirMenu(x, y, titre, entrees, retour = document.activeElement
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      items.at(e.key === 'Home' ? 0 : -1).focus();
     } else if (e.key === 'Escape' || e.key === 'Tab') {
       e.preventDefault();
       e.stopPropagation();
@@ -160,7 +167,8 @@ export function ouvrirMenu(x, y, titre, entrees, retour = document.activeElement
     if (!b || b.getAttribute('aria-disabled')) return;
     const entree = entrees[b.dataset.i];
     fermerMenu();
-    entree?.faire?.();
+    /* une action qui échoue le dit : rien ne se perd en silence */
+    Promise.resolve(entree?.faire?.()).catch((x) => avis(x.message, 'mauvais'));
   });
 }
 addEventListener('pointerdown', (e) => menu && !menu.el.contains(e.target) && fermerMenu(), true);

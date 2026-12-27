@@ -14,9 +14,11 @@ import {
   ongletActif,
   vide,
   etatJoueur,
+  menuJoueur,
 } from '../composants/elements.js';
 import { FORMATIONS, POSTES } from '../tactique/formations.js';
 import * as C from '../tactique/composition.js';
+import { CONSIGNES_JOUEUR } from '../../tactique/individuelles.js';
 import { styleAttaque, styleDefense } from '../../tactique/styles.js';
 import { PHASES, axeDe, choixDe, estFin } from '../../tactique/consignes.js';
 import { avisTactique } from '../../tactique/lecture.js';
@@ -157,6 +159,7 @@ export function tactique(ctx) {
         e = document.createElement('button');
         e.type = 'button';
         e.className = 'pion arrive';
+        e.dataset.joueur = j.id;
         Object.assign(e.style, { left: `${p.x}%`, top: `${p.y}%` });
         t.append(e);
         pions.set(j.id, e);
@@ -185,7 +188,7 @@ export function tactique(ctx) {
     el.querySelector('#nom-formation').textContent = compo.formation;
     el.querySelector('[data-a=annuler]').disabled = !pile.length;
     el.querySelector('.selection').innerHTML = j
-      ? h`${maillot(s.monClub?.tenue, j.numero, { taille: 42 })}<div><b>${j.nom}</b><p>${POSTES[j.poste]} · ${condition(j)}</p></div><p class="doux">${sel.zone === 'xi' ? 'Touchez un coéquipier ou un remplaçant pour échanger.' : 'Touchez une place du terrain.'}</p><div class="rang">${bouton('Voir la fiche', { href: lien('joueur/' + j.id), genre: 'discret', icone: 'faIdCard' })}${sel.zone === 'xi' ? bouton('Sortir du onze', { action: 'sortir', genre: 'discret', icone: 'faArrowRightFromBracket' }) : ''}</div>`
+      ? h`${maillot(s.monClub?.tenue, j.numero, { taille: 42 })}<div><b>${j.nom}</b><p>${POSTES[j.poste]} · ${condition(j)}</p></div><p class="doux">${sel.zone === 'xi' ? 'Touchez un coéquipier ou un remplaçant pour échanger.' : 'Touchez une place du terrain.'}</p><div class="rang">${bouton('Voir la fiche', { href: lien('joueur/' + j.id), genre: 'discret', icone: 'faIdCard' })}${sel.zone === 'xi' ? bouton('Sortir du onze', { action: 'sortir', genre: 'discret', icone: 'faArrowRightFromBracket' }) : ''}${menuJoueur(j)}</div>`
       : !ef
         ? h`${icone('faCircleInfo')}<p>Aucun joueur pour l’instant. Choisissez une formation et préparez vos consignes.</p>`
         : erreurs.length
@@ -194,12 +197,21 @@ export function tactique(ctx) {
             ? h`<span class="ton-moyen">${icone('faTriangleExclamation')}</span><p><b>${pluriel(avis.length, 'poste inhabituel', 'postes inhabituels')}.</b> ${avis.slice(0, 2).join(' ')}</p>`
             : h`<span class="ton-bon">${icone('faCheck')}</span><p><b>Onze complet.</b> Chaque joueur occupe un poste qu’il connaît.</p>`;
   }
-  const voletBanc = () =>
+  /* consignes à un seul joueur et changements prévus, donnés depuis le menu du joueur */
+  const plans = () => {
+    const c = Object.entries(compo.individuelles),
+      p = compo.prevus;
+    if (!c.length && !p.length)
+      return h`<p class="doux">Consigne individuelle ou changement prévu : ouvrez le menu d’un joueur (clic droit, ou choisissez-le puis « Actions »).</p>`;
+    return h`<section class="plans-joueurs"><h3>Pour un joueur</h3><ul class="simple">${c.map(([id, x]) => h`<li><span><b>${de(id).court}</b> : ${CONSIGNES_JOUEUR[x][0].toLowerCase()}</span>${boutonIcone('faXmark', `Retirer la consigne de ${de(id).nom}`, { action: 'retirerConsigne', id })}</li>`)}${p.map((x) => h`<li><span><b>${de(x.entre).court}</b> pour ${de(x.sort).court}, ${x.min === 45 ? 'à la mi-temps' : `vers la ${x.min}e`}</span>${boutonIcone('faXmark', `Annuler la sortie prévue de ${de(x.sort).nom}`, { action: 'retirerPrevu', id: x.sort })}</li>`)}</ul></section>`;
+  };
+  const voletBanc = () => h`${plans()}${remplacants()}`;
+  const remplacants = () =>
     compo.banc.length
       ? h`<ul class="banc">${compo.banc.map((id, i) => {
           const j = de(id),
             choisi = sel?.zone === 'banc' && sel.i === i;
-          return h`<li><button type="button" data-place="banc:${i}" class="${choisi ? 'choisi' : ''} ${sel?.zone === 'xi' ? 'cible' : ''}" aria-pressed="${choisi}">${maillot(s.monClub?.tenue, j.numero, { taille: 32 })}<span><b>${j.court || j.nom}</b><small>${j.poste}${j.autresPostes?.length ? ' · ' + j.autresPostes.join(' · ') : ''}</small></span>${indisponible(j) ? etatJoueur(s, j) : condition(j)}</button></li>`;
+          return h`<li><button type="button" data-joueur="${id}" data-place="banc:${i}" class="${choisi ? 'choisi' : ''} ${sel?.zone === 'xi' ? 'cible' : ''}" aria-pressed="${choisi}">${maillot(s.monClub?.tenue, j.numero, { taille: 32 })}<span><b>${j.court || j.nom}</b><small>${j.poste}${j.autresPostes?.length ? ' · ' + j.autresPostes.join(' · ') : ''}</small></span>${indisponible(j) ? etatJoueur(s, j) : condition(j)}</button></li>`;
         })}</ul>`
       : vide('faChair', 'Personne sur le banc.');
   const memes = (a, b) => Object.keys(b).every((k) => a[k] === b[k]);
@@ -533,6 +545,11 @@ export function tactique(ctx) {
       if (changer(compositionRapide(s, compo)))
         ctx.avis(compo.xi.includes(null) ? 'Il manque des joueurs disponibles.' : 'Onze complété');
     },
+    retirerConsigne: (b) => {
+      const { [b.dataset.id]: _, ...individuelles } = compo.individuelles;
+      changer({ ...compo, individuelles });
+    },
+    retirerPrevu: (b) => changer({ ...compo, prevus: compo.prevus.filter((x) => x.sort !== b.dataset.id) }),
     sortir: () => sel && bouger(sel, { zone: 'banc', i: compo.banc.length }),
     formation: async () => {
       const f = await choisirFormation(ctx, compo.formation);
