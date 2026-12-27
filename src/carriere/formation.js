@@ -13,6 +13,7 @@ import { formerJeune } from './saisons.js';
 import { toucher } from './presse/consequences.js';
 import { changer, changerJoueur, relationAvec } from './presse/relations.js';
 import { notesRecentes } from './presse/faits.js';
+import { retenirSortie } from './reglement.js';
 import * as vie from './vie.js';
 
 export const AGE_MAX = 20;
@@ -125,6 +126,7 @@ export function ete(m) {
       continue;
     }
     partis.push(j);
+    retenirSortie(m, j, c.id, m.pourparlers[j.id]);
     m.liberer(j);
     m.consigner({ joueurId: j.id, de: c.id, vers: null, type: 'Fin de formation', montant: 0 });
   }

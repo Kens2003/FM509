@@ -6,8 +6,10 @@
 import { ajouterJours } from '../donnees/services/calculAge.js';
 import { deplier } from '../donnees/configuration/attributs.js';
 import { estimerPotentiel } from '../donnees/services/calculPotentiel.js';
+import { postesJouables } from '../donnees/configuration/postesProches.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { progression, travailNeuf } from './entrainement.js';
+import * as europe from './europe.js';
 import * as formation from './formation.js';
 import * as habitudes from './habitudes.js';
 import { effet } from './personnel.js';
@@ -24,6 +26,7 @@ import { statutPour } from './marche.js';
 import { nouvelExercice, rejoindreDivision } from './finances.js';
 import { bilanEntraineurs } from './banc.js';
 import { fixerObjectifs } from './objectifs.js';
+import { ranger, renonce } from './menage.js';
 import * as vie from './vie.js';
 import * as ballonOr from './recompenses/ballonOr.js';
 
@@ -63,6 +66,7 @@ function ouvrir(m, participants) {
   for (const c of m.clubs.values()) if (!m.effectif(c.id).length) m.inviter(c.id);
   m.epreuves = creerEpreuves({ annee: m.annee, ...participants });
   m.tirages();
+  europe.ouvrir(m);
   m.espacer();
 }
 const parForce = (m, l) => [...l].sort((a, b) => m.clubs.get(b).niveau - m.clubs.get(a).niveau || (a < b ? -1 : 1));
@@ -200,41 +204,30 @@ export function mouvements(m) {
   }
   return r;
 }
+/** Classement du moment et règles européennes de chaque pays suivi. */
+export const ordreParPays = (m) =>
+  Object.fromEntries(
+    Object.entries(divisionsDe(m)).map(([pays, [un]]) => [
+      pays,
+      { ligue: un, clubs: classementDe(m, un).map((x) => x.clubId), places: m.edition(un).qualificationsEuropeennes },
+    ]),
+  );
 /** Places européennes de la saison suivante. */
 export function qualifies(m) {
-  const r = { UCL: [], UEL: [], UECL: [] },
-    pris = new Set(),
+  const { r, infos } = europe.attribuer(m, ordreParPays(m)),
+    classes = Object.fromEntries(Object.entries(ordreParPays(m)).map(([pays, x]) => [pays, x.clubs])),
+    pris = new Set(infos.keys()),
     mettre = (c, id) => {
       if (!c || pris.has(id)) return false;
       pris.add(id);
       r[c].push(id);
       return true;
-    },
-    e = m.epreuves;
-  mettre('UCL', e.UCL.vainqueur);
-  mettre('UCL', e.UEL.vainqueur);
-  const classes = {};
-  for (const [pays, [un]] of Object.entries(divisionsDe(m))) {
-    const cl = (classes[pays] = classementDe(m, un).map((x) => x.clubId)),
-      q = m.edition(un).qualificationsEuropeennes;
-    for (const p of [...q.ligueChampions, ...(q.tourC1 ?? [])]) mettre('UCL', cl[p - 1]);
-  }
-  mettre('UEL', e.UECL.vainqueur);
-  for (const [pays, [un]] of Object.entries(divisionsDe(m))) {
-    const cl = classes[pays],
-      q = m.edition(un).qualificationsEuropeennes,
-      suivant = () => cl.find((id) => !pris.has(id));
-    for (let k = 0; k < q.ligueEuropa.length; k++) mettre('UEL', suivant());
-    /* le vainqueur de la coupe va en Ligue Europa ; déjà qualifié, il laisse sa place au classement */
-    if (!mettre('UEL', e[`K-${pays}`]?.vainqueur)) mettre('UEL', suivant());
-    if (e[`K-${pays}2`] && !mettre('UECL', e[`K-${pays}2`].vainqueur)) mettre('UECL', suivant());
-    for (let k = 0; k < q.conference.length; k++) mettre('UECL', suivant());
-  }
+    };
   /* les autres pays, par niveau, avec un peu de renouvellement d'une année à l'autre */
   const R = generateur(m.graine, m.annee, 'qualifications'),
     autres = [...EXTERNES.values()]
       .filter((c) => !c.troisieme && !pris.has(c.id))
-      .map((c) => [c.niveau + (R() - 0.5) * 5, c.id])
+      .map((c) => [(m.clubs.get(c.id)?.niveau ?? c.niveau) + (R() - 0.5) * 5, c.id])
       .sort((a, b) => b[0] - a[0])
       .map((x) => x[1]);
   for (const c of EUROPE) {
@@ -251,7 +244,9 @@ export function qualifies(m) {
       }
     }
   }
-  const niveau = (id) => m.clubs.get(id)?.niveau ?? EXTERNES.get(id).niveau;
+  /* les chapeaux tiennent compte du niveau et du parcours européen de l'année */
+  const { clubs: acquis } = europe.coefficients(m),
+    niveau = (id) => (m.clubs.get(id)?.niveau ?? EXTERNES.get(id).niveau) + Math.min(4, (acquis.get(id) ?? 0) / 6);
   for (const c of EUROPE) r[c].sort((a, b) => niveau(b) - niveau(a) || (a < b ? -1 : 1));
   return r;
 }
@@ -363,7 +358,7 @@ export function changerDeSaison(m) {
   if (!saisonFinie(m)) throw new Error('La saison n’est pas terminée.');
   const archive = archiver(m),
     mv = mouvements(m),
-    europe = qualifies(m),
+    places = qualifies(m),
     supers = [m.epreuves.UCL.vainqueur, m.epreuves.UEL.vainqueur],
     coupes = Object.fromEntries(COUPES.map((c) => [c.pays + (c.secondaire ? '2' : ''), m.epreuves[c.id].vainqueur])),
     finals = Object.fromEntries(Object.keys(m.divisions).map((l) => [l, classementDe(m, l).map((x) => x.clubId)]));
@@ -402,6 +397,7 @@ export function changerDeSaison(m) {
   const dedans = new Set(Object.values(m.divisions).flat());
   for (const c of m.clubs.values()) if (!dedans.has(c.id) && c.ligue) Object.assign(c, { ligue: null, division: 3 });
   releve(m);
+  europe.renouveler(m);
   m.reindexer();
   formation.ete(m);
   for (const c of nouveaux) rejoindreDivision(c.fin, m.masse(c.id));
@@ -423,19 +419,19 @@ export function changerDeSaison(m) {
       ];
     },
     divisions = divisionsTriees(m, ordre);
-  ouvrir(m, { europe, divisions, supercoupes: supercoupes(divisions, coupes, supers) });
+  ouvrir(m, { europe: places, divisions, supercoupes: supercoupes(divisions, coupes, supers) });
   fixerObjectifs(m);
   etatDefi(m);
   vie.nouvelleSaison(m);
+  ranger(m);
   return archive;
 }
-const PRIMES = { UCL: 4_500_000_000, UEL: 1_400_000_000, UECL: 600_000_000 };
 function primes(m) {
   for (const c of m.clubs.values()) {
     if (!c.ligue) continue;
-    const e = m.europeDe(c.id),
-      titre = Object.values(m.epreuves).filter((x) => x.vainqueur === c.id && x.type !== 'barrage').length;
-    nouvelExercice(c.fin, m.masse(c.id), (e ? PRIMES[e] : 0) + titre * 300_000_000);
+    /* les primes européennes ont été versées au fil des matchs ; restent celles des titres nationaux */
+    const titre = Object.values(m.epreuves).filter((x) => x.vainqueur === c.id && ['coupe', 'super'].includes(x.type));
+    nouvelExercice(c.fin, m.masse(c.id), titre.length * 300_000_000, m.date);
   }
 }
 /** Un an de plus : progression selon le temps de jeu, retraites, compteurs remis à zéro. */
@@ -445,7 +441,7 @@ function evoluer(m) {
     const part = j.matchsEquipe ? Math.min(1, j.minutes / (90 * j.matchsEquipe)) : 0.3,
       fini = J.vieillir(j, m.date, part, m.graine, progression(m, j));
     habitudes.saison(m, j, part);
-    if (!j.fictif && (fini || (!j.clubId && J.ageDe(j, m.date) > 30))) {
+    if (!j.fictif && (fini || renonce(m, j))) {
       if (j.clubId === m.moi) vie.retraite(m, j);
       const de = j.clubId;
       j.retraite = m.date;
@@ -510,7 +506,7 @@ export function formerJeune(m, c, poste, R, { centre = false } = {}) {
       court: nom,
       nationalite,
       poste,
-      secondaires: [],
+      secondaires: postesJouables(id, poste, [], notes),
       notes,
       moy: moyenne(notes, poste),
       niveau: moy,

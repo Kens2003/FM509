@@ -29,10 +29,14 @@ import {
 import { plafondAutorise } from './budgets.js';
 import * as clauses from './clauses.js';
 import * as J from './joueurs.js';
-import { jourDeMarche, statutPour } from './marche.js';
+import { statutPour } from './marche.js';
+import * as mercato from './mercato.js';
 import { prendreClub } from './defis.js';
 import { fixerObjectifs } from './objectifs.js';
 import { controler, horizon, peutEnregistrer } from './regles.js';
+import * as europe from './europe.js';
+import * as climat from './climat.js';
+import * as reglement from './reglement.js';
 import * as negociations from './negociations.js';
 import * as contrats from './contrats.js';
 import * as valeurs from './valeurs.js';
@@ -51,6 +55,8 @@ import * as mandats from './mandats.js';
 import * as direction from './direction.js';
 import * as suites from './suites.js';
 import * as annonces from './annonces.js';
+import * as courrier from './courrier.js';
+import * as nouvelles from './nouvelles.js';
 import { ambianceDuMatch, ecartSupporters, presseNeuve } from './presse/relations.js';
 
 export const VERSION_MONDE = 1;
@@ -134,9 +140,14 @@ export class Monde {
     this.formation = structuredClone(etat?.formation ?? null);
     this.mandats = structuredClone(etat?.mandats ?? []);
     this.demandes = structuredClone(etat?.demandes ?? []);
+    /* décisions du marché, regroupées par période, et heure du dernier jour : absents des anciennes sauvegardes */
+    this.mercato = structuredClone(etat?.mercato ?? null);
+    this.heure = etat?.heure ?? null;
     /* qualité d'accueil des clubs où nos joueurs ont été prêtés */
     this.accueils = structuredClone(etat?.accueils ?? {});
     this.vusRecruteur = structuredClone(etat?.vusRecruteur ?? []);
+    /* faits déjà signalés par le directeur sportif : { 'joueur|fait': date } */
+    this.courrier = { ...(etat?.courrier ?? {}) };
     this.ancienne = ancienne;
     this.fiches = new Map();
     this.peupler(contrats, etat);
@@ -150,6 +161,7 @@ export class Monde {
       return formation.ouvrir(this);
     }
     this.attribuerStatuts();
+    climat.ouvrir(this);
     if (this.moi) prendreClub(this, this.moi);
     fixerObjectifs(this);
     formation.ouvrir(this);
@@ -421,8 +433,11 @@ export class Monde {
           paysDe: (id) => this.paysDuClub(id),
         });
       if (l) neuves.push(...this.saison.ajouter(l));
+      if (l) europe.tourTire(this, e, l);
       if (!fini && e.vainqueur) {
         vie.sacre(this, e);
+        nouvelles.sacre(this, e);
+        europe.titre(this, e);
         if (e.type !== 'barrage') for (const c of clauses.titre(this, e.vainqueur)) vie.clausePayee(this, c);
       }
     }
@@ -471,6 +486,7 @@ export class Monde {
     return {
       ...preparer(c.coach, l.map(vue), { importance, cle: [this.graine, m.id], forces }),
       coach: c.coach,
+      doute: climat.poids(c),
     };
   }
   /** Les deux plans d'une rencontre ; le même objet sert au calcul rapide et au direct. */
@@ -521,6 +537,8 @@ export class Monde {
   /** Fatigue, cartons, suspensions et blessures. */
   apresMatch(m, feuilles) {
     const R = generateur(this.graine, m.id, 'suites');
+    climat.apresMatch(this, m);
+    europe.apresMatch(this, m);
     [m.dom, m.ext].forEach((club, camp) => {
       const joue = new Map(feuilles[camp].map((x) => [x.id, x]));
       if (club === this.moi) tempsDeJeu.apresMatch(this, m, joue);
@@ -597,12 +615,14 @@ export class Monde {
     for (const m of joues) this.simuler(m);
     if (joues.length || !this.saison.autres.length) this.tirages();
     ouvrirPhase(this);
+    const duJour = this.saison.parDate.get(this.date) ?? [];
     this.date = ajouterJours(this.date, 1);
     if (this.desordre) this.reindexer();
     for (const j of this.joueurs.values()) J.repos(j, this.date);
     entrainement.jour(this);
     habitudes.jour(this);
     this.administrer();
+    nouvelles.apresJournee(this, duJour);
     return joues;
   }
   administrer() {
@@ -618,7 +638,9 @@ export class Monde {
       valeurs.reviser(this);
       for (const c of this.clubs.values()) if (c.ligue) this.mesurer(c.id);
     }
-    jourDeMarche(this);
+    mercato.jour(this);
+    reglement.jour(this);
+    europe.jour(this);
     negociations.jour(this);
     mandats.jour(this);
     contrats.jour(this);
@@ -630,6 +652,7 @@ export class Monde {
     ballonOr.jour(this);
     vie.jour(this);
     annonces.jour(this);
+    courrier.jour(this);
     presse.presenter(this, installes);
     presse.jour(this);
   }
@@ -690,8 +713,9 @@ export class Monde {
     for (const j of this.joueurs.values()) {
       if (!j.clubId || !j.contrat || j.contrat.fin >= this.date || j.retraite) continue;
       const de = j.clubId;
-      /* le centre garde ses pensionnaires jusqu'à la fin de leur formation */
-      if (j.equipe === 'jeunes' && !j.sanction) {
+      /* un mineur reste au centre ; à 18 ans, chez nous, un contrat non renouvelé s'arrête vraiment */
+      const libre = j.clubId === this.moi && J.ageDe(j, this.date) >= 18;
+      if (j.equipe === 'jeunes' && !j.sanction && !libre) {
         j.contrat.fin = `${this.annee + 3}-06-30`;
         continue;
       }
@@ -701,7 +725,11 @@ export class Monde {
         j.contrat.fin = `${this.annee + 3}-06-30`;
         continue;
       }
-      if (de === this.moi) vie.depart(this, j);
+      if (de === this.moi) {
+        vie.depart(this, j);
+        /* une proposition refusée ouvre droit à l'indemnité de formation */
+        reglement.retenirSortie(this, j, de, this.pourparlers[j.id]);
+      }
       this.liberer(j);
       this.consigner({ joueurId: j.id, de, vers: null, type: 'Fin de contrat', montant: 0 });
     }
@@ -709,7 +737,7 @@ export class Monde {
   liberer(j) {
     const de = j.clubId;
     this.deplacer(j, null);
-    Object.assign(j, { contrat: null, pret: null, proprietaireId: null, liste: false });
+    Object.assign(j, { contrat: null, pret: null, proprietaireId: null, liste: false, prixListe: null });
     return de;
   }
   /** Prolongations décidées par les clubs du jeu, au début de chaque mois. */
@@ -799,10 +827,12 @@ export class Monde {
     if (de)
       for (const c of clauses.departDuJoueur(this, j.id, de, op.type === 'pret' ? -1 : (op.montant ?? 0)))
         vie.clausePayee(this, c);
-    if (op.montant) payer(a.fin, v?.fin, op.montant, this.date, op.versements ?? 1);
+    /* rôle perdu par le vendeur, lu avant le départ */
+    const role = j.contrat?.statut ?? null;
+    if (op.montant) payer(a.fin, v?.fin, op.montant, this.date, op.versements ?? 1, op.tranches ?? null);
     this.deplacer(j, op.vers);
     j.apprend = null;
-    j.liste = false;
+    Object.assign(j, { liste: false, prixListe: null, releve: null });
     j.recrute = this.date;
     j.minutes = 0;
     j.matchsEquipe = 0;
@@ -829,7 +859,12 @@ export class Monde {
     this.consigner({
       ...{ joueurId: j.id, de, vers: op.vers, montant: op.montant ?? 0 },
       type: op.type === 'pret' ? 'Prêt' : de ? 'Transfert' : 'Libre',
+      ...(op.suite ? { suite: op.suite } : {}),
+      ...(de && op.type !== 'pret' ? { role: J.statut(role).part } : {}),
     });
+    if (!de) reglement.indemniteFormation(this, j, op);
+    j.sortie = null;
+    if (de && op.type !== 'pret') mercato.depart(this, j, de, role);
     this.mesurer(op.vers);
     if (de) this.mesurer(de);
     vie.transfert(this, j, de, op);
@@ -890,7 +925,11 @@ export class Monde {
         /* absents tant que rien ne s'est passé, et dans les anciennes sauvegardes */
         ...(c.siege ? { siege: c.siege } : {}),
         ...(c.bancs ? { bancs: c.bancs } : {}),
+        ...(c.elan ? { elan: c.elan } : {}),
+        ...(c.doute === undefined ? {} : { doute: c.doute }),
         ...(c.contratCoach ? { contratCoach: c.contratCoach } : {}),
+        ...(c.aRemplacer?.length ? { aRemplacer: c.aRemplacer } : {}),
+        ...(c.surveillance ? { surveillance: c.surveillance } : {}),
       };
     const joueurs = {};
     for (const [id, j] of this.joueurs) {
@@ -927,7 +966,10 @@ export class Monde {
         mandats: this.mandats,
         demandes: this.demandes,
         accueils: this.accueils,
+        mercato: this.mercato,
+        heure: this.heure,
         vusRecruteur: this.vusRecruteur,
+        courrier: this.courrier,
         divisions: this.divisions,
         clubs,
         joueurs,

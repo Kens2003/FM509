@@ -11,6 +11,7 @@ import { Monde } from '../src/carriere/monde.js';
 import { changerDeSaison, saisonFinie } from '../src/carriere/saisons.js';
 import * as N from '../src/carriere/negociations.js';
 import { RAISONS } from '../src/carriere/regles.js';
+import { plafondAutorise } from '../src/carriere/budgets.js';
 import { ageDe } from '../src/carriere/joueurs.js';
 import { avisDuJoueur, prixDemande, salaireAttendu } from '../src/carriere/marche.js';
 import { disponible } from '../src/carriere/finances.js';
@@ -148,6 +149,8 @@ export function jouerSaison(donnees, { graine = GRAINE, club = CLUB, relire = tr
       j.clubId &&
       j.contrat?.fin === '2027-06-30' &&
       j.moy >= 74 &&
+      /* il doit entrer dans la masse salariale, même s'il demande un peu plus */
+      m.masse(club) + salaireAttendu(m, j, club) * 1.3 <= plafondAutorise(m, club) &&
       interesse(m, j) &&
       !m.futurs.some((f) => f.joueurId === j.id),
   )[0];

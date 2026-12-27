@@ -5,13 +5,12 @@
  */
 import { relationAvec } from './presse/relations.js';
 import { joursEntre } from '../donnees/services/calculAge.js';
-import { empreinte, generateur } from '../donnees/services/hasard.js';
+import { empreinte } from '../donnees/services/hasard.js';
 import { arrondirMontant } from '../donnees/services/calculValeur.js';
 import { FORMATIONS } from '../tactique/formations.js';
 import { VERS_BASE, familiarite } from '../tactique/onze.js';
 import { ageDe, salaireDe, statut, valeurDe } from './joueurs.js';
 import { equivalent } from './clauses.js';
-import { disponible } from './finances.js';
 
 const borner = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -156,13 +155,41 @@ export function prixDemande(m, j) {
   f *= 0.95 + fermete(m, j.clubId) * 0.12;
   f *= 0.98 + (empreinte(`${m.graine}|${j.id}|${m.date.slice(0, 7)}|humeur`) % 100) / 2500;
   if (j.liste) f *= 0.82;
+  /* un club qui a déjà trouvé son remplaçant devient plus souple ; sans solution, il se crispe */
+  const r = j.releve?.date === decade(m.date) ? j.releve.id : undefined;
+  if (r !== undefined && statut(s).part >= 0.6) f *= r ? 0.94 : 1.05;
   return arrondirMontant(Math.max(10_000_000, valeurDe(j, m.date) * f));
+}
+/** Dix jours d'un mois : le temps qu'une étude du marché reste valable. */
+export const decade = (date) => `${date.slice(0, 7)}-${Math.min(2, Math.floor((+date.slice(8) - 1) / 10))}`;
+/**
+ * Dès qu'une offre arrive pour un joueur important, son club cherche déjà qui pourrait le remplacer : un joueur du
+ * marché à sa portée, ou une solution interne. Rend l'identifiant trouvé, ou null ; l'étude vaut dix jours.
+ */
+export function chercherReleve(m, j) {
+  const quand = decade(m.date);
+  if (j.releve?.date === quand) return j.releve.id;
+  const c = m.clubs.get(j.clubId),
+    vus = m.parPoste(j.poste),
+    moyens = c.fin.budget - c.fin.engage + valeurDe(j, m.date) * 0.75;
+  let mieux = null;
+  for (const x of m.effectif(c.id))
+    if (x.id !== j.id && x.poste === j.poste && x.moy >= j.moy - 2 && (!mieux || x.moy > mieux.moy)) mieux = x;
+  for (let k = 0; !mieux && k < 45 && vus.length; k++) {
+    const x = vus[empreinte(`${m.graine}|${j.id}|${quand}|releve${k}`) % vus.length];
+    if (x.clubId === c.id || x.pret || x.fictif || x.retraite || x.clubId === m.moi) continue;
+    if (x.moy < j.moy - 3 || x.moy > j.moy + 3 || valeurDe(x, m.date) > moyens) continue;
+    mieux = x;
+  }
+  j.releve = { date: quand, id: mieux?.id ?? null };
+  return j.releve.id;
 }
 /** Un joueur que son club ne compte pas laisser partir demande un vrai effort. */
 export const prixDeVente = (m, j) =>
   Math.round(prixDemande(m, j) * ((j.contrat?.statut ?? '') === 'icone' && !j.liste ? 1.22 : 1));
 /** `o` : { type, montant, bonus, acheteur, tour }. { reponse, contre?, motif } */
 export function avisDuVendeur(m, j, o) {
+  if (o.type === 'Achat') chercherReleve(m, j);
   const prix = prixDemande(m, j),
     vaut = o.montant + (o.valeurBonus ?? 0) + (o.apport ?? 0),
     clause = j.contrat?.clause;
@@ -225,175 +252,4 @@ export function besoins(m, clubId) {
     r.push({ poste: p, base: VERS_BASE[p][0], score, moy });
   }
   return r.sort((a, b) => b.score - a.score || (a.poste < b.poste ? -1 : 1));
-}
-function noterCible(m, j, clubId, besoin) {
-  const c = m.clubs.get(clubId),
-    prix = j.clubId ? prixDemande(m, j) : 0,
-    age = ageDe(j, m.date);
-  return (
-    0.3 * borner(50 + (j.moy - Math.max(besoin.moy, c.niveau - 4)) * 9) +
-    0.18 * borner(100 - (100 * prix) / Math.max(1, disponible(c.fin))) +
-    0.18 * familiarite(j, besoin.poste) +
-    0.14 * borner(60 + (c.niveau - j.moy) * 8 + (j.liste ? 20 : 0)) +
-    0.1 * borner((j.potentiel - j.moy) * 8 + (27 - age) * 4) +
-    0.1 * besoin.score
-  );
-}
-/** Chance qu'un club se penche sur le marché aujourd'hui : plus forte au début et à la fin de la période. */
-const ACTIVITE = 0.4;
-export function jourDeMarche(m) {
-  for (const c of m.clubs.values()) {
-    if (c.id === m.moi || !c.ligue) continue;
-    const h = m.horizon(c.id),
-      R = generateur(m.graine, c.id, m.date, 'marche');
-    if (!h.ouvert) {
-      if (R() < 0.004) recruter(m, c, R, true);
-      continue;
-    }
-    if (R() < ACTIVITE * (h.jours < 6 ? 2.6 : 1)) recruter(m, c, R, false);
-    if (R() < 0.02) preter(m, c, R);
-  }
-  if (m.moi && m.horizon(m.moi).ouvert) solliciter(m);
-}
-/** Un club cherche un renfort. Rend l'opération réussie, ou null. */
-export function recruter(m, c, R, libresSeulement) {
-  const besoin = besoins(m, c.id)[R() < 0.7 ? 0 : 1];
-  if (!besoin || besoin.score < (libresSeulement ? 45 : 30) || m.effectif(c.id).length >= 32) return null;
-  const vus = m.parPoste(besoin.base),
-    cibles = [];
-  for (let k = 0; k < 120 && cibles.length < 18; k++) {
-    const j = vus[Math.floor(R() * vus.length)];
-    if (!j || cibles.includes(j) || j.clubId === c.id || j.clubId === m.moi || j.pret || j.retraite || j.fictif)
-      continue;
-    if (libresSeulement && j.clubId) continue;
-    if (j.moy < c.niveau - 5 || j.moy > c.niveau + 8 || (j.recrute && joursEntre(j.recrute, m.date) < 300)) continue;
-    if (j.clubId && prixDemande(m, j) > disponible(c.fin)) continue;
-    cibles.push(j);
-  }
-  for (const j of cibles
-    .map((x) => [noterCible(m, x, c.id, besoin), x])
-    .sort((a, b) => b[0] - a[0] || (a[1].id < b[1].id ? -1 : 1))
-    .slice(0, 3)
-    .map((x) => x[1])) {
-    const s = statutPour(m, j, c.id);
-    let montant = j.clubId ? arrondirMontant(prixDemande(m, j) * (0.88 + R() * 0.12)) : 0,
-      salaire = salaireAttendu(m, j, c.id),
-      ok = !j.clubId;
-    for (let tour = 1; !ok && tour <= 3; tour++) {
-      const a = avisDuVendeur(m, j, { type: 'Achat', montant, tour });
-      if (a.reponse === 'oui') ok = true;
-      else if (a.reponse === 'contre' && a.contre <= disponible(c.fin)) montant = a.contre;
-      else break;
-    }
-    if (!ok) continue;
-    for (let tour = 0; tour < 2; tour++) {
-      const a = avisDuJoueur(m, j, c.id, { statut: s, salaire });
-      if (a.reponse === 'oui') {
-        const op = {
-            ...{ id: `op-${m.date}-${c.id}-${j.id}`, type: j.clubId ? 'achat' : 'libre', joueurId: j.id, de: j.clubId },
-            ...{
-              vers: c.id,
-              montant,
-              salaire,
-              duree: ageDe(j, m.date) > 31 ? 1 + Math.floor(R() * 2) : 3 + Math.floor(R() * 3),
-              statut: s,
-              ...(montant > 1_500_000_000
-                ? {
-                    versements: 1 + Math.floor(R() * 3),
-                    revente: ageDe(j, m.date) <= 22 && R() < 0.4 ? 10 : 0,
-                    bonus: R() < 0.3 ? { matchs: arrondirMontant(montant * 0.05) } : {},
-                  }
-                : {}),
-            },
-          },
-          refus = m.appliquer(op);
-        return refus.length ? null : op;
-      }
-      if (a.reponse !== 'contre' || a.salaire > salaire * 1.25) break;
-      salaire = a.salaire;
-    }
-  }
-  return null;
-}
-/** Un jeune sans temps de jeu part en prêt là où il jouera. */
-function preter(m, c, R) {
-  const l = m
-    .effectif(c.id)
-    .filter(
-      (j) =>
-        !j.pret &&
-        !j.blessure &&
-        !j.recrute &&
-        ageDe(j, m.date) <= 22 &&
-        ['pari', 'espoir', 'profondeur'].includes(statutPour(m, j, c.id)),
-    );
-  if (!l.length || m.effectif(c.id).length < 23) return null;
-  const j = l[Math.floor(R() * l.length)],
-    clubs = [...m.clubs.values()].filter((x) => x.ligue && x.id !== c.id && x.id !== m.moi && m.horizon(x.id).ouvert);
-  let mieux = null;
-  for (let k = 0; k < 14; k++) {
-    const x = clubs[Math.floor(R() * clubs.length)];
-    if (!x || m.effectif(x.id).length >= 30 || Math.abs(x.niveau - j.moy) > 7) continue;
-    const s = statutPour(m, j, x.id),
-      note = noterPret(m, j, x, s);
-    if (statut(s).part >= 0.4 && (!mieux || note > mieux.note)) mieux = { x, s, note };
-  }
-  if (!mieux) return null;
-  const op = {
-    ...{
-      id: `op-${m.date}-${c.id}-${j.id}-pret`,
-      type: 'pret',
-      joueurId: j.id,
-      de: c.id,
-      vers: mieux.x.id,
-      montant: 0,
-    },
-    ...{ salaire: j.contrat.salaire, part: 0.5, finPret: m.finSaison(), statut: mieux.s },
-  };
-  return m.appliquer(op).length ? null : op;
-}
-/** Meilleure destination d'un prêt. */
-export function noterPret(m, j, c, s = statutPour(m, j, c.id)) {
-  return (
-    0.28 * statut(s).part * 100 +
-    0.22 * (c.division === 1 ? 80 : 55) +
-    0.2 * borner(100 - Math.abs(c.niveau - j.moy) * 9) +
-    0.15 * (c.jeunes ?? 50) +
-    0.1 * (c.coach.formation ? 70 : 50) +
-    0.05 * (c.fin.caisse > 0 ? 80 : 20)
-  );
-}
-/** Un club extérieur fait une offre pour un joueur du club dirigé par l'humain. */
-function solliciter(m) {
-  const R = generateur(m.graine, m.date, 'offre-recue'),
-    l = m
-      .effectif(m.moi)
-      .filter((j) => !j.pret && !j.intransferable && !(j.recrute && joursEntre(j.recrute, m.date) < 200));
-  const enVente = l.filter((j) => j.liste);
-  if (!l.length || R() > 0.07 + (enVente.length ? 0.14 : 0)) return;
-  const j = enVente.length && R() < 0.7 ? enVente[Math.floor(R() * enVente.length)] : l[Math.floor(R() * l.length)];
-  const encours = m.dossiers.filter(
-    (o) => o.joueurId === j.id && ['attente', 'contre', 'acceptee', 'suspendue'].includes(o.statut),
-  );
-  /* deux clubs au plus peuvent se disputer le même joueur */
-  if (encours.length > 1) return;
-  const prix = prixDemande(m, j),
-    clubs = [...m.clubs.values()].filter(
-      (c) =>
-        c.ligue &&
-        c.id !== m.moi &&
-        encours[0]?.clubId !== c.id &&
-        !(m.memoires[`recue|${j.id}|${c.id}`] && joursEntre(m.memoires[`recue|${j.id}|${c.id}`].date, m.date) < 60) &&
-        disponible(c.fin) >= prix * 0.8 &&
-        Math.abs(c.niveau - j.moy) < 6 &&
-        m.horizon(c.id).ouvert,
-    );
-  for (let k = 0; k < 6 && clubs.length; k++) {
-    const c = clubs[Math.floor(R() * clubs.length)],
-      s = statutPour(m, j, c.id),
-      a = avisDuJoueur(m, j, c.id, { statut: s, salaire: salaireAttendu(m, j, c.id) });
-    if (a.reponse === 'non') continue;
-    m.recevoirOffre(j, c, arrondirMontant(prix * (0.72 + R() * 0.34)));
-    return;
-  }
 }

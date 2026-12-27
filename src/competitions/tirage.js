@@ -36,19 +36,39 @@ function apparier(a, b, permis, R) {
   return r;
 }
 
+/**
+ * Chapeaux dans l'ordre reçu, sans laisser plus d'un tiers d'un chapeau à un même pays : au-delà, un pays très représenté
+ * n'aurait plus assez d'adversaires possibles et le tirage serait impossible.
+ */
+export function composerChapeaux(clubs, taille) {
+  const reste = [...clubs],
+    r = [];
+  while (reste.length) {
+    const chapeau = [];
+    while (chapeau.length < taille && reste.length) {
+      const k = reste.findIndex((c) => chapeau.filter((x) => x.pays === c.pays).length < Math.ceil(taille / 3));
+      chapeau.push(...reste.splice(Math.max(0, k), 1));
+    }
+    r.push(chapeau);
+  }
+  return r;
+}
+
 /** `chapeaux` : listes de { id, pays }. `parChapeau` : 2 (aller chez l'un, réception de l'autre) ou 1. */
 export function tirerPhase(chapeaux, parChapeau, R) {
   const clubs = chapeaux.flat();
   for (let essai = 0; essai < ESSAIS; essai++) {
     const adversaires = new Map(clubs.map((c) => [c.id, new Set()])),
       parPays = new Map(clubs.map((c) => [c.id, {}])),
-      paires = [];
+      paires = [],
+      /* deux adversaires d'un même pays au plus ; trois, puis davantage, si aucun tirage n'y parvient */
+      max = essai < ESSAIS * 0.75 ? 2 : essai < ESSAIS * 0.9 ? 3 : 8;
     const permis = (x, y) =>
       x.id !== y.id &&
       x.pays !== y.pays &&
       !adversaires.get(x.id).has(y.id) &&
-      (parPays.get(x.id)[y.pays] ?? 0) < 2 &&
-      (parPays.get(y.id)[x.pays] ?? 0) < 2;
+      (parPays.get(x.id)[y.pays] ?? 0) < max &&
+      (parPays.get(y.id)[x.pays] ?? 0) < max;
     const noter = (x, y) => {
       adversaires.get(x.id).add(y.id);
       adversaires.get(y.id).add(x.id);

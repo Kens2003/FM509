@@ -247,6 +247,7 @@ export function ficheDe(j, origine = null, date = null) {
 export const ligneDe = (j) => POSTES[j.poste].ligne;
 
 /* ---------- Sauvegarde ---------- */
+const NOTES = 58;
 /** Un caractère par note, au demi-point. */
 const ecrireNotes = (n) => String.fromCharCode(...n.map((v) => 200 + Math.round(v * 2)));
 const lireNotes = (t) => [...t].map((c) => (c.charCodeAt(0) - 200) / 2);
@@ -297,11 +298,31 @@ const MOBILES = [
   'suivi',
   'cours',
   'sansSuite',
+  /* prix affiché par le manager, étude d'un remplaçant, club quitté en fin de contrat */
+  'prixListe',
+  'releve',
+  'sortie',
 ];
+/** Valeurs de repos : un joueur né pendant la partie ne les écrit pas, ce qui garde la sauvegarde légère. */
+const REPOS = {
+  ...Object.fromEntries(MOBILES.map((k) => [k, null])),
+  ...{ charges: [], comps: [], jaunes: {}, suspensions: {}, liste: false, intransferable: false },
+  ...{ minutes: 0, matchsEquipe: 0 },
+};
+const AU_REPOS = Object.fromEntries(Object.entries(REPOS).map(([k, v]) => [k, JSON.stringify(v)]));
 /** Ce qui a changé depuis la fiche de départ, et rien d'autre. */
 export function ecrire(j, depart) {
+  /* un retraité ne garde que son identité et sa dernière note */
+  if (j.retraite) {
+    const r = { retraite: j.retraite, clubId: null, proprietaireId: null, contrat: null, pret: null, moy: j.moy };
+    if (!depart) for (const k of FIXES) if (k !== 'perso' && j[k] !== undefined) r[k] = j[k];
+    return r;
+  }
   const r = {};
-  for (const k of MOBILES) if (JSON.stringify(j[k]) !== JSON.stringify(depart?.[k])) r[k] = j[k] ?? null;
+  for (const k of MOBILES) {
+    const v = JSON.stringify(j[k] ?? null);
+    if (depart ? JSON.stringify(j[k]) !== JSON.stringify(depart[k]) : v !== AU_REPOS[k]) r[k] = j[k] ?? null;
+  }
   if (!depart) for (const k of FIXES) if (j[k] !== undefined) r[k] = j[k];
   if (!depart || j.notes.some((v, i) => v !== depart.notes[i]))
     Object.assign(r, { n: ecrireNotes(j.notes), moy: j.moy });
@@ -309,5 +330,10 @@ export function ecrire(j, depart) {
 }
 export function lire(id, r, depart) {
   const { n, ...reste } = r;
-  return { ...(depart ?? {}), ...structuredClone(reste), id, notes: n ? lireNotes(n) : depart.notes };
+  return {
+    ...(depart ?? structuredClone(REPOS)),
+    ...structuredClone(reste),
+    id,
+    notes: n ? lireNotes(n) : (depart?.notes ?? Array(NOTES).fill(Math.round(r.moy ?? 60))),
+  };
 }

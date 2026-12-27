@@ -6,6 +6,7 @@ import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
 import { titreAcquis } from './pronostics.js';
 import { classementDe } from './saisons.js';
 import { rapport } from './recruteur.js';
+import * as nouvelles from './nouvelles.js';
 import * as vie from './vie.js';
 
 const lundi = (d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 1;
@@ -29,6 +30,7 @@ function titres(m) {
         : 'Le titre s’est joué jusqu’au bout.',
       corps: [`[[c:${id}]] ne peut plus être rejoint et remporte la compétition.`],
     });
+    nouvelles.champion(m, ligue, id, reste);
   }
 }
 /** Meilleurs buteurs et passeurs d'un championnat sur une période. */
@@ -69,6 +71,8 @@ function tourDesChampionnats(m) {
       lien: `competition/${ligue}`,
       cle: `tour-${ligue}-${m.date.slice(0, 7)}`,
       lu: ligue !== mienne,
+      nouvelle: { comp: ligue, matchs: [], fort: false },
+      evenement: { genre: 'competition', niveau: 'lecture' },
     },
     objet: `Le mois en ${m.base.championnats.get(ligue).nomCourt}`,
     corps: [

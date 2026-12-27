@@ -3,6 +3,7 @@
  * laisse aller au bout. Montants en centimes. Aucun accès à la page.
  */
 import { joursEntre } from '../donnees/services/calculAge.js';
+import { ageDe } from './joueurs.js';
 import { salaireAttendu } from './marche.js';
 import { changerJoueur } from './presse/relations.js';
 import * as N from './negociations.js';
@@ -12,9 +13,30 @@ import * as vie from './vie.js';
 export const RAPPELS = [18, 12, 6, 3];
 export const moisRestants = (m, j) => Math.round(joursEntre(m.date, j.contrat?.fin ?? m.date) / 30.4);
 
+/** Les pensionnaires du centre dont le contrat s'achève : le directeur sportif donne son avis, une fois par échéance. */
+function jeunes(m) {
+  const l = m
+    .jeunesDe(m.moi)
+    .filter((j) => !j.sansSuite && j.contrat && ageDe(j, j.contrat.fin) >= 18 && [6, 3, 1].includes(moisRestants(m, j)))
+    .sort((a, b) => b.moy - a.moy || (a.id < b.id ? -1 : 1));
+  if (!l.length) return;
+  const seuil = m.clubs.get(m.moi).niveau - 14,
+    avis = (j) => (j.moy >= seuil ? 'je conseille une prolongation' : 'une autre piste lui conviendrait mieux');
+  vie.poster(m, {
+    ...{ type: 'staff', de: 'Directeur sportif', cle: `contrats-jeunes-${m.date}` },
+    lien: l.length === 1 ? `contrat/${l[0].id}` : 'formation',
+    objet: l.length === 1 ? `${l[0].nom} peut partir libre` : `${l.length} jeunes peuvent partir libres`,
+    corps: [
+      ...l.slice(0, 6).map((j) => `[[j:${j.id}]] : encore ${moisRestants(m, j)} mois, ${avis(j)}.`),
+      'Sans prolongation, ils quitteront le club à la fin de leur contrat. Une proposition refusée nous ouvre une indemnité de formation s’ils signent à l’étranger.',
+    ],
+    cibles: l.slice(0, 6).map((j) => ({ joueurId: j.id, clubId: m.moi })),
+  });
+}
 /** Le premier du mois : une seule note, qui regroupe les joueurs arrivés à une échéance. */
 export function jour(m) {
   if (!m.moi || !m.date.endsWith('-01')) return;
+  jeunes(m);
   const l = m
     .effectif(m.moi)
     .filter((j) => !j.pret && !j.sansSuite && j.contrat && RAPPELS.includes(moisRestants(m, j)))

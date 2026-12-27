@@ -7,12 +7,13 @@ import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
 import { arrondirMontant } from '../donnees/services/calculValeur.js';
 import { empreinte } from '../donnees/services/hasard.js';
 import { REVENTE_MAX, equivalent, esperance, lireBonus, lirePrimes, total } from './clauses.js';
-import { disponible, liberer, reserver } from './finances.js';
+import { disponible, echeancier, liberer, reserver } from './finances.js';
 import { ageDe } from './joueurs.js';
 import {
   avisDuJoueur,
   avisDuVendeur,
   besoins,
+  chercherReleve,
   dureeVoulue,
   fermete,
   prixDeVente,
@@ -20,8 +21,10 @@ import {
   salaireAttendu,
   statutPour,
 } from './marche.js';
+import { solliciter } from './mercato.js';
 import * as prets from './prets.js';
 import { RAISONS, controler, ouvert, peutPreSigner } from './regles.js';
+import * as rivalites from './rivalites.js';
 import * as vie from './vie.js';
 
 export const TYPES_OFFRE = ['Achat', 'Prêt', 'Prêt avec option', 'Prêt avec obligation'];
@@ -61,7 +64,10 @@ function conditions(x, avant = {}) {
     /* une seule somme sans détail : bonus de matchs */
     clauses = lireBonus(x.clauses ?? (x.bonus !== undefined ? { matchs: x.bonus } : (avant.clauses ?? {}))),
     revente = x.revente ?? avant.revente ?? 0,
-    versements = x.versements ?? avant.versements ?? 1,
+    /* des montants choisis valent pour ce prix-là : un autre prix sans détail revient à des parts égales */
+    tranches =
+      x.tranches !== undefined ? x.tranches || null : x.versements || montant !== avant.montant ? null : avant.tranches,
+    versements = tranches?.length ?? x.versements ?? avant.versements ?? 1,
     option = x.option ?? avant.option ?? 0,
     condition = x.condition ?? avant.condition ?? 0,
     /* part du salaire payée par le club d'accueil, pour un prêt */
@@ -73,12 +79,26 @@ function conditions(x, avant = {}) {
     throw new Error(`Le pourcentage à la revente va de 0 à ${REVENTE_MAX} %.`);
   if (!Number.isInteger(condition) || condition < 0 || condition > 38)
     throw new Error('Le nombre de matchs va de 0 à 38.');
-  return { montant, clauses, bonus: total(clauses), revente, versements, option, condition, part };
+  if (tranches) echeancier(montant, versements, tranches);
+  return {
+    ...{ montant, clauses, bonus: total(clauses), revente, versements, option, condition, part },
+    tranches: tranches ? [...tranches] : null,
+  };
 }
 /** Bonus d'un dossier, y compris ceux ouverts avant le détail des clauses. */
 const bonusDe = (o) => o.clauses ?? (o.bonus ? { matchs: o.bonus } : {});
-/** Une partie payée plus tard vaut un peu moins, surtout pour un club qui manque d'argent. */
-const facteurPaiement = (n, fin) => 1 - (n - 1) * (fin && fin.caisse < fin.revenus * 0.1 ? 0.05 : 0.025);
+/**
+ * Une somme payée plus tard vaut un peu moins, année après année, surtout pour un club qui manque d'argent. Rend la valeur
+ * d'un prix payé en plusieurs fois, pour un euro.
+ */
+export function facteurPaiement(x, fin) {
+  const l = echeancier(x.montant, x.versements ?? 1, x.tranches),
+    taux = fin && fin.caisse < fin.revenus * 0.1 ? 0.1 : 0.05;
+  return x.montant ? 1 - l.reduce((s, v, k) => s + v * k * taux, 0) / x.montant : 1;
+}
+/** Part que le vendeur veut toucher dès la signature : la moitié s'il manque d'argent ou s'il a ce caractère, sinon rien. */
+const acompte = (m, c, j) =>
+  c.fin.caisse < c.fin.revenus * 0.1 || sort(m, 100, c.id, j.id, m.annee, 'acompte') < 30 ? 0.5 : 0;
 
 /** Pourquoi une offre est impossible, ou null. */
 export function refusOffre(m, joueurId) {
@@ -97,11 +117,28 @@ export function refusOffre(m, joueurId) {
     return `Le club a mis fin aux discussions. Il pourra vous écouter de nouveau dans ${n} jour${n > 1 ? 's' : ''}.`;
   return null;
 }
-/** Délai de réponse d'un club : un à trois jours, un seul quand le marché ferme. */
-const delai = (m, o) => {
-  const h = m.horizon(m.moi);
-  return ajouterJours(m.date, h.ouvert && h.jours <= 3 ? 1 : 1 + sort(m, 3, o.id, o.tour, 'delai'));
+/* ---------- Les délais ---------- */
+/** Le dernier jour du marché avance par heure, puis par demi-heure en soirée. */
+export const PREMIERE_HEURE = '09:00',
+  DERNIERE_HEURE = '23:00',
+  SOIREE = 18 * 60;
+const minutes = (h) => +h.slice(0, 2) * 60 + +h.slice(3),
+  enHeure = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+export const dernierJour = (m) => {
+  const h = m.moi ? m.horizon(m.moi) : null;
+  return Boolean(h?.ouvert && h.jours === 0);
 };
+/** Heure qui suit, ou null quand la journée est finie. */
+export function heureSuivante(h) {
+  const n = minutes(h ?? PREMIERE_HEURE);
+  return n >= minutes(DERNIERE_HEURE) ? null : enHeure(n + (n >= SOIREE ? 30 : 60));
+}
+/** Un club répond le lendemain ; le dernier jour, à l'heure ou à la demi-heure suivante. */
+function programmer(m, o) {
+  const h = dernierJour(m) ? heureSuivante(m.heure) : null;
+  o.reponseLe = h ? m.date : ajouterJours(m.date, 1);
+  o.reponseA = h;
+}
 /** Ouvre un dossier. Un joueur libre, ou en fin de contrat, se négocie directement avec lui. */
 export function offrir(m, { joueurId, type = 'Achat', echangeId = null, ...x }) {
   const non = refusOffre(m, joueurId);
@@ -110,7 +147,7 @@ export function offrir(m, { joueurId, type = 'Achat', echangeId = null, ...x }) 
   const c = conditions(x),
     { montant } = c,
     donne = echangeId ? m.joueurs.get(echangeId) : null;
-  if (type !== 'Achat') Object.assign(c, { revente: 0, clauses: {}, bonus: 0, versements: 1 });
+  if (type !== 'Achat') Object.assign(c, { revente: 0, clauses: {}, bonus: 0, versements: 1, tranches: null });
   if (type !== 'Prêt avec obligation') c.condition = 0;
   if (echangeId && (type !== 'Achat' || donne?.clubId !== m.moi || donne.pret))
     throw new Error('Le joueur proposé en échange doit vous appartenir, pour un achat.');
@@ -126,13 +163,16 @@ export function offrir(m, { joueurId, type = 'Achat', echangeId = null, ...x }) 
   if (!direct && !reserver(m.clubs.get(m.moi).fin, montant)) throw new Error(RAISONS.budget);
   o.reserve = direct ? 0 : montant;
   o.refuse = souvenir(m, o)?.refuse ?? 0;
-  if (!direct) o.reponseLe = delai(m, o);
+  if (!direct) programmer(m, o);
   trace(m, o, 'nous', direct ? { texte: 'Discussion ouverte avec le joueur' } : resumer(o));
   m.dossiers.unshift(o);
   return o.id;
 }
 /** Conditions d'un dossier telles qu'elles entrent dans l'historique. */
-const resumer = (o) => ({ montant: o.montant, bonus: o.bonus, revente: o.revente, versements: o.versements });
+const resumer = (o) => ({
+  ...{ montant: o.montant, bonus: o.bonus, revente: o.revente, versements: o.versements },
+  ...(o.tranches ? { tranches: o.tranches } : {}),
+});
 /** Ce que vaut, pour le vendeur, le joueur que nous donnons en échange : rien s'il refuse de le rejoindre. */
 function apport(m, o) {
   const j = o.echangeId && m.joueurs.get(o.echangeId);
@@ -161,7 +201,9 @@ export function jugerOffre(m, o) {
     return { reponse: 'non', motif: 'Le club n’a pas assez de gardiens pour vendre.' };
   if (j.contrat?.clause && o.montant >= j.contrat.clause)
     return { reponse: 'oui', motif: 'La clause de départ est atteinte.' };
-  const dur = fermete(m, c.id),
+  /* il cherche déjà qui prendrait la place, et son prix en tient compte */
+  const releve = chercherReleve(m, j),
+    dur = fermete(m, c.id),
     cible = prixDeVente(m, j),
     h = m.horizon(c.id);
   /* prix de départ, plancher et patience sont fixés une fois pour toute la discussion */
@@ -171,9 +213,37 @@ export function jugerOffre(m, o) {
   const presse = h.ouvert && h.jours <= 4 && j.liste ? 0.96 : 1,
     attente = Math.round((o.plancher + (o.exige - o.plancher) * 0.55 ** (o.tour - 1)) * presse),
     plus = esperance(m, j, m.moi, { bonus: bonusDe(o), revente: o.revente ?? 0 }, statutPour(m, j, m.moi)),
-    vaut = Math.round(o.montant * facteurPaiement(o.versements ?? 1, c.fin) + plus + don),
-    recule = o.refuse > 0 && vaut <= o.refuse;
-  if (vaut >= attente && !recule) return { reponse: 'oui', motif: 'Le montant convient au club.' };
+    vaut = Math.round(o.montant * facteurPaiement(o, c.fin) + plus + don),
+    recule = o.refuse > 0 && vaut <= o.refuse,
+    rival = rivalites.concurrent(m, o),
+    comptant = arrondirMontant(o.montant * acompte(m, c, j)),
+    premiere = echeancier(o.montant, o.versements ?? 1, o.tranches)[0];
+  /* un autre club offre davantage : le vendeur le dit et attend mieux */
+  if (rival && rival.montant > vaut && vaut >= cible * 0.55) {
+    o.refuse = Math.max(o.refuse ?? 0, vaut);
+    if (--o.patience <= 0)
+      return { reponse: 'non', rupture: true, motif: `Le club préfère l’offre de ${m.clubs.get(rival.clubId).nom}.` };
+    return {
+      ...{ reponse: 'contre', contre: arrondirMontant(Math.max(rival.montant * 1.02, attente) - (vaut - o.montant)) },
+      motif: `${m.clubs.get(rival.clubId).nom} propose ${vie.euros(rival.montant)}. Il faut faire mieux.`,
+    };
+  }
+  /* le prix convient, mais pas le calendrier : il demande une vraie somme à la signature */
+  if (vaut >= attente && !recule && comptant > premiere) {
+    const reste = o.montant - comptant,
+      n = (o.versements ?? 1) - 1;
+    return {
+      ...{ reponse: 'contre', contre: o.montant, contreTranches: [comptant, ...echeancier(reste, n)] },
+      motif: `Le prix convient, mais le club veut ${vie.euros(comptant)} dès la signature.`,
+    };
+  }
+  if (vaut >= attente && !recule)
+    return {
+      reponse: 'oui',
+      motif: releve
+        ? 'Le montant convient, et le club a déjà une piste pour le remplacer.'
+        : 'Le montant convient au club.',
+    };
   o.patience -= recule ? 2 : vaut < cible * 0.55 ? 2 : 1;
   o.refuse = Math.max(o.refuse ?? 0, vaut);
   if (vaut < cible * 0.4) return { reponse: 'non', motif: 'L’offre est trop loin de ses attentes.' };
@@ -199,7 +269,7 @@ export function jugerOffre(m, o) {
   }
   return {
     ...{ reponse: 'contre', contre: fixe },
-    motif: `${recule ? 'Une offre plus forte a déjà été refusée.' : vaut < cible * 0.6 ? 'L’offre est loin du compte.' : 'Le club attend davantage.'}${fin}`,
+    motif: `${recule ? 'Une offre plus forte a déjà été refusée.' : vaut < cible * 0.6 ? 'L’offre est loin du compte.' : releve ? 'Le club attend davantage, mais il étudie déjà un remplaçant.' : 'Le club attend davantage : il n’a pas de remplaçant.'}${fin}`,
   };
 }
 
@@ -283,16 +353,34 @@ function jugerPretDemande(m, o) {
   });
   trace(m, o, 'eux', { texte: 'Le club maintient sa première demande', montant: o.montant });
 }
+/** Nous lui avons appris l'offre d'un concurrent : il passe devant, ou il s'en va. */
+function jugerEnchere(m, o) {
+  const c = m.clubs.get(o.clubId),
+    rival = m.dossiers.find((x) => x.id === o.enchere.id),
+    /* si le concurrent est parti entre-temps, notre annonce tient toujours */
+    seuil = Math.max(o.enchere.montant, rival && actif(rival) ? rival.montant : 0),
+    montant = rivalites.surenchere(m, o, seuil);
+  o.enchere = null;
+  libererReserve(m, o);
+  if (!montant || !reserver(c.fin, montant)) {
+    o.statut = 'retiree';
+    o.motif = 'Il ne suivra pas à ce prix.';
+    trace(m, o, 'eux', { texte: `Le club se retire. ${o.motif}` });
+    return retenir(m, o);
+  }
+  Object.assign(o, { montant, reserve: montant, statut: 'attente', accord: false, tranches: null });
+  Object.assign(o, { echeance: ajouterJours(m.date, 6), motif: 'Il passe devant son concurrent.' });
+  trace(m, o, 'eux', { texte: 'Nouvelle offre, au-dessus du concurrent', ...resumer(o) });
+}
 /** Le club répond à notre contre-proposition : il accepte, fait un pas, ou se retire. */
 function jugerDemande(m, o) {
   if (o.type.startsWith('Prêt')) return jugerPretDemande(m, o);
+  if (o.enchere) return jugerEnchere(m, o);
   const j = m.joueurs.get(o.joueurId),
     c = m.clubs.get(o.clubId),
     d = o.voulu ?? { montant: o.demande, clauses: {}, revente: 0, versements: 1 },
     role = statutPour(m, j, c.id),
-    cout =
-      d.montant * facteurPaiement(d.versements, null) +
-      esperance(m, j, c.id, { bonus: d.clauses, revente: d.revente }, role),
+    cout = d.montant * facteurPaiement(d, null) + esperance(m, j, c.id, { bonus: d.clauses, revente: d.revente }, role),
     max = Math.min((o.max ??= Math.round(o.montant * 1.22)), disponible(c.fin) + o.reserve),
     /* il garde un peu de marge pour la suite, moins à chaque tour */
     pret = max * Math.min(1, 0.88 + 0.05 * o.tour),
@@ -303,7 +391,13 @@ function jugerDemande(m, o) {
     reserver(c.fin, d.montant);
     Object.assign(o, {
       ...{ montant: d.montant, clauses: d.clauses, bonus: total(d.clauses), revente: d.revente },
-      ...{ versements: d.versements, reserve: d.montant, statut: 'attente', accord: true },
+      ...{
+        versements: d.versements,
+        tranches: d.tranches ?? null,
+        reserve: d.montant,
+        statut: 'attente',
+        accord: true,
+      },
       ...{ echeance: ajouterJours(m.date, 6), motif: null },
     });
     trace(m, o, 'eux', { texte: 'Vos conditions sont acceptées', montant: d.montant });
@@ -339,6 +433,7 @@ function jugerDemande(m, o) {
   }
   Object.assign(o, {
     ...{ montant, clauses, bonus: total(clauses), revente, reserve: montant, statut: 'attente', accord: false },
+    tranches: null,
     ...{ echeance: ajouterJours(m.date, 6), motif: o.patience === 1 ? 'C’est sa dernière proposition.' : null },
   });
   trace(m, o, 'eux', {
@@ -355,7 +450,16 @@ export function refusReponse(m, id) {
   if (o.statut === 'acceptee' && o.sens === 'envoyee') return 'Le club est d’accord : reste à convaincre le joueur.';
   return ['attente', 'contre', 'suspendue'].includes(o.statut) ? null : 'Cette offre est close.';
 }
-/** `choix` : accepter, refuser, modifier, retirer, suspendre ou reprendre. */
+/** Pourquoi on ne peut pas faire monter ce club, ou null. */
+export function refusEnchere(m, id) {
+  const non = refusReponse(m, id),
+    o = m.dossiers.find((x) => x.id === id);
+  if (non) return non;
+  if (o.sens !== 'recue' || o.type !== 'Achat') return 'Seule une offre d’achat reçue peut monter.';
+  if (o.statut !== 'attente') return 'Le club n’a pas encore répondu.';
+  return rivalites.mieuxPlace(m, o) ? null : 'Aucun autre club ne propose davantage.';
+}
+/** `choix` : accepter, refuser, modifier, encherir, retirer, suspendre ou reprendre. */
 export function repondre(m, { id, choix, ...x }) {
   const o = m.dossiers.find((y) => y.id === id);
   if (o && choix === 'retirer' && actif(o)) {
@@ -363,6 +467,7 @@ export function repondre(m, { id, choix, ...x }) {
     o.statut = 'retiree';
     trace(m, o, 'nous', { texte: 'Retrait de la négociation' });
     if (o.etape === 'club') retenir(m, o);
+    if (o.sens === 'envoyee') rivalites.concurrentConclut(m, o);
     return;
   }
   const non = refusReponse(m, id);
@@ -381,11 +486,24 @@ export function repondre(m, { id, choix, ...x }) {
     if (!reserver(clubDe(m, o).fin, o.montant))
       throw new Error(recue ? 'Le club a dépensé son budget entre-temps.' : RAISONS.budget);
     Object.assign(o, { statut: o.avant ?? 'attente', reserve: o.montant, echeance: ajouterJours(m.date, 8) });
-    if (o.statut !== (recue ? 'attente' : 'contre')) o.reponseLe = delai(m, o);
+    if (o.statut !== (recue ? 'attente' : 'contre')) programmer(m, o);
     trace(m, o, 'nous', { texte: 'Discussion reprise' });
     return;
   }
   if (o.statut === 'suspendue') throw new Error('Reprenez d’abord la discussion.');
+  if (choix === 'encherir') {
+    const raison = refusEnchere(m, id);
+    if (raison) throw new Error(raison);
+    const rival = rivalites.mieuxPlace(m, o);
+    Object.assign(o, { enchere: { id: rival.id, montant: rival.montant }, encheres: (o.encheres ?? 0) + 1 });
+    Object.assign(o, { statut: 'contre', accord: false, echeance: ajouterJours(m.date, 10) });
+    programmer(m, o);
+    trace(m, o, 'nous', {
+      texte: `Nous signalons l’offre de ${m.clubs.get(rival.clubId).nom}`,
+      montant: rival.montant,
+    });
+    return;
+  }
   if (choix === 'refuser') {
     libererReserve(m, o);
     o.statut = 'refusee';
@@ -397,7 +515,7 @@ export function repondre(m, { id, choix, ...x }) {
       if (o.statut !== 'attente') throw new Error('Le club n’a pas encore répondu.');
       /* contre-proposition complète : le club extérieur répond dans les jours qui suivent */
       Object.assign(o, { demande: c.montant, voulu: c, statut: 'contre', accord: false, tour: o.tour + 1 });
-      o.reponseLe = delai(m, o);
+      programmer(m, o);
       o.echeance = ajouterJours(m.date, 10);
       trace(m, o, 'nous', { texte: 'Contre-proposition', ...resumer(c) });
       return;
@@ -412,7 +530,7 @@ export function repondre(m, { id, choix, ...x }) {
       reserve: c.montant,
       tour: o.statut === 'contre' ? o.tour + 1 : o.tour,
     });
-    o.reponseLe = delai(m, o);
+    programmer(m, o);
     o.echeance = ajouterJours(m.date, 10);
     trace(m, o, 'nous', resumer(o));
   } else if (choix === 'accepter') {
@@ -422,6 +540,8 @@ export function repondre(m, { id, choix, ...x }) {
     libererReserve(m, o);
     reserver(f, o.contre);
     Object.assign(o, { montant: o.contre, reserve: o.contre, statut: 'acceptee', etape: 'joueur' });
+    if (o.contreTranches) Object.assign(o, { tranches: o.contreTranches, versements: o.contreTranches.length });
+    else if (o.tranches && o.tranches.reduce((t, v) => t + v, 0) !== o.montant) o.tranches = null;
     if (o.contreClauses) Object.assign(o, { clauses: o.contreClauses, bonus: total(o.contreClauses) });
     if (o.optionDemandee) o.option = o.optionDemandee;
     o.echeance = ajouterJours(m.date, 10);
@@ -435,7 +555,7 @@ function vendre(m, o) {
   const j = m.joueurs.get(o.joueurId),
     c = m.clubs.get(o.clubId),
     statut = statutPour(m, j, c.id),
-    salaire = arrondirMontant(salaireAttendu(m, j, c.id) * 1.05),
+    salaire = arrondirMontant(salaireAttendu(m, j, c.id) * 1.15),
     avis = avisDuJoueur(m, j, c.id, { statut, salaire }),
     montant = o.montant;
   if (avis.reponse === 'non') {
@@ -449,7 +569,7 @@ function vendre(m, o) {
   const op = {
     ...{ id: `op-${o.id}`, type: 'achat', joueurId: j.id, de: m.moi, vers: c.id, montant, statut },
     ...{ salaire: avis.salaire ?? salaire, duree: ageDe(j, m.date) > 31 ? 2 : 4, reserve: o.reserve },
-    ...{ versements: o.versements ?? 1, bonus: bonusDe(o), revente: o.revente ?? 0 },
+    ...{ versements: o.versements ?? 1, tranches: o.tranches ?? null, bonus: bonusDe(o), revente: o.revente ?? 0 },
   };
   const refus = m.appliquer(op);
   if (refus.length) throw new Error(refus.map(dire).join(' '));
@@ -457,6 +577,13 @@ function vendre(m, o) {
   o.reserve = 0;
   o.statut = 'terminee';
   o.etape = 'arrive';
+  /* les autres clubs l'apprennent tout de suite */
+  for (const x of m.dossiers)
+    if (x !== o && x.sens === 'recue' && x.joueurId === j.id && actif(x)) {
+      libererReserve(m, x);
+      x.statut = 'expiree';
+      trace(m, x, 'eux', { texte: `Le joueur part à ${c.nom}` });
+    }
 }
 
 /** L'humain accepte une demande de prêt. */
@@ -577,7 +704,7 @@ export function contracter(m, { joueurId, offreId = null, ...x }) {
     op = {
       ...{ id: `op-${o.id}`, type: pret ? 'pret' : o.type === 'Libre' && !j.clubId ? 'libre' : 'achat', joueurId },
       ...{ de: j.clubId, vers: m.moi, montant: o.montant, salaire, duree, prime, primes, statut: s, clause },
-      ...{ versements: o.versements, bonus: bonusDe(o), revente: o.revente ?? 0 },
+      ...{ versements: o.versements, tranches: o.tranches ?? null, bonus: bonusDe(o), revente: o.revente ?? 0 },
       ...(pret
         ? {
             ...{ part: (o.part ?? 50) / 100, option: o.option || null, obligation: o.type === 'Prêt avec obligation' },
@@ -630,8 +757,8 @@ export function contracter(m, { joueurId, offreId = null, ...x }) {
 }
 
 /* ---------- Le temps ---------- */
-/** Chaque matin : réponses des clubs, offres périmées, puis clubs qui reviennent à la charge. */
-export function jour(m) {
+/** Offres périmées et réponses arrivées à échéance. */
+function traiter(m) {
   for (const o of m.dossiers) {
     if (!actif(o)) continue;
     const j = m.joueurs.get(o.joueurId),
@@ -639,11 +766,13 @@ export function jour(m) {
     if (o.echeance < m.date || parti || j.retraite) {
       libererReserve(m, o);
       if (o.etape === 'club') retenir(m, o);
+      if (o.sens === 'recue' && o.accord && o.type === 'Achat' && !parti) vie.venteManquee(m, o);
       o.statut = 'expiree';
       trace(m, o, 'eux', { texte: parti ? 'Le joueur a changé de club' : 'Délai dépassé' });
       continue;
     }
     if (o.statut === 'suspendue') continue;
+    if (o.reponseLe === m.date && o.reponseA && (m.heure ?? PREMIERE_HEURE) < o.reponseA) continue;
     if (o.reponseLe ? m.date < o.reponseLe : joursEntre(o.historique.at(-1).date, m.date) < 1) continue;
     if (o.sens === 'recue' && o.statut === 'contre') {
       jugerDemande(m, o);
@@ -657,22 +786,43 @@ export function jour(m) {
       } else if (a.reponse === 'contre') {
         Object.assign(o, {
           ...{ statut: 'contre', contre: a.contre, contreClauses: a.contreClauses ?? null },
+          contreTranches: a.contreTranches ?? null,
           ...{ optionDemandee: a.option ?? null, echeance: ajouterJours(m.date, 8) },
         });
         trace(m, o, 'eux', {
           texte: a.motif,
           montant: a.contre,
           ...(a.contreClauses ? { bonus: total(a.contreClauses) } : {}),
+          ...(a.contreTranches ? { versements: a.contreTranches.length, tranches: a.contreTranches } : {}),
         });
       } else {
         libererReserve(m, o);
         o.statut = 'refusee';
         trace(m, o, 'eux', { texte: a.motif });
         retenir(m, o, Boolean(a.rupture));
+        if (rivalites.concurrentConclut(m, o)) o.motif = `Il a signé à ${m.clubs.get(o.rival.clubId).nom}.`;
       }
       vie.reponse(m, o);
     }
   }
+}
+/**
+ * Avance d'un cran le dernier jour du marché. Rend faux quand la journée est finie. Les clubs qui surveillent un joueur
+ * à vendre peuvent encore se décider.
+ */
+export function avancerHeure(m) {
+  if (!dernierJour(m)) return false;
+  const h = heureSuivante(m.heure);
+  if (!h) return false;
+  m.heure = h;
+  traiter(m);
+  solliciter(m, h);
+  return true;
+}
+/** Chaque matin : réponses des clubs, offres périmées, puis clubs qui reviennent à la charge. */
+export function jour(m) {
+  m.heure = dernierJour(m) ? PREMIERE_HEURE : null;
+  traiter(m);
   relancer(m);
   const demande = m.moi && prets.solliciter(m);
   if (demande) recevoirPret(m, demande);

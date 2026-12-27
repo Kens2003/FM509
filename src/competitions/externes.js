@@ -4,6 +4,7 @@
  * n'attribue aucun joueur réel à ces clubs. Même identifiant, même saison : même effectif.
  */
 import { CODES_POSTES } from '../donnees/configuration/postes.js';
+import { postesJouables } from '../donnees/configuration/postesProches.js';
 import { estimerAttributs } from '../donnees/services/calculNiveau.js';
 import { estimerPotentiel } from '../donnees/services/calculPotentiel.js';
 import { calibrer, moyenne } from '../donnees/services/calculMoyenne.js';
@@ -259,7 +260,8 @@ export function effectifExterne(id, saison, dateJeu) {
       annee = Number(dateJeu.slice(0, 4)) - age;
     if (!CODES_POSTES.includes(poste)) throw new Error(poste);
     return {
-      ...{ id: jid, ...ident, clubId: id, poste, secondaires: [], notes, moy, fictif: true, taille, numero: k + 1 },
+      ...{ id: jid, ...ident, clubId: id, poste, notes, moy, fictif: true, taille, numero: k + 1 },
+      secondaires: postesJouables(jid, poste, [], notes),
       ...{ naissance: `${annee}-0${1 + (k % 6)}-${10 + (k % 18)}`, pied: poste === 'LB' || R() < 0.22 ? 'G' : 'D' },
       ...estimerPotentiel({ id: jid, niveau: moy, age, poste }),
     };

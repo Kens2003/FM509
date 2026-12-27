@@ -3,7 +3,6 @@
  * salariale (toujours recalculée depuis les contrats) et les engagements à venir. Aucun accès à la page.
  */
 import { BUDGET_REFERENCE } from '../donnees/configuration/references.js';
-import { ajouterJours } from '../donnees/services/calculAge.js';
 
 export const entier = (v) => {
   const n = Math.round(v);
@@ -53,36 +52,65 @@ export function reserver(f, montant) {
 export function liberer(f, montant) {
   f.engage = Math.max(0, f.engage - entier(montant));
 }
+/** Même jour, `n` années plus tard ; un 29 février devient un 28. */
+export const anniversaire = (date, n) =>
+  `${+date.slice(0, 4) + n}${n && date.slice(5) === '02-29' ? '-02-28' : date.slice(4)}`;
 /**
- * Paie un transfert en une ou plusieurs annuités. Les deux clubs bougent ensemble ; le vendeur réinvestit 75 % du
- * prix reçu.
+ * Échéancier d'un prix : parts égales, la première prend le reste des centimes, ou montants choisis. La somme vaut
+ * toujours exactement le prix convenu.
  */
-export function payer(acheteur, vendeur, montant, date, versements = 1) {
+export function echeancier(montant, versements = 1, tranches = null) {
+  const m = entier(montant);
+  if (tranches?.length) {
+    if (tranches.some((v) => !Number.isSafeInteger(v) || v < 0) || tranches.reduce((s, v) => s + v, 0) !== m)
+      throw new Error('La somme des échéances doit être égale au prix convenu.');
+    return [...tranches];
+  }
+  const part = Math.floor(m / versements);
+  return Array.from({ length: versements }, (_, k) => (k ? part : m - part * (versements - 1)));
+}
+/** Part d'une vente que la direction rend au recrutement, au moment où l'argent arrive. */
+const REINVESTI = 0.75;
+/**
+ * Paie un transfert en une ou plusieurs annuités, aux mêmes dates pour les deux clubs. L'acheteur engage tout le prix sur
+ * son budget ; le vendeur ne réinvestit que ce qu'il a vraiment reçu, donc une recette ne compte jamais deux fois.
+ */
+export function payer(acheteur, vendeur, montant, date, versements = 1, tranches = null) {
   const m = entier(montant);
   if (!m) return;
-  const part = Math.floor(m / versements);
   acheteur.budget -= m;
   acheteur.depense += m;
-  if (vendeur) {
-    vendeur.budget += Math.round(m * 0.75);
-    vendeur.encaisse += m;
-  }
-  for (let k = 0; k < versements; k++) {
-    const x = k ? part : m - part * (versements - 1);
+  if (vendeur) vendeur.encaisse += m;
+  for (const [k, x] of echeancier(m, versements, tranches).entries()) {
+    if (!x) continue;
     if (!k) {
       mouvement(acheteur, -x, 'Achats de joueurs');
-      if (vendeur) mouvement(vendeur, x, 'Ventes de joueurs');
+      if (!vendeur) continue;
+      mouvement(vendeur, x, 'Ventes de joueurs');
+      vendeur.budget += Math.round(x * REINVESTI);
       continue;
     }
-    const d = ajouterJours(date, 365 * k);
+    const d = anniversaire(date, k);
     acheteur.echeances.push([d, -x, 'Achats de joueurs']);
-    vendeur?.echeances.push([d, x, 'Ventes de joueurs']);
+    /* le dernier champ signale une recette pas encore rendue au budget ; il manque dans les anciennes sauvegardes */
+    vendeur?.echeances.push([d, x, 'Ventes de joueurs', 1]);
   }
 }
 export function echeancesDuJour(f, date) {
   if (!f.echeances.length) return;
-  for (const [, m, motif] of f.echeances.filter(([d]) => d <= date)) mouvement(f, m, motif);
+  for (const [, m, motif, aRendre] of f.echeances.filter(([d]) => d <= date)) {
+    mouvement(f, m, motif);
+    if (aRendre) f.budget += Math.round(m * REINVESTI);
+  }
   f.echeances = f.echeances.filter(([d]) => d > date);
+}
+/** Ce qu'il reste à payer et à recevoir jusqu'à une date, ou en tout. */
+export function engagements(f, jusque = null) {
+  const l = f.echeances.filter(([d]) => !jusque || d <= jusque);
+  return {
+    aPayer: -l.reduce((s, [, m]) => s + Math.min(0, m), 0),
+    aRecevoir: l.reduce((s, [, m]) => s + Math.max(0, m), 0),
+  };
 }
 /**
  * Clôture d'un mois : recettes, salaires et charges, puis rapprochement. Clôturer deux fois le même mois est sans
@@ -125,10 +153,14 @@ export function rejoindreDivision(f, masse) {
   }
   f.charges = entier(Math.max(0, f.revenus * 0.94 - masse));
 }
-/** Nouveau budget au 1er juillet, selon la caisse, les recettes et les compétitions jouées. */
-export function nouvelExercice(f, masse, prime = 0) {
+/**
+ * Nouveau budget au 1er juillet, selon la caisse, les recettes et les compétitions jouées. Les annuités déjà signées pour
+ * l'année qui vient sont mises de côté ; celles à recevoir n'entrent au budget que le jour où elles arrivent.
+ */
+export function nouvelExercice(f, masse, prime = 0, date = null) {
   if (prime) mouvement(f, prime, 'Primes de compétition');
-  const reste = Math.max(0, f.caisse - f.revenus * 0.08);
+  const du = date ? engagements(f, anniversaire(date, 1)).aPayer : 0,
+    reste = Math.max(0, f.caisse - du - f.revenus * 0.08);
   f.budget = entier(Math.max(f.revenus * 0.04, Math.min(reste * 0.7, f.budget * 0.35 + f.revenus * 0.22)));
   f.plafond = entier(Math.max(f.revenus * 0.52, Math.min(masse * 1.1, f.revenus * 0.8)));
   f.charges = entier(Math.max(0, f.revenus * 0.94 - masse));

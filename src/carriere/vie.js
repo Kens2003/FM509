@@ -5,6 +5,7 @@
 import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { classer } from '../saison/classement.js';
+import { engagements } from './finances.js';
 import { ageDe } from './joueurs.js';
 
 const MAX_MESSAGES = 160,
@@ -153,6 +154,23 @@ export const pretDemande = (m, o) => {
     ],
   });
 };
+/** Une vente promise ne se fait pas : si l'argent était attendu, la direction et le directeur sportif le disent. */
+export function venteManquee(m, o) {
+  const j = m.joueurs.get(o.joueurId),
+    f = m.clubs.get(m.moi).fin,
+    { aPayer } = engagements(f, ajouterJours(m.date, 365)),
+    manque = aPayer - f.caisse;
+  return poster(m, {
+    ...{ type: 'direction', de: 'Directeur sportif', objet: `La vente de ${j.nom} ne se fera pas`, lien: 'finances' },
+    ...(manque > 0 ? { important: true, ...evenement('offre', 'info') } : {}),
+    corps: [
+      `L’accord avec [[c:${o.clubId}]] pour [[j:${j.id}]] n’a pas été conclu à temps. Les ${euros(o.montant)} prévus n’arriveront pas.`,
+      manque > 0
+        ? `Le président est prévenu : il reste ${euros(aPayer)} à payer dans l’année pour ${euros(f.caisse)} en caisse. Il faudra vendre, ou acheter moins.`
+        : `La caisse couvre les paiements déjà promis : ${euros(f.caisse)}, pour ${euros(aPayer)} à payer dans l’année.`,
+    ],
+  });
+}
 export const reponse = (m, o) => {
   const j = m.joueurs.get(o.joueurId),
     t = {
@@ -170,7 +188,21 @@ export const reponse = (m, o) => {
 };
 
 /* ---------- Clubs et entraîneurs ---------- */
-export function banc(m, c, quoi, { id, nom: qui, motif, examines = [], choisi = null }) {
+const minuscule = (t) => t[0].toLowerCase() + t.slice(1);
+/** Aucun candidat n'a dit oui : l'adjoint continue, et l'on sait pourquoi. */
+export function interimProlonge(m, c, refus) {
+  m.journal.push({ date: m.date, type: 'banc-interim', clubId: c.id, motif: refus[0]?.raison ?? null });
+  if (c.division !== 1 && c.ligue !== m.clubs.get(m.moi)?.ligue) return;
+  publier(m, {
+    ...{ categorie: 'Entraîneurs', clubs: [c.id], titre: `L’adjoint reste en place à ${c.nom}` },
+    resume: 'La direction n’a pas encore trouvé son entraîneur.',
+    corps: [
+      `L’intérim se poursuit à [[c:${c.id}]], au plus tard jusqu’au ${c.interim.jusque.split('-').reverse().join('/')}.`,
+      ...refus.slice(0, 3).map((x) => `[[e:${x.id}|${x.nom}]] a décliné : ${minuscule(x.raison)}.`),
+    ],
+  });
+}
+export function banc(m, c, quoi, { id, nom: qui, motif, examines = [], choisi = null, refus = [], mandat = null }) {
   const coach = id && qui ? `[[e:${id}|${qui}]]` : qui;
   m.journal.push({ date: m.date, type: `banc-${quoi}`, clubId: c.id, qui, motif: motif ?? null });
   if (c.division !== 1 && c.ligue !== m.clubs.get(m.moi)?.ligue) return;
@@ -183,6 +215,11 @@ export function banc(m, c, quoi, { id, nom: qui, motif, examines = [], choisi = 
       quoi === 'depart'
         ? [
             `[[c:${c.id}]] ${qui ? `se sépare de ${coach}` : 'change d’entraîneur'}. En cause : ${motif}.`,
+            ...(mandat && mandat.v + mandat.n + mandat.d
+              ? [
+                  `Sous son mandat : ${mandat.v} victoire${mandat.v > 1 ? 's' : ''}, ${mandat.n} nul${mandat.n > 1 ? 's' : ''}, ${mandat.d} défaite${mandat.d > 1 ? 's' : ''}.`,
+                ]
+              : []),
             'Un adjoint assure l’intérim pendant que la direction compare plusieurs profils.',
           ]
         : [
@@ -190,6 +227,7 @@ export function banc(m, c, quoi, { id, nom: qui, motif, examines = [], choisi = 
             ...(examines.length
               ? [`Également étudiés : ${examines.map((x) => `[[e:${x.id}|${x.nom}]]`).join(', ')}.`]
               : []),
+            ...refus.slice(0, 2).map((x) => `[[e:${x.id}|${x.nom}]] a décliné : ${minuscule(x.raison)}.`),
           ],
   });
 }

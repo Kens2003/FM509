@@ -6,7 +6,15 @@
 import { ajouterJours } from '../donnees/services/calculAge.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { COUPES, FORMATS_EUROPE, SUPERCOUPES, decaler } from './formats.js';
-import { classerPhase, repartirJournees, tirerBarrages, tirerHuitiemes, tirerPhase, tirerTour } from './tirage.js';
+import {
+  classerPhase,
+  repartirJournees,
+  tirerBarrages,
+  tirerHuitiemes,
+  composerChapeaux,
+  tirerPhase,
+  tirerTour,
+} from './tirage.js';
 
 const couper = (l, n) => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, (i + 1) * n));
 
@@ -82,7 +90,7 @@ export function etape(e, { graine, saison, paysDe }) {
     dates = (l) => l.map((d) => decaler(d, e.annee));
   if (e.type === 'europe') {
     if (e.tour < 0) {
-      const chapeaux = couper(
+      const chapeaux = composerChapeaux(
           e.clubs.map((id) => ({ id, pays: paysDe(id) })),
           36 / f.chapeaux,
         ),

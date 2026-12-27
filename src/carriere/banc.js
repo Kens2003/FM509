@@ -6,6 +6,8 @@ import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { GRADES, creerCoach } from '../tactique/coach.js';
 import { forceClub } from './force.js';
+import * as affinites from './affinites.js';
+import * as climat from './climat.js';
 import * as confiance from './confiance.js';
 import { travailNeuf } from './entrainement.js';
 import { mouvement } from './finances.js';
@@ -462,7 +464,7 @@ export function separer(m, c, motif) {
   };
   /* un départ libère un peu le jeu : c'est tout ce que vaut l'effet de surprise */
   for (const j of m.effectif(c.id)) j.forme = Math.min(95, j.forme + 3);
-  vie.banc(m, c, 'depart', { id: ancien.id, nom, motif });
+  vie.banc(m, c, 'depart', { id: ancien.id, nom, motif, mandat: { v: s.v, n: s.n, d: s.d, debut: s.depuis } });
   if (c.ligue) proposer(m, c);
 }
 function inscrire(c, x) {
@@ -481,7 +483,7 @@ export function candidats(m, c, ancien) {
     R = generateur(m.graine, c.id, m.date, 'nomination'),
     pris = new Set([...m.clubs.values()].flatMap((x) => (x.interim?.candidats ?? []).slice(0, 1).map((y) => y.id))),
     l = libres(m)
-      .filter((p) => p.id !== ancien?.id && !recents.has(p.id) && !pris.has(p.id))
+      .filter((p) => p.id !== ancien?.id && !recents.has(p.id) && !pris.has(p.id) && !affinites.impossible(m, c, p))
       .map((p) => {
         const ecart = indice(p.grade) - vise,
           niveau = 10 - Math.abs(ecart) * (ecart > 0 ? 2.6 : 2.2),
@@ -525,13 +527,40 @@ export function candidats(m, c, ancien) {
             : 'Son expérience correspond au niveau du club',
   }));
 }
+/** Un adjoint tient le banc : jusqu'à l'été s'il ne reste que quelques mois, sinon le temps de trouver mieux. */
+function prolongerInterim(m, c, refus) {
+  const i = c.interim,
+    mois = +m.date.slice(5, 7);
+  i.essais = (i.essais ?? 0) + 1;
+  i.refus = [...(i.refus ?? []), ...refus].slice(-6);
+  i.jusque = mois >= 2 && mois <= 4 ? `${m.date.slice(0, 4)}-06-05` : ajouterJours(m.date, 9);
+  i.candidats = candidats(m, c, null).filter((x) => !i.refus.some((r) => r.id === x.id));
+  vie.interimProlonge(m, c, refus);
+}
 export function nommer(m, c) {
   /* un candidat a pu signer ailleurs entre-temps */
   const pris = new Set([...m.clubs.values()].map((x) => x.coach.id)),
     liste = c.interim?.candidats?.length ? c.interim.candidats : candidats(m, c, null),
-    choisi = liste.find((x) => !pris.has(x.id) && m.profils.has(x.id)) ?? candidats(m, c, null)[0];
+    refus = [];
+  let choisi = null;
+  for (const x of liste) {
+    if (pris.has(x.id) || !m.profils.has(x.id)) continue;
+    const r = affinites.repondre(m, c, m.profils.get(x.id));
+    if (r.oui) {
+      choisi = { ...x, atout: r.raison ?? x.atout };
+      break;
+    }
+    refus.push({ id: x.id, nom: x.nom, raison: r.raison });
+  }
+  /* deux recherches au plus ; ensuite, la direction prend le meilleur profil disponible, même moins prestigieux */
+  if (!choisi && (c.interim?.essais ?? 0) < 2 && c.interim) return prolongerInterim(m, c, refus);
+  choisi ??=
+    liste.find((x) => !pris.has(x.id) && m.profils.has(x.id) && !['A', 'A+'].includes(x.grade)) ??
+    candidats(m, c, null).find((x) => !['A', 'A+'].includes(x.grade)) ??
+    candidats(m, c, null)[0];
   c.interim = null;
   if (!choisi) return;
+  climat.relancer(c);
   const an = +m.date.slice(0, 4) + (m.date.slice(5) >= '05-01' ? 1 : 0);
   c.coach = { ...creerCoach(choisi.id, m.profils.get(choisi.id)), maitrise: 45 };
   c.siege = confiance.siegeNeuf(m.date);
@@ -539,8 +568,8 @@ export function nommer(m, c) {
   vie.banc(m, c, 'arrivee', {
     id: choisi.id,
     nom: choisi.nom,
-    examines: liste.filter((x) => x.id !== choisi.id),
-    choisi,
+    examines: liste.filter((x) => x.id !== choisi.id && !refus.some((r) => r.id === x.id)),
+    ...{ choisi, refus },
   });
 }
 /** Fin de saison : le grade suit les résultats, la culture du club évolue lentement, les saisons ratées s'ajoutent. */

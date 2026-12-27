@@ -104,6 +104,20 @@ function tableau(m, ligue) {
     force = [...m.divisions[ligue]].sort((a, b) => m.clubs.get(b).force - m.clubs.get(a).force || (a < b ? -1 : 1));
   return { cl, force, journees: e.nombreJournees };
 }
+/** Points par match habituels pour un club de ce rang. */
+const rythme = (attendu, n) => 2.1 - (1.2 * (attendu - 1)) / (n - 1);
+/** Championnat joué par l'entraîneur en place, sans les matchs de son prédécesseur. */
+function mandat(m, c, s) {
+  let points = 0,
+    joues = 0;
+  for (const x of m.saison.championnats.get(c.ligue).matchs) {
+    if (!x.score || x.date <= s.depuis || (x.dom !== c.id && x.ext !== c.id)) continue;
+    const [a, b] = x.dom === c.id ? x.score : [x.score[1], x.score[0]];
+    joues++;
+    points += a > b ? 3 : a === b ? 1 : 0;
+  }
+  return { points, joues };
+}
 const serie = (l, test) => {
   let n = 0;
   for (const x of [...l].reverse()) {
@@ -115,18 +129,33 @@ const serie = (l, test) => {
 /** Éléments du jugement : { cle, v } en points de confiance, et une phrase quand l'élément est notable. */
 export function elements(m, c, ctx = null) {
   const t = ctx?.tableaux.get(c.ligue) ?? tableau(m, c.ligue),
-    l = (ctx?.recents ?? recents(m)).get(c.id) ?? [],
+    s = siegeDe(m, c),
+    /* arrivé en cours de saison, il ne répond que de ses propres matchs */
+    miens = s.depuis > `${m.annee}-08-20`,
+    l = ((ctx?.recents ?? recents(m)).get(c.id) ?? []).filter((x) => x.date > s.depuis),
     n = t.cl.length,
     i = t.cl.findIndex((x) => x.clubId === c.id),
     { mj } = t.cl[i],
     attendu = t.force.indexOf(c.id) + 1,
-    s = siegeDe(m, c),
     humain = c.id === m.moi,
     r = [],
     dire = (cle, v, texte = null) => Math.abs(v) >= 0.5 && r.push({ cle, v, texte });
   /* le classement prend du poids au fil des journées */
   const ecart = attendu - (i + 1);
-  if (mj >= 4)
+  if (miens) {
+    const x = mandat(m, c, s),
+      gain = x.joues ? x.points / x.joues - rythme(attendu, n) : 0;
+    if (x.joues >= 4)
+      dire(
+        'classement',
+        borner(gain * 22, -26, 24) * Math.min(1, x.joues / 12),
+        gain > 0.35
+          ? 'L’équipe prend plus de points depuis son arrivée.'
+          : gain < -0.45
+            ? 'Les résultats ne décollent pas depuis son arrivée.'
+            : null,
+      );
+  } else if (mj >= 4)
     dire(
       'classement',
       borner((ecart / n) * 78, -36, 24) * Math.min(1, mj / 11),
@@ -140,7 +169,7 @@ export function elements(m, c, ctx = null) {
   const six = l.slice(-6);
   if (six.length >= 3) {
     const pts = six.reduce((x, y) => x + (y.a > y.b ? 3 : y.a === y.b ? 1 : 0), 0) / six.length,
-      habitude = 2.1 - (1.2 * (attendu - 1)) / (n - 1),
+      habitude = rythme(attendu, n),
       v = borner((pts - habitude) * 13, -17, 14);
     dire(
       'forme',
@@ -235,11 +264,16 @@ export function peser(m, c, ctx) {
       s[y.a > y.b ? 'v' : y.a < y.b ? 'd' : 'n']++;
   const joues = s.v + s.n + s.d,
     /* une situation très grave dispense d'attendre : longue série et confiance effondrée */
-    grave = s.confiance < d.seuil - 13 && x.perdus >= 5;
+    grave = s.confiance < d.seuil - 13 && x.perdus >= 5,
+    /* un entraîneur arrivé en cours de saison a droit à une vraie période d'essai ; deux renvois en un an, à la patience */
+    deja = (c.bancs ?? []).filter((b) => joursEntre(b.fin, m.date) < 300 && b.fin <= s.depuis).length,
+    essai = s.depuis > `${m.annee}-08-20` ? 95 + deja * 40 : 0,
+    installe = joursEntre(s.depuis, m.date) >= essai;
   return {
     ...{ s, d, x, joues, grave },
     fragile: s.confiance < d.seuil + 10,
     menace:
+      installe &&
       s.confiance < d.seuil &&
       joues >= d.matchs &&
       x.reste > 3 &&

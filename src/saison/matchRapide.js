@@ -200,6 +200,7 @@ export function jouerRapide(cle, equipes, regle = {}) {
       return {
         ...{ camp, coach: p.coach, formation: p.formation, consignes: { ...p.consignes }, banc: [...p.banc] },
         ...{ feuille: p.onze.map((x) => fiche(x.j, x.poste, 0)), changements: 0, fenetres: 0, derniere: null },
+        doute: p.doute ?? 0,
       };
     }),
     score = [0, 0],
@@ -320,7 +321,8 @@ export function jouerRapide(cle, equipes, regle = {}) {
           (finition(c) - finition(o)) / 2600,
         lambda =
           base[camp] *
-          Math.exp(REGLAGES.ecart * (L[camp].a - L[1 - camp].d)) *
+          /* un club en plein doute joue un peu sous son niveau, des deux côtés du terrain */
+          Math.exp(REGLAGES.ecart * (L[camp].a - t.doute - L[1 - camp].d + eux.doute)) *
           Math.sqrt(L[camp].sa / REF_ATTAQUE) *
           Math.pow(REF_DEFENSE / Math.max(4, L[1 - camp].sd), 0.7) *
           borner(style, 0.8, 1.25) *

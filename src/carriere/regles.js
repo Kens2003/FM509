@@ -7,6 +7,7 @@ import { joursEntre } from '../donnees/services/calculAge.js';
 import { ageDe } from './joueurs.js';
 import { plafondAutorise } from './budgets.js';
 import { disponible as budgetDisponible } from './finances.js';
+import { refusReglement } from './reglement.js';
 
 export const RAISONS = {
   deja: 'Cette opération a déjà été enregistrée.',
@@ -24,6 +25,12 @@ export const RAISONS = {
   montant: 'Le montant n’est pas valable.',
   duree: 'La durée doit aller de un à cinq ans.',
   contrat: 'Le contrat actuel court encore.',
+  pretsRecus: 'Le club accueille déjà le nombre maximal de joueurs prêtés.',
+  pretsDonnes: 'Le club prête déjà le nombre maximal de joueurs.',
+  pretsClub: 'Trois joueurs sont déjà prêtés entre ces deux clubs.',
+  mineur: 'Un joueur mineur ne peut pas changer de pays dans ces conditions.',
+  maillots: 'Il a déjà joué pour trois clubs cette saison.',
+  interdit: 'Les achats payants sont suspendus tant que la trésorerie est négative.',
   forfait: 'Il ne resterait pas assez de joueurs disponibles pour la prochaine rencontre.',
 };
 export const EFFECTIF_MIN = 18;
@@ -80,6 +87,7 @@ export function controler(op, monde) {
   }
   if ((j.clubId ?? null) !== (op.de ?? null)) return ['joueur'];
   if (op.vers === op.de) return ['club'];
+  r.push(...refusReglement(monde, op, j));
   if (j.pret) refuser('prete');
   if (!peutEnregistrer(monde.date, monde.marcheDe(op.vers), !op.de)) refuser('ferme');
   if (j.recrute && op.de && joursEntre(j.recrute, monde.date) < 120) refuser('periode');
