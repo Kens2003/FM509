@@ -434,6 +434,7 @@ input[type='range']::-moz-range-thumb {
     width: min(100%, 600px);
   }
   .volet-corps {
+    overflow: visible;
     max-height: none;
   }
 }
@@ -584,4 +585,403 @@ input[type='range']::-moz-range-thumb {
   fill: rgb(255 255 255 / 22%);
   stroke: #fff;
   stroke-dasharray: 1.4 1.2;
+}
+
+/* ---------- Consignes : aperçu, phases et choix illustrés ---------- */
+.lecture {
+  position: sticky;
+  top: -12px;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 126px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  margin: -12px -12px 12px;
+  padding: 12px;
+  background: var(--blanc);
+  box-shadow: 0 8px 14px -12px rgb(0 0 0 / 30%);
+}
+.lecture-terrain .apercu-terrain {
+  width: 100%;
+  margin: 0;
+}
+.lecture-texte {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+.volet-corps .signatures {
+  margin: 0 0 10px;
+}
+.segments.compact,
+.phases {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--r2);
+  background: var(--pale-2);
+}
+.segments.compact button,
+.phases button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 38px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  font-size: var(--t-petit);
+  font-weight: 640;
+  line-height: 1.15;
+  color: var(--texte-2);
+  transition:
+    background var(--vite),
+    color var(--vite);
+}
+.segments.compact button:hover,
+.phases button:hover {
+  color: var(--noir);
+}
+.segments.compact [aria-pressed='true'],
+.phases [aria-pressed='true'] {
+  background: var(--blanc);
+  color: var(--noir);
+  box-shadow: var(--o1);
+}
+.phases {
+  margin-bottom: 14px;
+}
+.phases button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+.phases i {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 5px;
+  border-radius: 6px;
+  background: var(--bord);
+  font-style: normal;
+  font-size: 0.7rem;
+}
+.phases [aria-pressed='true'] i {
+  background: var(--orange);
+  color: var(--noir);
+}
+.mesures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.mesures dt {
+  font-size: 0.7rem;
+  color: var(--texte-2);
+}
+.mesures dd {
+  margin: 0;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+}
+.avis-tactique {
+  margin-bottom: 16px;
+  display: grid;
+  gap: 5px;
+}
+.avis-tactique li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--pale);
+  font-size: var(--t-petit);
+  line-height: 1.35;
+}
+.avis-tactique li span:last-child {
+  color: var(--noir);
+}
+.consigne {
+  min-width: 0;
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+}
+.consigne legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  margin-bottom: 7px;
+  font-weight: 700;
+}
+.choix-consigne {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.choix-consigne label {
+  position: relative;
+  cursor: pointer;
+}
+.choix-consigne input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choix-consigne label > span {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  height: 100%;
+  padding: 5px 5px 7px;
+  border: 1px solid var(--bord);
+  border-radius: 10px;
+  background: var(--blanc);
+  text-align: center;
+  transition:
+    border-color var(--vite),
+    background var(--vite),
+    transform var(--vite) var(--elan);
+}
+.choix-consigne b {
+  font-size: 0.75rem;
+  font-weight: 620;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.choix-consigne label:hover > span {
+  border-color: var(--noir);
+  transform: translateY(-1px);
+}
+.choix-consigne input:checked + span {
+  border-color: var(--orange);
+  background: var(--orange-doux);
+  box-shadow: inset 0 0 0 1px var(--orange);
+}
+.choix-consigne input:focus-visible + span {
+  box-shadow: var(--focus);
+}
+.consigne .effet {
+  margin-top: 6px;
+  min-height: 2.6em;
+  color: var(--texte-2);
+  font-size: var(--t-petit);
+  line-height: 1.35;
+}
+.consigne .curseur {
+  margin: 4px 0 0;
+}
+.pied-consignes {
+  justify-content: space-between;
+}
+.schema {
+  width: 100%;
+  height: auto;
+  border-radius: 7px;
+  background: var(--pale-2);
+}
+.schema circle {
+  fill: var(--noir);
+}
+.schema .pale {
+  fill: #b9b3aa;
+}
+.schema .ballon {
+  fill: var(--orange);
+}
+.schema .eux {
+  fill: none;
+  stroke: var(--rouge);
+  stroke-width: 1.6;
+}
+.schema path {
+  fill: none;
+  stroke: #6c665e;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.schema .trait {
+  stroke: #b9b3aa;
+  stroke-width: 1;
+}
+.schema :is(.fort, .fort path) {
+  stroke: var(--orange);
+  stroke-width: 1.8;
+}
+.schema .course {
+  stroke-dasharray: 2.4 2;
+}
+.schema .ligne-def {
+  stroke: var(--rouge);
+  stroke-dasharray: 3 2;
+}
+.schema .zone {
+  fill: rgb(255 64 0 / 14%);
+  stroke: none;
+}
+.apercu-terrain .joueur {
+  transition: transform 260ms var(--elan);
+}
+.apercu-terrain .joueur circle {
+  fill: #fff;
+  stroke: rgb(0 0 0 / 40%);
+  stroke-width: 0.4;
+}
+.apercu-terrain .joueur text {
+  fill: var(--noir);
+  font-weight: 750;
+}
+.apercu-terrain .gardien circle {
+  fill: #ffd9a0;
+}
+.apercu-terrain path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.apercu-terrain .appui {
+  stroke: rgb(255 255 255 / 55%);
+  stroke-width: 0.6;
+}
+.apercu-terrain .course {
+  stroke: #ffe08a;
+  stroke-width: 0.9;
+  stroke-dasharray: 2 1.4;
+}
+.apercu-terrain .pressing {
+  stroke: #ff8a5c;
+  stroke-width: 1.1;
+}
+.apercu-terrain .direction {
+  stroke: rgb(255 255 255 / 75%);
+  stroke-width: 1.5;
+}
+.apercu-terrain .cote {
+  stroke: #fff;
+  stroke-width: 0.5;
+}
+.apercu-terrain .ligne-bloc {
+  stroke: rgb(255 255 255 / 60%);
+  stroke-width: 0.5;
+  stroke-dasharray: 1.6 1.4;
+}
+.apercu-terrain .couloir,
+.apercu-terrain .zone-pressing {
+  fill: var(--orange);
+}
+.apercu-terrain .zone-couverture {
+  fill: rgb(255 255 255 / 12%);
+}
+.apercu-terrain .fantome-place {
+  fill: rgb(255 64 0 / 30%);
+  stroke: var(--orange);
+  stroke-width: 0.7;
+}
+.apercu-terrain .lien-fantome {
+  stroke: var(--orange);
+  stroke-width: 0.6;
+}
+.resume-tactique {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 5px 0 3px;
+}
+.mes-tactiques .apercu-terrain {
+  flex: none;
+  align-self: start;
+}
+.grille-formations small {
+  color: var(--texte-2);
+  font-size: 0.7rem;
+}
+.fiche-formation {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: var(--r2);
+  background: var(--pale);
+}
+.fiche-formation h3 {
+  margin: 0;
+  padding: 0;
+}
+.fiche-formation p {
+  margin-top: 5px;
+}
+.deux-visages {
+  display: flex;
+  gap: 10px;
+}
+.deux-visages figure {
+  margin: 0;
+  width: 92px;
+  text-align: center;
+}
+.deux-visages .apercu-terrain {
+  width: 100%;
+  margin: 0;
+}
+.deux-visages :is(small, b) {
+  display: block;
+  font-size: 0.75rem;
+}
+@media (max-width: 520px) {
+  .choix-consigne {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .phases i {
+    display: none;
+  }
+  .phases button {
+    padding: 4px;
+    font-size: 0.75rem;
+  }
+  .lecture {
+    top: 56px;
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  .fiche-formation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.consignes-direct {
+  margin: 10px 0;
+}
+.consignes-direct summary {
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 680;
+}
+.consignes-direct .rang {
+  flex-wrap: nowrap;
+  max-width: 240px;
+}
+.consignes-direct .apercu-terrain {
+  width: 100%;
+  margin: 0;
+}
+.consignes-direct fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.consignes-direct legend {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.apercu-terrain .direction.fantome {
+  stroke: var(--orange);
+  stroke-width: 1.1;
 }

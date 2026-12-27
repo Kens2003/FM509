@@ -4,10 +4,10 @@
  * Place = { zone: 'xi' | 'banc', i } ; `banc` contient tous les autres joueurs disponibles.
  */
 import { FORMATIONS, LIGNES_POSTES } from './formations.js';
-import { AXES, consignesDe } from '../../tactique/styles.js';
+import { AXES, AXES_FINS, NEUTRES, consignesDe } from '../../tactique/styles.js';
 
-/** Neuf axes de 0 à 100 ; le style affiché en est déduit, il n'est jamais enregistré. */
-export const CONSIGNES = consignesDe('equilibre', 'blocMedian');
+/** Axes de 0 à 100 ; le style affiché en est déduit, il n'est jamais enregistré. Les réglages fins partent de 50. */
+export const CONSIGNES = { ...consignesDe('equilibre', 'blocMedian'), ...NEUTRES };
 /** Points de départ proposés : un style avec le ballon et un style sans le ballon. */
 export const STYLES = {
   equilibre: { nom: 'Équilibré', effet: 'Aucun excès : l’équipe s’adapte au match.', r: ['equilibre', 'blocMedian'] },
@@ -21,47 +21,16 @@ export const STYLES = {
   ailes: { nom: 'Ailes', effet: 'Écarter le jeu et centrer souvent.', r: ['ailes', 'medianActif'] },
   direct: { nom: 'Jeu direct', effet: 'Atteindre vite les attaquants.', r: ['direct', 'medianCompact'] },
 };
-/** [axe, nom, à gauche, à droite, ce que cela coûte ou apporte]. */
-export const REGLAGES = {
-  attaque: [
-    [
-      'verticalite',
-      'Direction du jeu',
-      'Patient',
-      'Vers l’avant',
-      'Vers l’avant : plus d’occasions, plus de ballons perdus.',
-    ],
-    ['tempo', 'Rythme', 'Posé', 'Élevé', 'Élevé : l’adversaire se replace moins bien, vos joueurs aussi.'],
-    ['largeur', 'Largeur', 'Resserré', 'Sur les ailes', 'Large : l’axe est moins occupé à la perte.'],
-    ['centres', 'Centres', 'Rares', 'Fréquents', 'Utile avec un buteur fort de la tête.'],
-    [
-      'soutien',
-      'Soutien au porteur',
-      'Peu d’appuis',
-      'Solutions courtes',
-      'Proche : passes plus sûres, moins de joueurs devant.',
-    ],
-  ],
-  defense: [
-    ['hauteur', 'Ligne défensive', 'Basse', 'Haute', 'Haute : de l’espace s’ouvre derrière vos défenseurs.'],
-    ['pression', 'Pressing', 'Attendre', 'Harceler', 'Fort : deux joueurs sortent sur le porteur et se fatiguent.'],
-    ['reaction', 'À la perte', 'Se replacer', 'Chasser aussitôt', 'Chasser : récupération haute ou contre subi.'],
-    [
-      'compacite',
-      'Écart entre les lignes',
-      'Espacées',
-      'Serrées',
-      'Serrées : l’axe est fermé, les côtés sont plus libres.',
-    ],
-  ],
-};
 export const appliquerStyle = (style) => consignesDe(...STYLES[style].r);
-/** Anciennes consignes (rythme, pressing, risque…) → neuf axes, sans perdre l'intention. */
+/**
+ * Consignes de toute époque → axes actuels, sans perdre l'intention : un ancien 65 reste 65, un réglage fin absent vaut
+ * 50 (aucun effet), et le tout premier format (rythme, pressing, risque…) est traduit.
+ */
 export function lireConsignes(c) {
   if (!c) return { ...CONSIGNES };
   if (AXES.some((a) => Number.isFinite(c[a]) && a !== 'largeur' && a !== 'hauteur'))
-    return Object.fromEntries(AXES.map((a) => [a, borner(c[a] ?? CONSIGNES[a])]));
-  const depart = STYLES[c.style] ? appliquerStyle(c.style) : { ...CONSIGNES },
+    return Object.fromEntries([...AXES, ...AXES_FINS].map((a) => [a, borner(c[a] ?? CONSIGNES[a])]));
+  const depart = STYLES[c.style] ? { ...NEUTRES, ...appliquerStyle(c.style) } : { ...CONSIGNES },
     { rythme = 50, pressing = 50, risque = 50, largeur = depart.largeur, hauteur = depart.hauteur } = c;
   if (STYLES[c.style]) return depart;
   return Object.fromEntries(

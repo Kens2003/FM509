@@ -18,6 +18,11 @@ import {
 import { FORMATIONS, POSTES } from '../tactique/formations.js';
 import * as C from '../tactique/composition.js';
 import { styleAttaque, styleDefense } from '../../tactique/styles.js';
+import { PHASES, axeDe, choixDe, estFin } from '../../tactique/consignes.js';
+import { avisTactique } from '../../tactique/lecture.js';
+import { ATTRIBUTS } from '../../donnees/configuration/attributs.js';
+import { schema } from '../tactique/schemas.js';
+import { VUES, apercu, chiffres } from '../tactique/apercu.js';
 
 const VOLETS = [
   ['banc', 'Banc'],
@@ -40,6 +45,28 @@ export const pointsFormation = (nom, compo, s) =>
   }));
 const valeurDe = (j) => (j.niveau ?? Math.log10(j.valeur || 1) * 10) + (j.condition ?? 80) / 4;
 let annulations = { source: null, pile: [] };
+/** Ce que l'on regarde dans les consignes ; gardé d'une visite à l'autre, jamais enregistré. */
+const regard = { phase: 'construction', vue: 'avec', fins: false };
+const NOMS_ATTRIBUTS = Object.assign({}, ...Object.values(ATTRIBUTS));
+/** Joueur tel que la lecture tactique le demande : ses notes affichées, rien d'autre. */
+const lisible = (j) => {
+  if (!j) return null;
+  const notes = Object.assign({}, ...Object.values(j.attributs ?? {}));
+  return { nom: j.court || j.nom, q: (k) => notes[NOMS_ATTRIBUTS[k]] ?? null };
+};
+const TONS = { bon: 'faCheck', moyen: 'faCircleInfo', mauvais: 'faTriangleExclamation' };
+
+/** Les trois consignes les plus marquées d'une tactique, pour la reconnaître d'un coup d'œil. */
+const resumer = (c) =>
+  PHASES.flatMap((p) => p.axes)
+    .map(([axe, nom, choix]) => ({
+      e: Math.abs(c[axe] - 50),
+      t: `${nom} : ${choix[choixDe(axe, c[axe])][1].toLowerCase()}`,
+    }))
+    .filter((x) => x.e >= 15)
+    .sort((a, b) => b.e - a.e)
+    .slice(0, 3)
+    .map((x) => x.t);
 
 /** Onze meilleur choix disponible, utilisé aussi avant un match. */
 export const compositionRapide = (s, compo) => {
@@ -180,13 +207,54 @@ export function tactique(ctx) {
     const [a, d] = [styleAttaque(compo.consignes), styleDefense(compo.consignes)];
     return h`<div class="signatures" aria-live="polite"><div><small>Avec le ballon</small><b>${a.nom}</b><span>${a.raisons.join(', ')}</span></div><div><small>Sans le ballon</small><b>${d.nom}</b><span>${d.raisons.join(', ')}</span></div></div>`;
   };
-  const curseurs = (l) =>
-    l.map(
-      ([k, n, a, b, effet]) =>
-        h`<label class="curseur ${k === 'pression' ? 'gradue' : ''}"><span>${n}<output>${compo.consignes[k]}</output></span><input type="range" min="0" max="100" step="5" name="${k}" data-a-change="consigne" value="${compo.consignes[k]}" aria-valuetext="${compo.consignes[k]} sur 100" style="--v:${compo.consignes[k]}%" /><small><span>${a}</span><span>${b}</span></small><em>${effet}</em></label>`,
-    );
-  const voletConsignes = () =>
-    h`${signatures()}<fieldset class="styles"><legend>Partir d’un style</legend>${Object.entries(C.STYLES).map(([k, x]) => h`<label title="${x.effet}"><input type="radio" name="style" value="${k}" data-a-change="style"${memes(compo.consignes, C.appliquerStyle(k)) ? brut(' checked') : ''} /><span><b>${x.nom}</b><small>${x.effet}</small></span></label>`)}</fieldset><h3>Avec le ballon</h3>${curseurs(C.REGLAGES.attaque)}<h3>Sans le ballon</h3>${curseurs(C.REGLAGES.defense)}${bouton('Réinitialiser', { action: 'consignesNeuves', icone: 'faRotateLeft', genre: 'discret' })}`;
+  /* ----- Consignes : quatre phases, des choix illustrés, et l'aperçu qui les suit ----- */
+  const consignesVisees = (axe, i) => ({ ...compo.consignes, [axe]: axeDe(axe)[2][i][0] });
+  const styleConnu = () => Object.keys(C.STYLES).some((k) => memes(compo.consignes, C.appliquerStyle(k)));
+  const carteAxe = ([axe, nom, choix]) => {
+    const v = compo.consignes[axe],
+      i = choixDe(axe, v);
+    return h`<fieldset class="consigne" data-axe="${axe}"><legend>${nom}${estFin(axe, v) && !styleConnu() && h` <span class="puce accent" title="Valeur réglée à la main, gardée telle quelle">Réglage fin : ${v}</span>`}</legend><div class="choix-consigne">${choix.map(
+      ([, n], k) =>
+        h`<label><input type="radio" name="${axe}" value="${k}" data-a-change="choixConsigne"${k === i ? brut(' checked') : ''} /><span>${schema(axe, k)}<b>${n}</b></span></label>`,
+    )}</div><p class="effet" data-defaut="${choix[i][2]}">${choix[i][2]}</p>${
+      regard.fins &&
+      h`<label class="curseur"><span>Valeur précise<output>${v}</output></span><input type="range" min="0" max="100" step="1" name="${axe}" data-a-change="consigne" value="${v}" aria-label="${nom}, valeur précise" aria-valuetext="${v} sur 100" style="--v:${v}%" /></label>`
+    }</fieldset>`;
+  };
+  const numeros = () => compo.xi.map((id) => de(id)?.numero ?? null);
+  const dessinApercu = (autre = null) =>
+    apercu(compo.formation, compo.consignes, { vue: regard.vue, autre, numeros: numeros() });
+  const voletConsignes = () => {
+    const phase = PHASES.find((p) => p.id === regard.phase),
+      avis = avisTactique(
+        compo.formation,
+        compo.consignes,
+        compo.xi.map((id) => lisible(de(id))),
+      ).slice(0, 5);
+    return h`<section class="lecture" aria-label="Comportement attendu"><div class="lecture-terrain">${dessinApercu()}</div><div class="lecture-texte"><div class="segments compact" role="group" aria-label="Moment du jeu">${VUES.map(([k, n]) => h`<button type="button" data-a="vueConsignes" data-id="${k}" aria-pressed="${String(k === regard.vue)}">${n}</button>`)}</div><dl class="mesures">${chiffres(compo.formation, compo.consignes, regard.vue).map(([k, x]) => h`<div><dt>${k}</dt><dd>${x}</dd></div>`)}</dl></div></section>${signatures()}<ul class="avis-tactique" aria-live="polite">${avis.map((a) => h`<li class="ton-${a.ton}">${icone(TONS[a.ton])}<span>${a.texte}</span></li>`)}</ul>
+    <fieldset class="styles"><legend>Partir d’un style</legend>${Object.entries(C.STYLES).map(([k, x]) => h`<label title="${x.effet}"><input type="radio" name="style" value="${k}" data-a-change="style"${memes(compo.consignes, C.appliquerStyle(k)) ? brut(' checked') : ''} /><span><b>${x.nom}</b><small>${x.effet}</small></span></label>`)}</fieldset>
+    <div class="phases" role="group" aria-label="Phase de jeu">${PHASES.map((p, i) => h`<button type="button" data-a="phaseConsignes" data-id="${p.id}" aria-pressed="${String(p === phase)}"><i>${i + 1}</i>${p.nom}</button>`)}</div>
+    <div class="axes">${phase.axes.map(carteAxe)}</div>
+    <div class="rang pied-consignes"><label class="case"><input type="checkbox" data-a-change="reglagesFins"${regard.fins ? brut(' checked') : ''} /><span>Réglages précis</span></label>${bouton('Réinitialiser', { action: 'consignesNeuves', icone: 'faRotateLeft', genre: 'discret' })}</div>`;
+  };
+  /** Survoler un choix montre où il déplacerait l'équipe, avant de le retenir. */
+  function comparer(e) {
+    const t = el.querySelector('.lecture-terrain');
+    if (!t) return;
+    const l = e?.target.closest?.('.choix-consigne label'),
+      boite = l?.closest('[data-axe]'),
+      i = l && +l.querySelector('input').value;
+    if (l && t.dataset.vise === `${boite.dataset.axe}:${i}`) return;
+    for (const p of el.querySelectorAll('.consigne .effet')) p.textContent = p.dataset.defaut;
+    if (!l) {
+      if (t.dataset.vise) t.innerHTML = dessinApercu();
+      delete t.dataset.vise;
+      return;
+    }
+    t.dataset.vise = `${boite.dataset.axe}:${i}`;
+    boite.querySelector('.effet').textContent = axeDe(boite.dataset.axe)[2][i][2];
+    t.innerHTML = dessinApercu(consignesVisees(boite.dataset.axe, i));
+  }
   const voletTireurs = () =>
     s.effectif().length
       ? h`${TIRS.map(([k, n]) => {
@@ -197,7 +265,7 @@ export function tactique(ctx) {
   const voletTactiques = () =>
     h`${bouton('Enregistrer cette tactique', { action: 'enregistrer', genre: 'fort', icone: 'faFloppyDisk' })}${
       s.tactiques.length
-        ? h`<ul class="mes-tactiques">${s.tactiques.map((t) => h`<li>${miniTerrain(pointsFormation(t.compo.formation), { titre: t.compo.formation })}<div><b>${t.nom}</b><small>${t.compo.formation} · ${styleAttaque(C.lireConsignes(t.compo.consignes)).nom}</small><small>Modifiée le ${date(t.modifieLe)}</small><div class="rang">${bouton('Charger', { action: 'charger', id: t.id, genre: 'petit' })}${boutonIcone('faFloppyDisk', 'Remplacer par la tactique actuelle', { action: 'remplacer', id: t.id })}${boutonIcone('faCopy', 'Dupliquer', { action: 'dupliquer', id: t.id })}${boutonIcone('faPen', 'Renommer', { action: 'renommer', id: t.id })}${boutonIcone('faTrash', 'Supprimer', { action: 'supprimer', id: t.id })}</div></div></li>`)}</ul>`
+        ? h`<ul class="mes-tactiques">${s.tactiques.map((t) => h`<li>${apercu(FORMATIONS[t.compo.formation] ? t.compo.formation : '4-3-3', C.lireConsignes(t.compo.consignes))}<div><b>${t.nom}</b><small>${t.compo.formation} · ${styleAttaque(C.lireConsignes(t.compo.consignes)).nom} · ${styleDefense(C.lireConsignes(t.compo.consignes)).nom}</small><span class="resume-tactique">${resumer(C.lireConsignes(t.compo.consignes)).map((x) => h`<span class="puce">${x}</span>`)}</span><small>Modifiée le ${date(t.modifieLe)}</small><div class="rang">${bouton('Charger', { action: 'charger', id: t.id, genre: 'petit' })}${boutonIcone('faFloppyDisk', 'Remplacer par la tactique actuelle', { action: 'remplacer', id: t.id })}${boutonIcone('faCopy', 'Dupliquer', { action: 'dupliquer', id: t.id })}${boutonIcone('faPen', 'Renommer', { action: 'renommer', id: t.id })}${boutonIcone('faTrash', 'Supprimer', { action: 'supprimer', id: t.id })}</div></div></li>`)}</ul>`
         : vide('faChessBoard', 'Aucune tactique enregistrée.')
     }`;
   function dessinerVolet() {
@@ -209,10 +277,17 @@ export function tactique(ctx) {
     v.scrollTop = y;
   }
   function dessiner() {
-    const f = document.activeElement?.dataset?.place;
+    const actif = document.activeElement,
+      f = actif?.dataset?.place,
+      /* un choix fait au clavier garde le focus, même si le panneau vient d'être redessiné */
+      champ = actif?.closest?.('.volet-corps') && actif.name ? [actif.name, actif.type] : null;
     dessinerTerrain();
     dessinerInfos();
     dessinerVolet();
+    if (champ)
+      el.querySelector(
+        `.volet-corps input[name="${champ[0]}"][type="${champ[1]}"]${champ[1] === 'radio' ? ':checked' : ''}`,
+      )?.focus({ preventScroll: true });
     if (f)
       el.querySelector(`.pion[data-place="${f}"], .place.libre[data-place="${f}"], .banc [data-place="${f}"]`)?.focus({
         preventScroll: true,
@@ -463,7 +538,23 @@ export function tactique(ctx) {
       const f = await choisirFormation(ctx, compo.formation);
       if (f && f !== compo.formation) changer(C.changerFormation(compo, f, de));
     },
-    style: (c) => changer({ ...compo, consignes: C.appliquerStyle(c.value) }),
+    /* un style règle ses neuf axes ; les réglages fins choisis par le manager restent */
+    style: (c) => changer({ ...compo, consignes: { ...compo.consignes, ...C.appliquerStyle(c.value) } }),
+    choixConsigne: (c) => changer({ ...compo, consignes: consignesVisees(c.name, +c.value) }),
+    vueConsignes: (b) => {
+      regard.vue = b.dataset.id;
+      dessinerVolet();
+      el.querySelector(`[data-a="vueConsignes"][data-id="${regard.vue}"]`)?.focus({ preventScroll: true });
+    },
+    phaseConsignes: (b) => {
+      regard.phase = b.dataset.id;
+      dessinerVolet();
+      el.querySelector(`[data-a="phaseConsignes"][data-id="${regard.phase}"]`)?.focus({ preventScroll: true });
+    },
+    reglagesFins: (c) => {
+      regard.fins = c.checked;
+      dessiner();
+    },
     consigne: (c) => changer({ ...compo, consignes: { ...compo.consignes, [c.name]: +c.value } }),
     consignesNeuves: () => changer({ ...compo, consignes: { ...C.CONSIGNES } }),
     ajoutTireur: (c) =>
@@ -574,6 +665,8 @@ export function tactique(ctx) {
       dessiner();
       ajuster();
       addEventListener('resize', ajuster);
+      el.addEventListener('pointerover', (e) => e.pointerType === 'mouse' && volet === 'consignes' && comparer(e));
+      el.addEventListener('pointerleave', () => volet === 'consignes' && comparer(null));
       el.addEventListener('pointerdown', sur.pointerdown);
       el.addEventListener('click', (e) => {
         const b = e.target.closest('[data-place]');
@@ -592,25 +685,48 @@ export function tactique(ctx) {
     },
   };
 }
+/** Ce que fait un système, avec et sans le ballon : ses deux visages, sa force et sa limite. */
+const ficheFormation = (nom) => {
+  const f = FORMATIONS[nom];
+  return h`<div class="deux-visages">${[
+    ['avec', 'Avec le ballon', f.formes[0]],
+    ['sans', 'Sans le ballon', f.formes[1]],
+  ].map(
+    ([vue, n, forme]) =>
+      h`<figure>${apercu(nom, C.CONSIGNES, { vue })}<figcaption><small>${n}</small><b>${forme}</b></figcaption></figure>`,
+  )}</div><div><h3>${nom}</h3><p>${f.resume}</p><p class="ton-bon">${icone('faCheck')} ${f.force}</p><p class="ton-moyen">${icone('faTriangleExclamation')} ${f.limite}</p></div>`;
+};
 async function choisirFormation(ctx, actuelle) {
   let choisie = null;
   const rendre = (t) => {
     const l = Object.entries(FORMATIONS).filter(([n]) =>
-        cle(n).replace(/-/g, '').includes(cle(t).replace(/[-\s]/g, '')),
+        [n, ...(FORMATIONS[n].aussi ?? [])].some((x) =>
+          cle(x).replace(/[-\s]/g, '').includes(cle(t).replace(/[-\s]/g, '')),
+        ),
       ),
       g = [...new Set(l.map(([, f]) => f.groupe))];
     return l.length
-      ? h`${g.map((n) => h`<h3>${n}</h3><div class="grille-formations">${l.filter(([, f]) => f.groupe === n).map(([k]) => h`<button type="button" data-formation="${k}" aria-pressed="${k === actuelle}">${miniTerrain(pointsFormation(k), { titre: '' })}<b>${k}</b></button>`)}</div>`)}`
+      ? h`${g.map((n) => h`<h3>${n}</h3><div class="grille-formations">${l.filter(([, f]) => f.groupe === n).map(([k]) => h`<button type="button" data-formation="${k}" aria-pressed="${k === actuelle}">${miniTerrain(pointsFormation(k), { titre: '' })}<b>${k}</b><small>${FORMATIONS[k].formes[0]} puis ${FORMATIONS[k].formes[1]}</small></button>`)}</div>`)}`
       : vide('faMagnifyingGlass', 'Aucune formation trouvée.');
   };
   await ctx.fenetre({
     titre: 'Choisir une formation',
     large: true,
     boutons: [],
-    corps: h`<label class="champ-ic">${icone('faMagnifyingGlass')}<input type="search" placeholder="4-3-3, 352…" aria-label="Rechercher une formation" autofocus autocomplete="off" /></label><div class="formations">${rendre('')}</div>`,
+    corps: h`<label class="champ-ic">${icone('faMagnifyingGlass')}<input type="search" placeholder="4-3-3, 352…" aria-label="Rechercher une formation" autofocus autocomplete="off" /></label><div class="fiche-formation" aria-live="polite">${ficheFormation(actuelle)}</div><div class="formations">${rendre('')}</div>`,
     monter(d, fermer) {
       const z = d.querySelector('.formations');
       d.querySelector('input').addEventListener('input', (e) => (z.innerHTML = rendre(e.target.value)));
+      const montrer = (e) => {
+        const b = e.target.closest('[data-formation]'),
+          f = d.querySelector('.fiche-formation');
+        if (b && f.dataset.nom !== b.dataset.formation) {
+          f.dataset.nom = b.dataset.formation;
+          f.innerHTML = ficheFormation(b.dataset.formation);
+        }
+      };
+      z.addEventListener('pointerover', montrer);
+      z.addEventListener('focusin', montrer);
       z.addEventListener('click', (e) => {
         const b = e.target.closest('[data-formation]');
         if (!b) return;
