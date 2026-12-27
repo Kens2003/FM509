@@ -368,11 +368,12 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: /^France/ }).click();
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
-      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: /^Continuer avec/ }).click();
       await p.getByLabel('Nom du manager').fill('Alex Test');
       await p.getByLabel('Âge').fill('40');
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
       await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
       for (const r of [...RUBRIQUES, 'club/C000096', 'competition/L00005', 'palmares']) {
         await aller(p, `#/carriere/${r}`);
@@ -400,11 +401,12 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: /^France/ }).click();
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
-      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: /^Continuer avec/ }).click();
       await p.getByLabel('Nom du manager').fill('Alex Test');
       await p.getByLabel('Âge').fill('40');
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
       await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
       const net = async (r) => {
         assert.doesNotMatch(await p.locator('#page').innerText(), /undefined|NaN|null|\[object/, r);
@@ -453,16 +455,24 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: /^France/ }).click();
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
-      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: /^Continuer avec/ }).click();
       await p.getByLabel('Nom du manager').fill('Alex Test');
       await p.getByLabel('Âge').fill('40');
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
       await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
       const continuer = p.locator('.btn.continuer'),
         calme = () => p.waitForFunction(() => !document.querySelector('.continuer.charge'));
       /* une conférence ou une offre retient le calendrier : on répond, puis on continue */
       const repondre = async () => {
+        /* les nouvelles des compétitions se lisent, puis se ferment */
+        const nouvelles = p.locator('dialog[open]:has(.nouvelle)');
+        await p.waitForTimeout(500);
+        if (await nouvelles.count()) {
+          await nouvelles.getByRole('button', { name: 'Fermer' }).last().click();
+          await nouvelles.waitFor({ state: 'detached' });
+        }
         const attente = p.locator('dialog.attente-decision');
         const retenu = await attente.waitFor({ timeout: 1500 }).then(
           () => true,
@@ -586,7 +596,8 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: 'Relever le défi' }).dblclick();
       await p.waitForFunction(() => location.hash === '#/carriere/quartier');
       await p.locator('.suivi-defi').waitFor();
-      assert.equal(await p.locator('dialog[open]').count(), 0, 'la fenêtre de préparation se ferme');
+      await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
+      await p.locator('dialog[open]').waitFor({ state: 'detached' });
       await aller(p, '#/carriere/tactique');
       await p.locator('.terrain-tactique').waitFor();
       assert.equal(await p.getByText('Composition incomplète').count(), 0, 'un onze est proposé à l’ouverture');
@@ -606,17 +617,71 @@ describe('parcours', { concurrency: 4 }, () => {
       assert.equal(await p.locator('.sauvegarde').count(), 1);
     }));
 
+  test('premier jour : club choisi, briefing, tutoriel repris après rechargement, tactique rendue', () =>
+    ouvrir('#/nouvelle', {}, async (p) => {
+      p.setDefaultTimeout(20000);
+      await p.getByRole('button', { name: /^France/ }).click();
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      const club = p.getByRole('button', { name: /Paris Saint-Germain/ }).first();
+      await club.click();
+      assert.equal(await club.getAttribute('aria-pressed'), 'true');
+      await p.getByText('Club sélectionné').first().waitFor();
+      await p.getByRole('button', { name: /^Continuer avec Paris/ }).click();
+      await p.getByLabel('Nom du manager').fill('Alex Test');
+      await p.getByLabel('Âge').fill('40');
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      const d = p.locator('dialog[open]');
+      await d.getByText('Formation', { exact: true }).first().click();
+      await d
+        .getByText(/conseill|recommand/i)
+        .first()
+        .waitFor();
+      await d.getByRole('button', { name: 'Commencer le tutoriel' }).click();
+      const aide = p.locator('.tuto-carte, .tutoriel').first();
+      await aide.waitFor();
+      const etape = await aide.locator('h2, h3, b').first().innerText();
+      await p.reload();
+      await aide.waitFor();
+      assert.equal(await aide.locator('h2, h3, b').first().innerText(), etape);
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
+      await aide
+        .getByRole('button', { name: /Quitter/ })
+        .first()
+        .click();
+      await aide.waitFor({ state: 'detached' });
+    }));
+
+  test('match test : pays, division, puis équipe', () =>
+    ouvrir('#/match-test', {}, async (p) => {
+      p.setDefaultTimeout(20000);
+      const camp = p.locator('.choix-equipe').first();
+      await camp.getByRole('button', { name: /Pays/ }).click();
+      await p
+        .getByRole('group', { name: 'Pays' })
+        .getByRole('button', { name: /Angleterre/ })
+        .click();
+      await p
+        .getByRole('group', { name: 'Division' })
+        .getByRole('button', { name: /Premier League/ })
+        .click();
+      await p.getByRole('group', { name: 'Équipe' }).getByRole('button', { name: 'Arsenal' }).click();
+      await camp.getByRole('button', { name: /Équipe\s*Arsenal/ }).waitFor();
+    }));
+
   test('négociation : offre avec bonus, pause, reprise, retrait, puis budget salarial', () =>
     ouvrir('#/nouvelle', {}, async (p) => {
       p.setDefaultTimeout(20000);
       await p.getByRole('button', { name: /^France/ }).click();
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
-      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: /^Continuer avec/ }).click();
       await p.getByLabel('Nom du manager').fill('Alex Test');
       await p.getByLabel('Âge').fill('40');
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
       await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
       await aller(p, '#/carriere/proposer/P00001582');
       await p.locator('[name=offreMontant]').fill('60000000');

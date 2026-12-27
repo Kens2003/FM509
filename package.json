@@ -16,6 +16,8 @@
     "analyser": "node outils/analyse.js",
     "saison": "node outils/saisonControle.js",
     "saisons": "node outils/saisonsControle.js",
+    "marche": "node outils/marche.js",
+    "comparer": "node outils/comparer.js",
     "affiches": "node outils/affiches.js",
     "data:import": "node outils/importation/importer.js",
     "data:update": "node outils/mise-a-jour/mettreAJour.js",

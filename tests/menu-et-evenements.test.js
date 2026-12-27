@@ -166,7 +166,7 @@ test('événements : trois niveaux, chacun une seule fois, et les anciens messag
   );
   assert.ok(!r.vus.includes('vieux') && r.vus.length === 5);
   for (const x of l) if (r.vus.includes(x.id)) x.evenement.vu = true;
-  assert.deepEqual(aMontrer(l, d), { fenetres: [], cartes: [], vus: [] });
+  assert.deepEqual(aMontrer(l, d), { fenetres: [], lectures: [], cartes: [], vus: [] });
 });
 
 test('un même fait n’est annoncé qu’une fois ; la carrière ne crie pas au loup', () => {
@@ -175,7 +175,9 @@ test('un même fait n’est annoncé qu’une fois ; la carrière ne crie pas au
   assert.ok(vie.poster(w, x));
   assert.equal(vie.poster(w, x), null);
   assert.equal(vie.poster(copie(w), x), null, 'même après une sauvegarde');
-  const grands = m.messages.filter((y) => y.evenement);
+  const grands = m.messages.filter((y) => y.evenement && y.evenement.niveau !== 'lecture'),
+    nouvelles = m.messages.filter((y) => y.evenement?.niveau === 'lecture');
+  assert.ok(nouvelles.length < 30, `${nouvelles.length} nouvelles des compétitions en trois mois`);
   assert.ok(grands.length < 25, `${grands.length} fenêtres en trois mois`);
-  for (const y of grands) assert.ok(['info', 'choix', 'bloquant'].includes(y.evenement.niveau));
+  for (const y of grands) assert.ok(['info', 'choix', 'bloquant', 'lecture'].includes(y.evenement.niveau));
 });

@@ -35,6 +35,7 @@ Un écran appelle `agir(action, donnees)`. `refus(action, donnees)` rend la rais
 | `evenementVu`                        | Marquer des grands événements comme montrés : `{ ids }`                                                                                             |
 | `embaucher`, `separer`               | Recruter un candidat du mois, se séparer d'un membre du staff : `{ id }`                                                                            |
 | `basculerBudget`, `demanderSalaires` | Déplacer une somme entre transferts et salaires, demander un effort à la direction : `{ montant }`                                                  |
+| `guide`                              | Avancement du tutoriel : `{ etat, etape, reussie }`, gardé dans `donnees.guide`                                                                     |
 | `ceremonie`, `passerCeremonie`       | Dévoiler l'étape suivante du Ballon d'or, ou afficher les résultats : `{ annee, etape }`                                                            |
 
 `ballonDor` rend les éditions du prix, la plus récente en premier : `{ annee, saison, etat, etape, nommes, devoiles, finalistes, laureat }`. Une place ou un nombre de points n'y figure qu'une fois dévoilé.
@@ -57,7 +58,13 @@ Une composition porte aussi `individuelles` (`{ joueurId: consigne }`, voir `src
 
 ## Grands événements
 
-Un message peut porter `evenement: { genre, niveau, vu }`. `info` montre une carte dans un coin, `choix` une fenêtre à laquelle on peut répondre plus tard, `bloquant` une fenêtre dont la réponse est attendue par le calendrier. Chaque événement se montre une fois, jamais pendant un match, et reste dans la messagerie. Un événement de plus de dix jours n'ouvre plus rien, sauf une décision bloquante. `cle` empêche d'annoncer deux fois le même fait. Un entretien avec la presse n'ouvre pas de fenêtre : la raison du blocage s'affiche près de « Continuer », avec un lien.
+Un message peut porter `evenement: { genre, niveau, vu }`. `info` montre une carte dans un coin, `choix` une fenêtre à laquelle on peut répondre plus tard, `bloquant` une fenêtre dont la réponse est attendue par le calendrier, `lecture` les nouvelles des compétitions, groupées et jamais devant une décision. Chaque événement se montre une fois, jamais pendant un match, et reste dans la messagerie. Un événement de plus de dix jours n'ouvre plus rien, sauf une décision bloquante. `cle` empêche d'annoncer deux fois le même fait. Un entretien avec la presse n'ouvre pas de fenêtre : la raison du blocage s'affiche près de « Continuer », avec un lien.
+
+## Premier jour
+
+`src/interface/accueil/briefing.js` présente le club, l'effectif et une formation conseillée. `tutoriel.js` guide en sept étapes ; l'aide se replace quand l'écran change, l'étape survit à un rechargement et la tactique essayée est rendue à la fin. Tout se retrouve dans « Aide et tutoriel ».
+
+`placesEurope` rend `{ clubId → { comp, acces, raison, provisoire } }` ; `composants/zones.js` y ajoute sigle et couleur. `mouvements` rend chaînes de transferts, dernières décisions et raisons des refus.
 
 ## Raccourcis
 

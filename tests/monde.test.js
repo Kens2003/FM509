@@ -183,6 +183,8 @@ test('le bilan s’ouvre en fin de saison et la suivante commence une seule fois
       ...{ manager: { nom: 'Alex Test', age: 30, nationalite: 'FRA' }, donnees: { monde: JSON.parse(r.bilan) } },
     },
     s = await SourceCarriere.ouvrir(sauvegarde, { ...donnees, catalogue: await cataloguer(donnees.base) });
+  /* une offre reçue ce jour-là passe avant le bilan */
+  for (let a = s.arret; a.type === 'offre'; a = s.arret) await s.agir('repondreOffre', { id: a.id, choix: 'refuser' });
   assert.equal(s.arret.type, 'saison');
   assert.ok(s.joueur(s.bilanSaison.joueurId));
   assert.ok(s.palmares.some((p) => p.comp === 'UCL' && p.saison === '2026-2027'));

@@ -97,9 +97,27 @@ L'intérêt d'un joueur est « inconnu » tant que personne ne l'a observé : ce
 
 Un club ne répond jamais au hasard : `src/carriere/negociations.js` compare l'offre, bonus et clauses compris, à ce que le joueur vaut pour lui. Chaque tour rapproche les positions, use la patience et peut finir par une rupture. Une discussion se met en pause, se reprend et se retire. Les clauses (buts, matchs, titres, pourcentage à la revente) sont payées quand le fait se produit, une seule fois. Le contrat du joueur se discute à part, avec statut, primes et clause libératoire.
 
+Un prix se paie en une, deux ou trois fois, à la date de signature puis aux anniversaires. Les parts sont égales ou choisies ; leur somme vaut exactement le prix, au centime. L'acheteur engage tout le prix sur son budget, sa caisse suit les échéances. Le vendeur ne réinvestit que l'argent reçu : une recette ne compte jamais deux fois. Un paiement tardif vaut un peu moins pour lui, et il peut exiger une première part plus forte.
+
+Un club répond le lendemain. Le dernier jour du marché avance d'une heure à la fois, puis d'une demi-heure à partir de 18 h, jusqu'à 23 h. Un joueur mis en vente avec un prix attire des clubs qui ont déjà l'accord de son agent ; on peut signaler l'offre de l'un à l'autre (`rivalites.js`) jusqu'à ce qu'un des deux renonce. Pour nos achats, un concurrent réel peut aussi se présenter. Une vente promise qui n'aboutit pas déclenche un message chiffré sur la caisse.
+
 Le budget des salaires est séparé de celui des transferts. On peut passer une somme de l'un à l'autre, ou demander un effort à la direction, avec une raison. Elle accorde tout, une partie, propose de vendre d'abord ou refuse, et vérifie six semaines plus tard ce que l'argent a permis. Elle ne promet jamais deux fois la même somme.
 
 Le directeur sportif peut négocier seul dans des limites fixées d'avance (mandats). Voir [les systèmes liés](systemes-lies.md).
+
+## Le marché des autres clubs
+
+`src/carriere/mercato.js` fait vivre le marché. Un club agit s'il a un besoin sportif, compare des cibles, puis bute ou non sur le prix, le salaire, l'intérêt du joueur ou le règlement. Sans argent, il cherche un prêt ou attend une vente. Un joueur important qui s'en va doit être remplacé : solution interne, achat, puis prêt. Ces suites se lisent dans Transferts, onglet Mouvements. Aucun quota de transferts n'existe dans le code.
+
+`reglement.js` limite les prêts (six dans chaque sens, trois entre deux clubs, sans compter les moins de 22 ans), protège les mineurs, verse les indemnités de formation et prive d'achats payants un club dont la caisse reste négative quatre mois.
+
+`npm run marche -- 509` joue un été et un hiver, puis compte achats, prêts, libres et montants par championnat et par sens. Au 27 décembre 2026, graine 509 : 348 achats, 166 prêts, 5,1 milliards d'euros, 188 clubs actifs sur 198. Avant la refonte : environ 79 achats et 600 M€.
+
+## Europe
+
+`europe.js` attribue les places d'après les classements, les vainqueurs de coupe et les deux pays aux meilleurs résultats de la saison. Chaque place garde sa raison ; elle est provisoire tant qu'une finale peut la changer. Les primes (`competitions/primes.js`) suivent les montants publiés pour la Ligue des champions ; celles des deux autres coupes sont des estimations. Les clubs hors des cinq pays vieillissent, vendent, forment et recrutent à chaque période.
+
+Les nouvelles des compétitions (`nouvelles.js`) se regroupent dans une seule fenêtre, jamais devant une décision, et restent dans la messagerie.
 
 ## Le Ballon d'or
 
@@ -138,6 +156,7 @@ Chaque lundi, la direction de chaque club revoit sa confiance (`src/carriere/con
 - Un départ demande au moins six à douze matchs, une confiance très basse et une alerte donnée deux à six semaines plus tôt. Seule une série d'au moins cinq défaites avec une confiance effondrée raccourcit ce délai. Deux défaites ne suffisent jamais.
 - Après un départ : un adjoint assure l'intérim cinq à seize jours, jusqu'à quatre entraîneurs libres sont comparés (niveau, idées, système adapté à l'effectif, caractère, salaire), puis un contrat de deux saisons est signé. La page du club garde les dix derniers passages.
 - Manager humain : message d'inquiétude, puis réunion qui bloque le calendrier (plan, temps, assumer, contester), échéance en points, et seulement ensuite un licenciement. La carrière continue sans club : trois candidatures à la fois, et une proposition au plus tard après quelques semaines.
+- Un entraîneur approché peut dire non (`affinites.js`) : clubs qu'il ne dirigera jamais, projet trop modeste, départ trop récent, pause, sélection en cours, club instable. Un nouvel entraîneur est jugé sur son mandat, pas sur les résultats de son prédécesseur.
 - Un défi en cours protège le poste. Le contrat du manager se discute en mars ; sans réponse, il est prolongé d'un an.
 - Contrôle du 27 décembre 2026 : 38 départs dans la saison de la graine 509, pour 198 clubs (27 avec l'ancienne règle).
 
@@ -159,7 +178,7 @@ Dans un championnat, l'onglet Pronostics rejoue trois cents fois le reste du cal
 
 ## Sauvegarde
 
-`donnees.monde` contient la saison en cours, l'état des joueurs et des clubs, les négociations, les messages et les archives. Une saison passée est réduite à ses classements, ses finales et ses statistiques, avec les noms du jour : une finale ne change pas quand un joueur part. Compter 2 à 5 Mo par carrière. `programme`, `travail`, `staff`, `clauses`, `memoires`, `pourparlers`, `recompenses`, `formation`, `mandats`, `demandes` et `accueils` sont facultatifs : une sauvegarde plus ancienne les reçoit à l'ouverture. Si le navigateur est plein, le jeu le dit et la partie continue : il faut alors exporter ou supprimer une carrière.
+`donnees.monde` contient la saison en cours, l'état des joueurs et des clubs, les négociations, les messages et les archives. Une saison passée est réduite à ses classements, ses finales et ses statistiques, avec les noms du jour : une finale ne change pas quand un joueur part. Compter 3,5 Mo la première saison et une dizaine après vingt ans : `menage.js` allège les vieilles archives, les transferts anciens et les joueurs retraités à chaque changement de saison. `programme`, `travail`, `staff`, `clauses`, `memoires`, `pourparlers`, `recompenses`, `formation`, `mandats`, `demandes`, `accueils`, `mercato`, `heure`, `courrier`, et pour un club `doute`, `aRemplacer`, `surveillance`, sont facultatifs : une sauvegarde plus ancienne les reçoit à l'ouverture. Si le navigateur est plein, le jeu le dit et la partie continue : il faut alors exporter ou supprimer une carrière.
 
 `habits` (écart avec les habitudes naturelles) et `apprend` (travail en cours) sont gardés par joueur, seulement s'ils existent.
 

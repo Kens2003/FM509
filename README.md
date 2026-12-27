@@ -21,6 +21,8 @@ Jeu de gestion de football, dans le navigateur. Projet à deux, chacun avec son 
 | Messagerie, interviews à choix multiples, palmarès et musée                                                                                  | Fonctionne                                                    |
 | Menu du joueur, consigne individuelle, remplacement prévu, échanges, fenêtres des grands événements, touche Espace                           | Fonctionne                                                    |
 | Centre de formation, mise à l'écart, temps de jeu, mandats au directeur sportif, demandes à la direction, pronostics, fiches des entraîneurs | Fonctionne                                                    |
+| Premier jour : briefing du directeur sportif, tutoriel interactif, formation conseillée                                                      | Fonctionne                                                    |
+| Zones européennes, nouvelles des compétitions, mouvements du marché, paiements étalés, enchères                                              | Fonctionne                                                    |
 | Chiffres de la saison par équipe et par joueur, résultat rapide animé, trophées de fin de saison                                             | Fonctionne                                                    |
 | Entraînement au choix, recrutement du staff, comptes mois par mois                                                                           | Fonctionne                                                    |
 
@@ -35,20 +37,22 @@ npm install
 npm run dev
 ```
 
-| Commande                                  | Effet                                                                                                             |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                             | Jeu en local, mis à jour à chaque modification                                                                    |
-| `npm test`                                | Vérifie que les matchs vont au bout et restent cohérents                                                          |
-| `npm run test:ecran`                      | Rejoue les parcours dans Chromium (`npx playwright install chromium` la première fois)                            |
-| `npm run saison`                          | Joue une saison entière sans écran (une quinzaine de secondes) et la raconte                                      |
-| `npm run saisons -- 4`                    | Joue quatre saisons de suite et écrit toute anomalie (une minute)                                                 |
-| `npm run affiches`                        | Joue quatorze affiches entre clubs : possession, tirs, passes, buts (`-- 5 systemes` compare les formations)      |
-| `npm run simuler -- 10`                   | Joue 10 matchs sans écran et affiche les moyennes                                                                 |
-| `npm run simuler -- 10 "PSG" "Marseille"` | Même chose entre deux clubs de la base                                                                            |
-| `npm run analyser -- 20`                  | Joue 20 matchs entre clubs et détaille tirs, buts, passes décisives et gestes (une minute)                        |
-| `npm run data:update`                     | Met à jour les effectifs ; les autres commandes `data:*` sont [décrites ici](docs/base-de-donnees/mise-a-jour.md) |
-| `npm run build`                           | Fabrique le site dans `dist/`                                                                                     |
-| `npm run format`                          | Remet le code en forme                                                                                            |
+| Commande                                  | Effet                                                                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                             | Jeu en local, mis à jour à chaque modification                                                                       |
+| `npm test`                                | Vérifie que les matchs vont au bout et restent cohérents                                                             |
+| `npm run test:ecran`                      | Rejoue les parcours dans Chromium (`npx playwright install chromium` la première fois)                               |
+| `npm run saison`                          | Joue une saison entière sans écran (une quinzaine de secondes) et la raconte                                         |
+| `npm run saisons -- 4`                    | Joue quatre saisons de suite et écrit toute anomalie (une minute)                                                    |
+| `npm run affiches`                        | Joue quatorze affiches entre clubs : possession, tirs, passes, buts (`-- 5 systemes` compare les formations)         |
+| `npm run marche -- 509`                   | Joue un été et un hiver de marché, puis compte achats, prêts et montants par championnat (une vingtaine de secondes) |
+| `npm run comparer -- 100 avant.json`      | Joue des séries de 100 matchs sur quatre affiches et garde graines, compositions et moyennes                         |
+| `npm run simuler -- 10`                   | Joue 10 matchs sans écran et affiche les moyennes                                                                    |
+| `npm run simuler -- 10 "PSG" "Marseille"` | Même chose entre deux clubs de la base                                                                               |
+| `npm run analyser -- 20`                  | Joue 20 matchs entre clubs et détaille tirs, buts, passes décisives et gestes (une minute)                           |
+| `npm run data:update`                     | Met à jour les effectifs ; les autres commandes `data:*` sont [décrites ici](docs/base-de-donnees/mise-a-jour.md)    |
+| `npm run build`                           | Fabrique le site dans `dist/`                                                                                        |
+| `npm run format`                          | Remet le code en forme                                                                                               |
 
 ## Organisation
 
