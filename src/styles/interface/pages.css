@@ -1080,6 +1080,17 @@ a.evt:hover {
   border-radius: 10px;
   background: var(--orange-doux);
 }
+.contre-motif {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--pale-2);
+}
+.fil-offre b {
+  overflow-wrap: anywhere;
+}
 
 /* ---------- Personnel, compétitions ---------- */
 .grille-staff {
@@ -2433,6 +2444,7 @@ section[id] {
 /* tant qu'un prêt n'a pas d'option ou qu'un pré-contrat est gratuit, les champs inutiles disparaissent */
 .formulaire[data-type='Libre'] .pour-somme,
 .formulaire[data-type]:not([data-type*='option'], [data-type*='obligation']) .pour-option,
+.formulaire[data-type]:not([data-type*='obligation']) .pour-obligation,
 .formulaire[data-type]:not([data-type='Achat']) .pour-achat {
   display: none;
 }

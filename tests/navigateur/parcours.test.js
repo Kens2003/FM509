@@ -582,6 +582,47 @@ describe('parcours', { concurrency: 4 }, () => {
       assert.equal(await p.locator('.sauvegarde').count(), 1);
     }));
 
+  test('négociation : offre avec bonus, pause, reprise, retrait, puis budget salarial', () =>
+    ouvrir('#/nouvelle', {}, async (p) => {
+      p.setDefaultTimeout(20000);
+      await p.getByRole('button', { name: /^France/ }).click();
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByLabel('Nom du manager').fill('Alex Test');
+      await p.getByLabel('Âge').fill('40');
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
+      await aller(p, '#/carriere/proposer/P00001582');
+      await p.locator('[name=offreMontant]').fill('60000000');
+      await p.getByText('Bonus et clauses').click();
+      await p.locator('[name=clause-buts]').fill('5000000');
+      await p.locator('[name=revente]').fill('99');
+      await p.getByRole('button', { name: 'Proposer', exact: true }).click();
+      await p.getByText('nombre entier de 0 à 40').waitFor();
+      await p.locator('[name=revente]').fill('10');
+      await p.getByRole('button', { name: 'Proposer', exact: true }).click();
+      await p.locator('dialog .btn.fort').dblclick();
+      await p.locator('.nego-tete').waitFor();
+      await p.getByText('après 15 buts marqués').first().waitFor();
+      assert.equal(await p.locator('.fil-offre li').count(), 1, 'un double appui n’envoie qu’une offre');
+      if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/offre.png`, fullPage: true });
+      await p.getByRole('button', { name: 'Mettre en pause' }).click();
+      await p.getByRole('button', { name: 'Reprendre la discussion' }).click();
+      await p.getByRole('button', { name: 'Se retirer' }).click();
+      await p.locator('dialog').getByRole('button', { name: 'Se retirer' }).click();
+      await p.getByRole('button', { name: 'Se retirer' }).waitFor({ state: 'detached' });
+      await aller(p, '#/carriere/finances');
+      await p.getByRole('button', { name: 'Transférer du budget' }).click();
+      await p.locator('[name=somme]').fill('1000000');
+      await p.locator('dialog').getByRole('button', { name: 'Valider' }).click();
+      await p.getByText(/ajoutés au budget salarial/).waitFor();
+      await p.setViewportSize({ width: 320, height: 720 });
+      if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/finances.png`, fullPage: true });
+      await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
+    }));
+
   test('base illisible : le jeu le dit et permet de réessayer', async () => {
     const contexte = await navigateur.newContext(),
       p = await contexte.newPage();

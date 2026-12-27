@@ -4,11 +4,12 @@
  * cachés : les écrans reçoivent une réponse et ses raisons. Montants en centimes. Aucun accès à la page.
  */
 import { joursEntre } from '../donnees/services/calculAge.js';
-import { generateur } from '../donnees/services/hasard.js';
+import { empreinte, generateur } from '../donnees/services/hasard.js';
 import { arrondirMontant } from '../donnees/services/calculValeur.js';
 import { FORMATIONS } from '../tactique/formations.js';
 import { VERS_BASE, familiarite } from '../tactique/onze.js';
 import { ageDe, salaireDe, statut, valeurDe } from './joueurs.js';
+import { equivalent } from './clauses.js';
 import { disponible } from './finances.js';
 
 const borner = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
@@ -71,13 +72,31 @@ const PHRASES = {
   competitions: 'les compétitions jouées',
   attaches: 'son attachement à son club',
 };
-/** Réponse du joueur, comparée à ce qu'il a en restant. { reponse: 'oui' | 'non' | 'contre', motif, salaire? } */
-export function avisDuJoueur(m, j, clubId, offre) {
-  const vise = interet(m, j, clubId, offre),
+/** Durée de contrat que le joueur préfère : un jeune veut pouvoir bouger, un trentenaire veut de la sécurité. */
+export function dureeVoulue(m, j) {
+  const age = ageDe(j, m.date);
+  return age >= 34 ? 1 : age >= 31 ? 2 : age >= 28 || age <= 20 ? 3 : 4;
+}
+/** Goûts qui ne se comptent pas en argent : durée et clause de départ. */
+function gouts(m, j, offre) {
+  let g = 0;
+  if (offre.duree) g -= Math.max(0, Math.abs(offre.duree - dureeVoulue(m, j)) - 1) * 1.6;
+  if (offre.clause)
+    g += offre.clause <= valeurDe(j, m.date) * 1.5 ? 2.5 : offre.clause <= valeurDe(j, m.date) * 3 ? 1 : 0;
+  return g;
+}
+/**
+ * Réponse du joueur, comparée à ce qu'il a en restant. { reponse: 'oui' | 'non' | 'contre', motif, salaire? } `offre` :
+ * { statut, salaire, duree?, prime?, primes?, clause? } ; les primes comptent pour ce qu'elles rapportent probablement.
+ */
+export function avisDuJoueur(m, j, clubId, proposee) {
+  const annuel = equivalent(j, { ...proposee, salaire: proposee.salaire ?? 0 }),
+    offre = proposee.salaire === undefined ? proposee : { ...proposee, salaire: annuel },
+    vise = interet(m, j, clubId, offre),
     reste = j.clubId ? interet(m, j, j.clubId) : null,
     /* sans club, il compare à une simple attente */
     seuil = reste ? reste.total : 36,
-    ecart = vise.total - seuil + (j.liste ? 6 : 0) + (ageDe(j, m.date) > 32 ? 3 : 0),
+    ecart = vise.total - seuil + (j.liste ? 6 : 0) + (ageDe(j, m.date) > 32 ? 3 : 0) + gouts(m, j, offre),
     pire = Object.keys(POIDS_INTERET)
       .map((k) => [k, (vise[k] - (reste?.[k] ?? 45)) * POIDS_INTERET[k]])
       .sort((a, b) => a[1] - b[1])[0][0],
@@ -106,28 +125,37 @@ export function salaireAttendu(m, j, clubId) {
 }
 
 /* ---------- Le vendeur ---------- */
-const IMPORTANCE = {
-  icone: 1.7,
-  pilier: 1.4,
-  titulaire: 1.2,
-  rotation: 1.02,
-  joker: 0.92,
-  profondeur: 0.85,
-  espoir: 1.15,
-  pari: 1,
-};
-/** Prix que le club attend : la valeur, le rôle, le coût d'un remplaçant et l'envie de vendre. */
+/** Caractère d'un club en affaires, fixe pour toute la carrière : de 0, arrangeant, à 1, très dur. */
+export const fermete = (m, clubId) => (empreinte(`${m.graine}|${clubId}|affaires`) % 1000) / 999;
+/**
+ * Prix que le club attend. La valeur n'est que le départ : s'y ajoutent le rôle du joueur, l'écart avec son remplaçant,
+ * son contrat, l'argent du club, son caractère, la fin de la période et une petite part d'humeur, stable sur un mois.
+ */
 export function prixDemande(m, j) {
-  const v = valeurDe(j, m.date),
+  const c = m.clubs.get(j.clubId),
     s = j.contrat?.statut ?? statutPour(m, j, j.clubId),
-    remplace = m.effectif(j.clubId).some((x) => x.id !== j.id && x.poste === j.poste && x.moy >= j.moy - 4),
-    f = (IMPORTANCE[s] ?? 1) * (remplace ? 1 : 1.12) * (j.liste ? 0.82 : 1);
-  return arrondirMontant(Math.max(10_000_000, v * f));
+    reste = j.contrat ? joursEntre(m.date, j.contrat.fin) / 365 : 0,
+    h = m.horizon(j.clubId);
+  let mieux = 40;
+  for (const x of m.effectif(j.clubId)) if (x.id !== j.id && x.poste === j.poste && x.moy > mieux) mieux = x.moy;
+  let f = 0.84 + statut(s).part * 0.6;
+  f *= 1 + borner(j.moy - mieux, -4, 9) * 0.016;
+  if (ageDe(j, m.date) <= 21 && ['espoir', 'rotation', 'titulaire', 'pilier'].includes(s)) f *= 1.12;
+  f *= reste < 1 ? 0.93 : reste > 3 ? 1.04 : 1;
+  f *= c.fin.caisse < 0 ? 0.88 : c.fin.caisse < c.fin.revenus * 0.08 ? 0.95 : 1.02;
+  if (h.ouvert && h.jours <= 6) f *= statut(s).part >= 0.6 ? 1.07 : 0.95;
+  f *= 0.95 + fermete(m, j.clubId) * 0.12;
+  f *= 0.98 + (empreinte(`${m.graine}|${j.id}|${m.date.slice(0, 7)}|humeur`) % 100) / 2500;
+  if (j.liste) f *= 0.82;
+  return arrondirMontant(Math.max(10_000_000, valeurDe(j, m.date) * f));
 }
+/** Un joueur que son club ne compte pas laisser partir demande un vrai effort. */
+export const prixDeVente = (m, j) =>
+  Math.round(prixDemande(m, j) * ((j.contrat?.statut ?? '') === 'icone' && !j.liste ? 1.22 : 1));
 /** `o` : { type, montant, bonus, acheteur, tour }. { reponse, contre?, motif } */
 export function avisDuVendeur(m, j, o) {
   const prix = prixDemande(m, j),
-    vaut = o.montant + (o.bonus ?? 0) * 0.5 + (o.apport ?? 0),
+    vaut = o.montant + (o.valeurBonus ?? 0) + (o.apport ?? 0),
     clause = j.contrat?.clause;
   if (j.poste === 'GK' && m.effectif(j.clubId).filter((x) => x.poste === 'GK').length <= 2)
     return { reponse: 'non', motif: 'Le club n’a pas assez de gardiens pour vendre.' };
@@ -138,18 +166,19 @@ export function avisDuVendeur(m, j, o) {
       utile = ['icone', 'pilier', 'titulaire'].includes(s) && !j.liste,
       frais = arrondirMontant(prix * 0.06);
     if (utile) return { reponse: 'non', motif: 'Le club compte sur lui cette saison.' };
-    if (o.type === 'Prêt avec obligation' && (o.option ?? 0) < prix * 0.9)
+    if (o.type === 'Prêt avec obligation' && (o.option ?? 0) < prix * (o.condition ? 1 : 0.9))
       return {
         reponse: o.tour >= 3 ? 'non' : 'contre',
         contre: frais,
         option: prix,
-        motif: 'L’obligation d’achat est trop basse.',
+        motif: o.condition
+          ? 'Avec une condition, le club veut le prix complet.'
+          : 'L’obligation d’achat est trop basse.',
       };
     if (vaut >= frais * 0.8) return { reponse: 'oui', motif: 'Le prêt convient au club.' };
     return { reponse: o.tour >= 3 ? 'non' : 'contre', contre: frais, motif: 'Le club demande une indemnité de prêt.' };
   }
-  const intransferable = (j.contrat?.statut ?? '') === 'icone' && !j.liste ? 1.25 : 1,
-    cible = prix * intransferable;
+  const cible = prixDeVente(m, j);
   if (vaut >= cible * 0.97) return { reponse: 'oui', motif: 'Le montant convient au club.' };
   if (vaut < cible * 0.45 || o.tour >= 3)
     return {
@@ -259,6 +288,13 @@ export function recruter(m, c, R, libresSeulement) {
               salaire,
               duree: ageDe(j, m.date) > 31 ? 1 + Math.floor(R() * 2) : 3 + Math.floor(R() * 3),
               statut: s,
+              ...(montant > 1_500_000_000
+                ? {
+                    versements: 1 + Math.floor(R() * 3),
+                    revente: ageDe(j, m.date) <= 22 && R() < 0.4 ? 10 : 0,
+                    bonus: R() < 0.3 ? { matchs: arrondirMontant(montant * 0.05) } : {},
+                  }
+                : {}),
             },
           },
           refus = m.appliquer(op);
@@ -325,12 +361,18 @@ function solliciter(m) {
   const enVente = l.filter((j) => j.liste);
   if (!l.length || R() > 0.07 + (enVente.length ? 0.14 : 0)) return;
   const j = enVente.length && R() < 0.7 ? enVente[Math.floor(R() * enVente.length)] : l[Math.floor(R() * l.length)];
-  if (m.dossiers.some((o) => o.joueurId === j.id && ['attente', 'contre', 'acceptee'].includes(o.statut))) return;
+  const encours = m.dossiers.filter(
+    (o) => o.joueurId === j.id && ['attente', 'contre', 'acceptee', 'suspendue'].includes(o.statut),
+  );
+  /* deux clubs au plus peuvent se disputer le même joueur */
+  if (encours.length > 1) return;
   const prix = prixDemande(m, j),
     clubs = [...m.clubs.values()].filter(
       (c) =>
         c.ligue &&
         c.id !== m.moi &&
+        encours[0]?.clubId !== c.id &&
+        !(m.memoires[`recue|${j.id}|${c.id}`] && joursEntre(m.memoires[`recue|${j.id}|${c.id}`].date, m.date) < 60) &&
         disponible(c.fin) >= prix * 0.8 &&
         Math.abs(c.niveau - j.moy) < 6 &&
         m.horizon(c.id).ouvert,

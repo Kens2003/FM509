@@ -16,6 +16,7 @@ import { classerPhase } from '../competitions/tirage.js';
 import { classer } from '../saison/classement.js';
 import { moyenne } from '../donnees/services/calculMoyenne.js';
 import { etatDefi, minutesJeune } from './defis.js';
+import * as clauses from './clauses.js';
 import * as J from './joueurs.js';
 import { statutPour } from './marche.js';
 import { nouvelExercice, rejoindreDivision } from './finances.js';
@@ -367,6 +368,9 @@ export function changerDeSaison(m) {
   archive.mouvements = mv;
   m.archives.push(archive);
   vie.finSaison(m, archive);
+  for (const [ligue, l] of Object.entries(finals))
+    if (m.base.championnats.get(ligue).niveau === 1) for (const c of clauses.titre(m, l[0])) vie.clausePayee(m, c);
+  clauses.finDeSaison(m);
   primes(m);
 
   for (const [ligue, l] of Object.entries(m.divisions)) {

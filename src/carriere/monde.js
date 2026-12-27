@@ -4,6 +4,7 @@
  * même suite. Aucun accès à la page.
  */
 import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
+import { VERSION_CALIBRAGE } from '../donnees/configuration/calibrage.js';
 import { moyennes } from '../donnees/services/calculMoyenne.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { espacer } from '../competitions/espacement.js';
@@ -14,7 +15,18 @@ import { formerJeune, ouvrirPhase } from './saisons.js';
 import { Saison } from '../saison/saison.js';
 import { creerCoach, preparer } from '../tactique/coach.js';
 import { forceClub } from './force.js';
-import { cloturerMois, creerFinances, echeancesDuJour, liberer, payer, recetteDuMatch, reserver } from './finances.js';
+import {
+  cloturerMois,
+  creerFinances,
+  echeancesDuJour,
+  liberer,
+  mouvement,
+  payer,
+  recetteDuMatch,
+  reserver,
+} from './finances.js';
+import { plafondAutorise } from './budgets.js';
+import * as clauses from './clauses.js';
 import * as J from './joueurs.js';
 import { jourDeMarche, statutPour } from './marche.js';
 import { prendreClub } from './defis.js';
@@ -79,6 +91,10 @@ export class Monde {
     this.programme = structuredClone(etat?.programme ?? null);
     this.travail = structuredClone(etat?.travail ?? entrainement.travailNeuf());
     this.staff = structuredClone(etat?.staff ?? null);
+    /* bonus promis, souvenirs des négociations et discussions de contrat : absents des anciennes sauvegardes */
+    this.clauses = structuredClone(etat?.clauses ?? []);
+    this.memoires = structuredClone(etat?.memoires ?? {});
+    this.pourparlers = structuredClone(etat?.pourparlers ?? {});
     this.ancienne = ancienne;
     this.fiches = new Map();
     this.peupler(contrats, etat);
@@ -98,11 +114,22 @@ export class Monde {
     this.depart = new Map();
     this.joueurs = new Map();
     this.debutMonde = etat?.debutMonde ?? this.date;
+    /* les notes et salaires de départ d'une carrière ne changent plus : une sauvegarde garde son calage */
+    this.calibrage = etat ? (etat.calibrage ?? 2) : VERSION_CALIBRAGE;
+    const ancien = this.calibrage < VERSION_CALIBRAGE;
     for (const id of this.base.editions.keys())
       for (const f of this.base.index.duChampionnat(id)) {
         if (!f.profilSportif.postePrincipal || !f.profilSportif.moyenne) continue;
         this.fiches.set(f.id, f);
-        this.depart.set(f.id, J.depuisBase(f, contrats.get(f.contratActuelId), this.debutMonde));
+        const c = contrats.get(f.contratActuelId);
+        if (!ancien) this.depart.set(f.id, J.depuisBase(f, c, this.debutMonde));
+        else {
+          const { fiche, salaire } = this.base.ficheAncienne(f.id, this.calibrage);
+          this.depart.set(
+            f.id,
+            J.depuisBase(fiche, c && { ...c, salaireHebdoEstime: salaire }, this.debutMonde, false),
+          );
+        }
       }
     /* effectifs fictifs des clubs extérieurs déjà rencontrés */
     this.externes = new Map(Object.entries(etat?.externes ?? {}));
@@ -339,7 +366,10 @@ export class Monde {
           paysDe: (id) => this.paysDuClub(id),
         });
       if (l) neuves.push(...this.saison.ajouter(l));
-      if (!fini && e.vainqueur) vie.sacre(this, e);
+      if (!fini && e.vainqueur) {
+        vie.sacre(this, e);
+        if (e.type !== 'barrage') for (const c of clauses.titre(this, e.vainqueur)) vie.clausePayee(this, c);
+      }
     }
     if (neuves.length) this.espacer();
     return neuves;
@@ -398,7 +428,10 @@ export class Monde {
     this.apresMatch(
       m,
       r.feuilles.map((l) =>
-        l.map((x) => ({ id: x.j.id, minutes: x.fin - x.debut, note: x.note, jaunes: x.jaunes, rouge: x.rouge })),
+        l.map((x) => ({
+          ...{ id: x.j.id, minutes: x.fin - x.debut, note: x.note, jaunes: x.jaunes, rouge: x.rouge },
+          ...{ buts: x.buts, passes: x.passesD },
+        })),
       ),
     );
     return r;
@@ -416,6 +449,7 @@ export class Monde {
       cr.equipes.map((e) =>
         e.joueurs.map((x) => ({
           ...{ id: x.id, minutes: (x.fin ?? 90) - x.debut, note: x.note, jaunes: x.jaunes, rouge: x.rouge },
+          ...{ buts: x.buts ?? 0, passes: x.passesD ?? 0 },
         })),
       ),
     );
@@ -434,6 +468,7 @@ export class Monde {
         const j = this.joueurs.get(x.id);
         if (!j) continue;
         J.apresMatch(j, m.date, x.minutes, x.note);
+        if (j.pret && x.minutes > 0) j.pret.joues = (j.pret.joues ?? 0) + 1;
         if (!j.comps.includes(m.comp)) j.comps.push(m.comp);
         if (x.jaunes && !x.rouge) this.avertir(j, m.comp);
         if (x.rouge)
@@ -443,6 +478,7 @@ export class Monde {
           if (club === this.moi) vie.blessure(this, j, b);
         }
       }
+      for (const c of clauses.apresMatch(this, club, feuilles[camp])) vie.clausePayee(this, c);
       if (club === this.moi)
         this.clubs.get(club).coach.maitrise = Math.min(
           95,
@@ -532,7 +568,8 @@ export class Monde {
       if (j.pret.fin >= this.date) continue;
       const { option, obligation } = j.pret,
         chez = j.clubId;
-      if (obligation && option) {
+      /* une obligation conditionnelle ne vaut que si le joueur a assez joué */
+      if (obligation && option && (j.pret.joues ?? 0) >= (j.pret.condition ?? 0)) {
         const p = j.proprietaireId;
         this.rendre(j);
         const refus = this.appliquer({
@@ -649,8 +686,14 @@ export class Monde {
     if (op.type === 'prolongation') {
       Object.assign(j.contrat, { salaire: op.salaire, fin: `${an + op.duree - 1}-06-30`, debut: this.date });
       Object.assign(j.contrat, { prime: op.prime ?? j.contrat.prime ?? 0, statut: op.statut ?? j.contrat.statut });
+      if (op.primes) j.contrat.primes = op.primes;
+      if (op.clause !== undefined) j.contrat.clause = op.clause;
+      this.signer(a, op);
       return [];
     }
+    if (de)
+      for (const c of clauses.departDuJoueur(this, j.id, de, op.type === 'pret' ? -1 : (op.montant ?? 0)))
+        vie.clausePayee(this, c);
     if (op.montant) payer(a.fin, v?.fin, op.montant, this.date, op.versements ?? 1);
     this.deplacer(j, op.vers);
     j.liste = false;
@@ -661,6 +704,7 @@ export class Monde {
       j.pret = {
         ...{ fin: op.finPret ?? this.finSaison(), part: Math.round((1 - (op.part ?? 0.5)) * 100) },
         ...{ option: op.option ?? null, obligation: Boolean(op.obligation), rappel: Boolean(op.rappel) },
+        ...(op.condition ? { condition: op.condition, joues: 0 } : {}),
       };
       if (j.contrat) j.contrat.statut = op.statut ?? j.contrat.statut;
       this.listePrets = null;
@@ -669,7 +713,10 @@ export class Monde {
       j.contrat = {
         ...{ debut: this.date, fin: `${an + (op.duree ?? 3) - 1}-06-30`, salaire: op.salaire, prime: op.prime ?? 0 },
         ...{ clause: op.clause ?? null, statut: op.statut ?? statutPour(this, j, op.vers) },
+        ...(op.primes && Object.keys(op.primes).length ? { primes: op.primes } : {}),
       };
+      this.signer(a, op);
+      clauses.inscrire(this, op, de);
     }
     this.consigner({
       ...{ joueurId: j.id, de, vers: op.vers, montant: op.montant ?? 0 },
@@ -680,12 +727,21 @@ export class Monde {
     vie.transfert(this, j, de, op);
     return [];
   }
+  /** Prime de signature : prise sur le budget de transfert et payée tout de suite. */
+  signer(club, op) {
+    const v = op.primes?.signature;
+    if (!v) return;
+    club.fin.budget -= v;
+    club.fin.depense += v;
+    mouvement(club.fin, -v, 'Primes des joueurs');
+  }
   /** Accord signé hors période : l'arrivée attend l'ouverture, et l'argent reste réservé. */
   differer(op, date) {
     if (this.futurs.some((f) => f.joueurId === op.joueurId)) return ['periode'];
-    if (this.masseLe(op.vers, date) + (op.salaire ?? 0) > this.clubs.get(op.vers).fin.plafond) return ['salaire'];
-    if (op.montant && !reserver(this.clubs.get(op.vers).fin, op.montant)) return ['budget'];
-    this.futurs.push({ ...op, reserve: op.montant ?? 0, arrivee: date });
+    if (this.masseLe(op.vers, date) + (op.salaire ?? 0) > plafondAutorise(this, op.vers)) return ['salaire'];
+    const reserve = (op.montant ?? 0) + (op.primes?.signature ?? 0);
+    if (reserve && !reserver(this.clubs.get(op.vers).fin, reserve)) return ['budget'];
+    this.futurs.push({ ...op, reserve, arrivee: date });
     return [];
   }
   /** Masse salariale prévue à une date : contrats encore valables et arrivées déjà signées. */
@@ -733,6 +789,7 @@ export class Monde {
         manager: this.manager,
         compteur: this.compteur,
         debutMonde: this.debutMonde,
+        calibrage: this.calibrage,
         operations: [...this.operations],
       },
       ...{ dossiers: this.dossiers, transferts: this.transferts, futurs: this.futurs, messages: this.messages },
@@ -746,6 +803,9 @@ export class Monde {
         programme: this.programme,
         travail: this.travail,
         staff: this.staff,
+        clauses: this.clauses,
+        memoires: this.memoires,
+        pourparlers: this.pourparlers,
         divisions: this.divisions,
         clubs,
         joueurs,

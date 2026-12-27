@@ -5,6 +5,7 @@
 import { METIERS, cout, equipe, indemnite, plafondStaff } from '../../carriere/personnel.js';
 import { empreinte } from '../../donnees/services/hasard.js';
 import * as R from './raccordement.js';
+import { basculable, etatSalarial } from '../../carriere/budgets.js';
 import { ageDe, ficheDe, statut, valeurDe } from '../../carriere/joueurs.js';
 import { deplacerAnnee } from '../../carriere/monde.js';
 import { consignesDe, styleAttaque, styleDefense } from '../../tactique/styles.js';
@@ -35,6 +36,7 @@ export function rafraichir(m, j, u) {
         fin: j.contrat.fin,
         salaire: euros(j.contrat.salaire),
         prime: euros(j.contrat.prime),
+        primes: Object.fromEntries(Object.entries(j.contrat.primes ?? {}).map(([k, v]) => [k, euros(v)])),
       },
       ...{ liberation: euros(j.contrat.clause) ?? 0, statut: j.contrat.statut ? statut(j.contrat.statut).nom : null },
       statutId: j.contrat.statut,
@@ -42,6 +44,7 @@ export function rafraichir(m, j, u) {
     pret: j.pret && {
       ...{ fin: j.pret.fin, option: euros(j.pret.option), obligation: Boolean(j.pret.obligation), part: j.pret.part },
       rappel: Boolean(j.pret.rappel),
+      ...{ condition: j.pret.condition ?? 0, joues: j.pret.joues ?? 0 },
     },
     minutesClub: j.minutes,
     matchsClub: j.matchsEquipe,
@@ -82,15 +85,23 @@ export const epreuve = (m, e) => ({
   },
   ...{ zones: e.type === 'europe' ? ZONES_EUROPE : [], ...ligneCompetition(e) },
 });
+const enDetail = (x) => Object.fromEntries(Object.entries(x ?? {}).map(([k, v]) => [k, euros(v)]));
+/** Le prix plafond, le plancher et la patience de l'autre club restent secrets : ils ne passent pas ici. */
 export const offre = (o) => ({
   ...{ id: o.id, sens: o.sens, joueurId: o.joueurId, clubId: o.clubId, type: o.type, statut: o.statut, etape: o.etape },
   ...{ montant: euros(o.montant), bonus: euros(o.bonus), option: euros(o.option || null), date: o.date },
   ...{ echeance: o.echeance, tour: o.tour, contre: euros(o.contre ?? null), arrivee: o.arrivee ?? null },
   ...{ echangeId: o.echangeId ?? null, optionDemandee: euros(o.optionDemandee ?? null) },
+  ...{ clauses: enDetail(o.clauses), contreClauses: o.contreClauses ? enDetail(o.contreClauses) : null },
+  ...{ revente: o.revente ?? 0, versements: o.versements ?? 1, condition: o.condition ?? 0, motif: o.motif ?? null },
+  ...{ reponseLe: o.reponseLe ?? null, accord: Boolean(o.accord), avant: o.avant ?? null, detaille: true },
+  voulu: o.voulu
+    ? { ...{ montant: euros(o.voulu.montant), clauses: enDetail(o.voulu.clauses) }, revente: o.voulu.revente }
+    : null,
   historique: o.historique.map((x) => ({
     ...{ date: x.date, par: x.par === 'joueur' ? 'eux' : x.par, joueur: x.par === 'joueur' },
-    ...{ montant: euros(x.montant ?? null), bonus: euros(x.bonus ?? 0) },
-    texte: x.texte && x.montant ? `${x.texte} (${R.enEuros(x.montant).toLocaleString('fr-FR')} €)` : x.texte,
+    ...{ montant: euros(x.montant ?? null), bonus: euros(x.bonus ?? 0), texte: x.texte ?? null },
+    ...{ revente: x.revente ?? 0, versements: x.versements ?? 1 },
   })),
 });
 export const transfert = (t) => ({
@@ -122,13 +133,21 @@ export function finances(m) {
       },
       ...{ totalR: euros(x.totalR), totalD: euros(x.totalD), tresorerie: euros(x.tresorerie) },
     })),
-    futurs = m.futurs.filter((x) => x.vers === m.moi).reduce((s, x) => s + (x.salaire ?? 0), 0);
+    futurs = m.futurs.filter((x) => x.vers === m.moi).reduce((s, x) => s + (x.salaire ?? 0), 0),
+    etat = etatSalarial(m, m.moi);
   return {
     mois,
     tresorerie: euros(f.caisse),
     /* budget restant + dépensé = budget de départ, ventes réinvesties comprises */
     transferts: { initial: euros(f.budget + f.depense), utilise: euros(f.depense), engage: euros(f.engage) },
-    salaires: { plafond: euros(f.plafond), utilise: euros(m.masse(m.moi)), engage: euros(futurs) },
+    salaires: {
+      ...{ plafond: euros(f.plafond), utilise: euros(m.masse(m.moi)), engage: euros(futurs) },
+      ...{ autorise: euros(etat.autorise), marge: euros(etat.marge), politique: etat.politique },
+      saisons: etat.saisons.map((x) => ({ saison: x.saison, montant: euros(x.montant) })),
+      ...{ basculable: euros(basculable(m)), demande: f.demandeSalaires ?? null },
+      demandable: Math.max(0, euros(Math.round(f.plafond * 0.16))),
+    },
+    bonus: { aPayer: euros(etat.aPayer), aRecevoir: euros(etat.aRecevoir) },
     echeances: f.echeances.map(([date, v, motif]) => ({ date, montant: euros(v), motif })),
     recettes: total(f.recettes),
     totalR: euros(f.revenus),

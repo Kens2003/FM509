@@ -70,6 +70,21 @@ export function transfert(m, j, de, op) {
     ],
   });
 }
+/** Une clause vient d'être payée ou touchée : une ligne au courrier, si elle nous concerne. */
+export const clausePayee = (m, c) => {
+  if (c.doit !== m.moi && c.recoit !== m.moi) return null;
+  const j = m.joueurs.get(c.joueurId),
+    autre = c.doit === m.moi ? c.recoit : c.doit,
+    quoi = { matchs: 'bonus de matchs', buts: 'bonus de buts', titres: 'bonus de titre', revente: 'part à la revente' };
+  return poster(m, {
+    ...{ type: 'club', de: 'Direction sportive', lien: 'finances', objet: `${j.nom} : ${quoi[c.type]}` },
+    corps: [
+      c.doit === m.moi
+        ? `La condition est remplie : nous versons ${euros(c.montant)} à [[c:${autre}]].`
+        : `La condition est remplie : [[c:${autre}]] nous verse ${euros(c.montant)}.`,
+    ],
+  });
+};
 export const annulation = (m, j, raisons) =>
   poster(m, {
     ...{ type: 'offre', de: 'Direction sportive', objet: `L’arrivée de ${j.nom} est annulée` },
@@ -82,7 +97,7 @@ export const offreRecue = (m, o) => {
   return poster(m, {
     ...{ type: 'offre', de: 'Direction sportive', objet: `Offre pour ${j.nom}`, lien: `offre/${o.id}` },
     corps: [
-      `[[c:${o.clubId}]] propose ${euros(o.montant)} pour [[j:${j.id}]].`,
+      `[[c:${o.clubId}]] ${o.retour ? 'revient et ' : ''}propose ${euros(o.montant)} pour [[j:${j.id}]].`,
       'Vous pouvez accepter, refuser ou demander davantage.',
     ],
   });
@@ -93,13 +108,13 @@ export const reponse = (m, o) => {
       acceptee: 'accepte votre offre',
       contre: 'fait une contre-proposition',
       refusee: 'refuse votre offre',
-      attente: 'accepte votre prix',
+      attente: o.accord ? 'accepte votre prix' : 'fait une nouvelle proposition',
       retiree: 'se retire',
     }[o.statut];
   if (!t) return null;
   return poster(m, {
     ...{ type: 'offre', de: 'Direction sportive', objet: `Réponse pour ${j.nom}`, lien: `offre/${o.id}` },
-    corps: [`[[c:${o.clubId}]] ${t} pour [[j:${j.id}]].${o.sens === 'envoyee' && o.motif ? ` ${o.motif}` : ''}`],
+    corps: [`[[c:${o.clubId}]] ${t} pour [[j:${j.id}]].${o.motif ? ` ${o.motif}` : ''}`],
   });
 };
 

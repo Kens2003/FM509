@@ -24,6 +24,7 @@ import {
   puce,
 } from '../composants/elements.js';
 import { courbe } from '../composants/graphiques.js';
+import { PRIMES_JOUEUR } from '../../carriere/clauses.js';
 import { STATUTS } from '../../carriere/joueurs.js';
 import { INTERETS } from './transferts.js';
 import { POSTES, LIEUX } from '../tactique/formations.js';
@@ -214,11 +215,14 @@ const VUES = {
               ['Fin du prêt', date(j.pret.fin)],
               [
                 'Option d’achat',
-                j.pret.option ? `${euros(j.pret.option)}${j.pret.obligation ? ', obligatoire' : ''}` : 'Aucune',
+                j.pret.option
+                  ? `${euros(j.pret.option)}${j.pret.obligation ? (j.pret.condition ? `, obligatoire après ${j.pret.condition} matchs (${j.pret.joues} joués)` : ', obligatoire') : ''}`
+                  : 'Aucune',
               ],
             ]
           : []),
         ['Prime de match', clause(j.contrat.prime)],
+        ...Object.entries(j.contrat.primes ?? {}).map(([k, v]) => [PRIMES_JOUEUR[k], euros(v)]),
         ['Clause de départ', clause(j.contrat.liberation)],
       ])}${reste < 200 && h`<p class="alerte">${icone('faTriangleExclamation')}Le contrat se termine dans ${reste} jours.</p>`}`,
     )}${tempsDeJeu(s, j)}</div>${mien && !j.jeune && h`<div class="c5">${carte('Prolongation', h`<p>Proposez un nouveau salaire annuel et une nouvelle durée.</p>${bouton('Négocier', { href: lien('contrat/' + j.id), genre: 'fort', icone: 'faFileSignature', raison: s.refus('contrat', { joueurId: j.id }) })}`)}</div>`}</div>`;

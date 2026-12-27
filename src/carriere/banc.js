@@ -103,7 +103,8 @@ export function changerDeClub(m, vers) {
   nouveau.interim = null;
   m.moi = vers;
   m.travail = travailNeuf();
-  for (const o of m.dossiers) if (['attente', 'contre', 'acceptee'].includes(o.statut)) o.statut = 'retiree';
+  for (const o of m.dossiers)
+    if (['attente', 'contre', 'acceptee', 'suspendue'].includes(o.statut)) o.statut = 'retiree';
   if (ancien) {
     ancien.coach = creerCoach(`I${ancien.id}`, null, { formation: moi.formation });
     nommer(m, ancien);

@@ -442,6 +442,22 @@ kbd {
     --t-page: 1.4rem;
   }
 }
+@media (max-width: 350px) {
+  .barre {
+    padding-inline: 6px;
+    gap: 0;
+  }
+  .barre-d {
+    gap: 0;
+  }
+  .barre-date {
+    font-size: 0.8rem;
+  }
+  .barre-d .btn.continuer {
+    padding-inline: 9px;
+    font-size: 0.85rem;
+  }
+}
 .en-match :is(.lateral, .barre, .ruban) {
   display: none;
 }

@@ -14,6 +14,7 @@ import { normaliser } from '../tactique/composition.js';
 import { joursEntre } from '../../donnees/services/calculAge.js';
 import { empreinte } from '../../donnees/services/hasard.js';
 import { Monde } from '../../carriere/monde.js';
+import * as B from '../../carriere/budgets.js';
 import * as N from '../../carriere/negociations.js';
 import * as C from '../../carriere/competitions.js';
 import { changerDeSaison, moyennesParGroupe, saisonFinie } from '../../carriere/saisons.js';
@@ -30,6 +31,15 @@ import { ageDe, ficheDe } from '../../carriere/joueurs.js';
 import { repondrePresse } from '../../carriere/vie.js';
 
 const CENT = 100;
+const enCentimes = (x) => Object.fromEntries(Object.entries(x ?? {}).map(([k, v]) => [k, v * CENT]));
+/** Conditions d'une offre saisies en euros ; un champ absent garde sa valeur dans le dossier. */
+function conditions(x) {
+  const r = {};
+  for (const k of ['montant', 'bonus', 'option']) if (x[k] !== undefined) r[k] = x[k] * CENT;
+  for (const k of ['revente', 'versements', 'condition']) if (x[k] !== undefined) r[k] = x[k];
+  if (x.clauses) r.clauses = enCentimes(x.clauses);
+  return r;
+}
 const PAUSE = () => new Promise((ok) => setTimeout(ok));
 /** Au-delà, « Continuer » rend la main même s'il ne s'est rien passé. */
 const JOURS_MAX = 10;
@@ -526,6 +536,10 @@ export class SourceCarriere extends SourceBase {
         return N.refusOffre(m, x.joueurId);
       case 'repondreOffre':
         return N.refusReponse(m, x.id);
+      case 'basculerBudget':
+        return B.refusBascule(m, x.montant === undefined ? undefined : x.montant * CENT);
+      case 'demanderSalaires':
+        return B.refusDemande(m, x.montant === undefined ? undefined : x.montant * CENT);
       case 'contrat':
         return N.refusContrat(m, x.joueurId, x.offreId);
       case 'liste':
@@ -593,23 +607,32 @@ export class SourceCarriere extends SourceBase {
         break;
       }
       case 'offre':
-        retour = N.offrir(m, {
-          ...{ joueurId: x.joueurId, montant: x.montant * CENT, bonus: (x.bonus ?? 0) * CENT, type: x.type },
-          ...{ option: (x.option ?? 0) * CENT, versements: x.versements ?? 1, echangeId: x.echangeId || null },
-        });
+        retour = N.offrir(m, { joueurId: x.joueurId, type: x.type, echangeId: x.echangeId || null, ...conditions(x) });
         break;
       case 'repondreOffre':
-        N.repondre(m, {
-          ...{ id: x.id, choix: x.choix },
-          ...{ montant: x.montant === undefined ? undefined : x.montant * CENT, bonus: (x.bonus ?? 0) * CENT },
-        });
+        N.repondre(m, { id: x.id, choix: x.choix, ...conditions(x) });
         break;
       case 'contrat': {
         const r = N.contracter(m, {
           ...{ joueurId: x.joueurId, salaire: x.salaire * CENT, duree: x.duree, prime: (x.prime ?? 0) * CENT },
-          ...{ statut: x.statut || undefined, clause: x.clause ? x.clause * CENT : null, offreId: x.offreId ?? null },
+          ...{ primes: enCentimes(x.primes), statut: x.statut || undefined, offreId: x.offreId ?? null },
+          clause: x.clause ? x.clause * CENT : null,
         });
-        retour = { ...r, contre: r.contre && { ...r.contre, salaire: R.enEuros(r.contre.salaire) } };
+        retour = {
+          ...r,
+          contre: r.contre && {
+            ...{ ...r.contre, salaire: R.enEuros(r.contre.salaire), prime: R.enEuros(r.contre.prime ?? 0) },
+            primes: undefined,
+          },
+        };
+        break;
+      }
+      case 'basculerBudget':
+        retour = R.enEuros(B.basculer(m, x.montant * CENT));
+        break;
+      case 'demanderSalaires': {
+        const r = B.demander(m, x.montant * CENT);
+        retour = { accorde: R.enEuros(r.accorde), motif: r.motif };
         break;
       }
       case 'pret':

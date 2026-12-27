@@ -5,6 +5,7 @@
  */
 import { joursEntre } from '../donnees/services/calculAge.js';
 import { ageDe } from './joueurs.js';
+import { plafondAutorise } from './budgets.js';
 import { disponible as budgetDisponible } from './finances.js';
 
 export const RAISONS = {
@@ -72,7 +73,9 @@ export function controler(op, monde) {
   if (!acheteur) return ['club'];
   if (op.type === 'prolongation') {
     if (j.clubId !== op.vers || j.pret) refuser('joueur');
-    if (monde.masse(op.vers) - (j.contrat?.salaire ?? 0) + op.salaire > acheteur.fin.plafond) refuser('salaire');
+    if (monde.masse(op.vers) - (j.contrat?.salaire ?? 0) + op.salaire > plafondAutorise(monde, op.vers))
+      refuser('salaire');
+    if ((op.primes?.signature ?? 0) > budgetDisponible(acheteur.fin)) refuser('budget');
     return r;
   }
   if ((j.clubId ?? null) !== (op.de ?? null)) return ['joueur'];
@@ -80,8 +83,9 @@ export function controler(op, monde) {
   if (j.pret) refuser('prete');
   if (!peutEnregistrer(monde.date, monde.marcheDe(op.vers), !op.de)) refuser('ferme');
   if (j.recrute && op.de && joursEntre(j.recrute, monde.date) < 120) refuser('periode');
-  if ((op.montant ?? 0) > budgetDisponible(acheteur.fin) + (op.reserve ?? 0)) refuser('budget');
-  if (monde.masse(op.vers) + (op.salaire ?? 0) * (op.part ?? 1) > acheteur.fin.plafond) refuser('salaire');
+  if ((op.montant ?? 0) + (op.primes?.signature ?? 0) > budgetDisponible(acheteur.fin) + (op.reserve ?? 0))
+    refuser('budget');
+  if (monde.masse(op.vers) + (op.salaire ?? 0) * (op.part ?? 1) > plafondAutorise(monde, op.vers)) refuser('salaire');
   const chez = monde.effectif(op.vers);
   if (chez.length >= EFFECTIF_MAX) refuser('effectif');
   const max = monde.inscription(op.vers)?.max;
