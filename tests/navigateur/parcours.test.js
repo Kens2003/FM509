@@ -307,7 +307,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await glisser(await centre('.banc [data-place="banc:4"]'), await centre('.place.libre'));
       assert.equal(await p.locator('.pion').count(), 11);
       await p.getByRole('button', { name: /Formation/ }).click();
-      await p.locator('dialog button', { hasText: /^3-5-2$/ }).click();
+      await p.locator('dialog [data-formation="3-5-2"]').click();
       await p.locator('#nom-formation', { hasText: '3-5-2' }).waitFor();
       assert.equal(await p.locator('.pion').count(), 11);
     }));
