@@ -27,7 +27,10 @@ export function fenetre({
       if (avant?.isConnected) avant.focus({ preventScroll: true });
       fini(v || null);
     };
+    /* le second clic d'un double-clic tombe sur la fenêtre qui vient de s'ouvrir : il ne doit ni la fermer ni décider */
+    const ouverte = performance.now();
     d.addEventListener('click', async (e) => {
+      if (performance.now() - ouverte < 400 && (e.target === d || e.detail > 1)) return e.preventDefault();
       const b = e.target.closest('[data-f]');
       if (b) {
         if (b.dataset.f && surAction) {

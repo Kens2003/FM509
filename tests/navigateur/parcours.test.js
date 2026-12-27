@@ -470,6 +470,8 @@ describe('parcours', { concurrency: 4 }, () => {
           () => true,
           () => false,
         );
+        /* le double-clic qui ouvre la décision ne la referme pas aussitôt */
+        assert.ok(retenu || !(await p.locator('.barre-raison.attend').count()), 'une décision attend sans fenêtre');
         if (retenu) {
           await attente
             .getByRole('button', { name: /^Refuser/ })
