@@ -47,7 +47,7 @@ export const Contacts = (Base) =>
           q.p.noTouch = this.t + 0.5;
           const cb = q.p.kind === 'CB';
           if (q.d < (cb ? 0.78 : 0.6) && b.z < 1.95 && this.R() < (q.p.team === b.last.team ? 0.3 : cb ? 0.86 : 0.72)) {
-            this.deflect(q.p, 0.45, 0.9);
+            this.deflect(q.p, 0.6, 0.75);
             return;
           }
         }
@@ -73,8 +73,26 @@ export const Contacts = (Base) =>
       b.pass = null;
       b.shot = null;
       b.off = off;
+      if (wasShot) this.repousser(wasShot.p.team);
       p.noTouch = this.t + 0.35;
       this.loose(p);
+    }
+    /** Un tir est repoussé : le but qui suivrait n'a plus de passeur. */
+    repousser(t) {
+      this.repousse = { team: t, t: this.t };
+      this.lastPass = null;
+    }
+    /** Reprise sans contrôle : le ballon arrive bien, le but est devant lui. */
+    reprise(p, bp, z, pr) {
+      if (p.gk || !bp || bp.team !== p.team || bp.from === p || bp.kind === 'throw' || bp.kind === 'clear') return null;
+      const x = this.fx(p.team, p.x),
+        y = this.fy(p.team, p.y),
+        xg = xgF(x, y),
+        haut = z > 0.3;
+      if (xg < (haut ? 0.055 : 0.07) || Math.cos(p.face) * this.dir[p.team] < -0.35) return null;
+      const q = haut ? (p.q.volee + p.tec) / 2 : p.tir;
+      if (this.R() > clamp(0.32 + (q - 13) * 0.05 + pr * 0.2, 0.12, 0.75)) return null;
+      return { direct: true, volee: haut ? (z > 0.6 ? 'volee' : 'demiVolee') : null };
     }
     control(p, d, v) {
       const b = this.b,
@@ -105,6 +123,7 @@ export const Contacts = (Base) =>
           Math.max(0, v - 9) * 0.016 * (1.6 - q) +
           pr * 0.12 * (1.5 - q) +
           (b.z > 0.35 ? 0.05 : 0) +
+          (this.mauvaisCote(p, b.x - b.vx, b.y - b.vy) ? 0.02 * (1 - p.faible) : 0) +
           (foe ? 0.04 : 0) +
           (hyp(p.vx, p.vy) > 6 ? 0.02 : 0);
       if (R() > diff) {
@@ -114,7 +133,13 @@ export const Contacts = (Base) =>
           v < 17 &&
           pr > 0.12 &&
           R() < 0.1 + (p.tec - 12) * 0.022 + ((p.n.lay || 1) > 1 || p.k.give ? 0.16 : 0) + (this.t < p.flair ? 0.3 : 0);
-        if (this.own(p) && one) {
+        const vif = this.reprise(p, bp, b.z, pr),
+          pris = this.own(p);
+        if (pris && vif) {
+          this.shoot(p, vif);
+          return true;
+        }
+        if (pris && one) {
           p.holdT = this.t;
           p.one = this.t + 0.3;
           p.press = pr;
@@ -131,6 +156,7 @@ export const Contacts = (Base) =>
       if (bp && bp.team === p.team && bp.from !== p) {
         bp.from.s.ok++;
         this.T[p.team].s.ok++;
+        this.recue(bp, p);
       }
       b.vx = Math.cos(a) * s;
       b.vy = Math.sin(a) * s;
@@ -173,7 +199,7 @@ export const Contacts = (Base) =>
       if (own) {
         bp.from.s.ok++;
         this.T[t].s.ok++;
-        this.lastPass = { from: bp.from, to: p, t: this.t };
+        this.recue(bp, p);
       } else if (bp && bp.team !== t) {
         p.s.inter++;
         bp.from.s.lost++;
@@ -221,6 +247,15 @@ export const Contacts = (Base) =>
           yy = this.fy(t, b.y) < CY ? -1 : 1,
           an = a + (x < 25 ? yy * (0.5 + R() * 0.5) : this.gauss() * 0.6) * 1,
           s = 7.5 + p.tet * 0.32 + R() * 2;
+        if (x < 10 && !solo && R() < 0.4) {
+          /* gêné devant son but : il met le ballon en corner */
+          const z0 = b.z;
+          this.kick(p, -this.dir[t] * (7 + R() * 3), this.dir[t] * yy * (4 + R() * 4), 3 + R() * 2, 0);
+          b.z = z0;
+          this.newPath();
+          this.loose();
+          return;
+        }
         const z0 = b.z;
         this.kick(p, Math.cos(an) * s, Math.sin(an) * s, 3.5 + R() * 2.5, 0);
         b.z = z0;

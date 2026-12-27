@@ -48,6 +48,20 @@ export function notesMoteur(notes, poste, pied) {
   return poste === 'GK' ? ['GK', ...v, pied] : [...v, pied];
 }
 
+/** Qualités d'un geste précis, sur 20 : frappes de volée, effet, coups de pied arrêtés, centres, détente. */
+export const gestesPrecis = (notes) =>
+  Object.fromEntries(
+    Object.entries({
+      volee: { volees: 1 },
+      effet: { effet: 1 },
+      cf: { coupsFrancs: 0.75, effet: 0.25 },
+      pen: { penaltys: 0.75, sangFroid: 0.25 },
+      corner: { corners: 0.7, centres: 0.3 },
+      centre: { centres: 1 },
+      detente: { detente: 1 },
+    }).map(([k, poids]) => [k, vers20(combiner(notes, poids))]),
+  );
+
 /** Petites habitudes du moteur, déduites des points forts. Aucun nom, aucun club : seulement les notes. */
 export function traits(notes, emplacement, id) {
   const n = (c) => notes[RANG[c]],
@@ -55,6 +69,9 @@ export function traits(notes, emplacement, id) {
     t = { cle: id, n: {}, k: {} };
   if (n('vitesse') >= 95 && n('acceleration') >= 92) t.turbo = 1;
   if (n('effet') >= 86) t.curl = 1;
+  /* un vrai dribbleur va chercher son vis-à-vis */
+  if (n('dribble') >= 84 && emplacement !== 'GK')
+    t.prov = Math.round(Math.min(1.25, 0.95 + fort('dribble', 84, 0.02)) * 100) / 100;
   if (emplacement === 'RB' || emplacement === 'LB')
     t.k.overlap = Math.round(Math.min(1.8, 0.3 + fort('centres', 66, 0.05) + fort('endurance', 74, 0.03)) * 100) / 100;
   if (emplacement === 'RW' || emplacement === 'LW') {
@@ -62,10 +79,14 @@ export function traits(notes, emplacement, id) {
     if (n('dribble') >= 80) t.n.dribble = Math.round(Math.min(1.2, 1 + fort('dribble', 78, 0.015)) * 100) / 100;
   }
   if (emplacement === 'AM') t.k.drop = 1.2;
+  if (emplacement === 'CM' || emplacement === 'AM')
+    t.k.box = Math.round(Math.min(1.3, 0.75 + fort('appels', 60, 0.015) + fort('finition', 64, 0.012)) * 100) / 100;
+  if (emplacement === 'DM' && n('appels') >= 72) t.k.box = 0.7;
   if (emplacement === 'ST') {
     t.k.depth = Math.round(Math.min(1.8, 0.5 + fort('vitesse', 72, 0.06)) * 100) / 100;
     if (n('tete') >= 82) t.near = 1;
   }
+  if (n('tirsLoin') >= 74) t.n.long = Math.round(Math.min(0.014, fort('tirsLoin', 70, 0.0006)) * 1e4) / 1e4;
   if (n('passesCourtes') >= 84) t.n.short = 1.1;
   if (n('passesLongues') >= 85) t.n.switch = 1.15;
   return t;
@@ -183,6 +204,7 @@ function lisible(j) {
     court: j.identite.nom ?? null,
     numero: p ? p.numero : j.numero,
     pied: j.identite.piedFort,
+    faible: p?.mauvaisPied ?? j.mauvaisPied ?? undefined,
     poste,
     secondaires,
     notes,
@@ -259,6 +281,7 @@ export function equipeMoteur(club, joueurs, { maillot } = {}) {
     num: numero(j),
     name: nomCourtDe(j),
     a: notesMoteur(j.notes, j.poste, piedSuppose(j)),
+    ...{ q: gestesPrecis(j.notes), faible: j.faible },
     tr: traits(j.notes, emplacement, j.id),
   });
   /* nom de famille sur le terrain ; nom usuel si deux coéquipiers portent le même */

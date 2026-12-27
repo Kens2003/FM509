@@ -1,5 +1,5 @@
 /** Prépare une rencontre pour le moteur : deux onze, deux bancs, deux plans de jeu et leurs entraîneurs. */
-import { notesMoteur, traits } from '../../donnees/adaptateurs/adaptateurMoteur.js';
+import { gestesPrecis, notesMoteur, traits } from '../../donnees/adaptateurs/adaptateurMoteur.js';
 import { VERS_MOTEUR } from '../../donnees/configuration/postes.js';
 import { replier, CLES_ATTRIBUTS } from '../../donnees/configuration/attributs.js';
 import { FORMATIONS } from '../tactique/formations.js';
@@ -64,6 +64,8 @@ export function equipeDuPlan(base, plan, ficheDe, etatDe) {
       k = poste ? rendement(v, poste) : 1;
     return {
       ...{ slot, num: numero(id), name: nom(id), cond: etats.get(id).cond ?? 100, ref: id },
+      ...{ q: gestesPrecis(v.notes), faible: ficheDe(id).profilSportif.mauvaisPied ?? undefined },
+      forme: etats.get(id).forme,
       a: notesMoteur(v.notes, gardien ? 'GK' : 'CM', pied).map((n) => (typeof n === 'number' ? n * k : n)),
       tr: traits(v.notes, slot.split(' ')[0], id),
       ...plus,
@@ -77,9 +79,13 @@ export function equipeDuPlan(base, plan, ficheDe, etatDe) {
       : onze
           .slice(1)
           .map((x) => x.id)
-          .reduce((a, b) => (frappe(b) > frappe(a) ? b : a));
+          .reduce((a, b) => (frappe(b) > frappe(a) ? b : a)),
+    onzeIds = ids.slice(0, 11),
+    /* sans choix du plan, le moteur prend le meilleur dans ce geste */
+    choisi = (id) => (onzeIds.includes(id) ? nom(id) : null);
   return {
     ...{ ...base, tireur: nom(tireur), formation, consignes, places, vues, coach: plan.coach ?? null },
+    tireurs: { pen: nom(tireur), cf: choisi(plan.coupsFrancs), corner: choisi(plan.corners) },
     plan: planMoteur(formation, consignes).plan,
     xi: places.map((p) => fiche(p.id, p.slot, p.poste, { cle: p.cle, rang: p.rang, genre: p.genre })),
     bench: banc.map((id) => {
@@ -91,13 +97,15 @@ export function equipeDuPlan(base, plan, ficheDe, etatDe) {
 /** Plan d'un humain : sa composition, telle qu'il l'a dessinée. */
 export function planDeCompo(compo, joueurDe) {
   if (compo.xi.length !== 11 || compo.xi.some((id) => !joueurDe(id))) throw new Error('La composition est incomplète.');
-  const postes = FORMATIONS[compo.formation].postes;
+  const postes = FORMATIONS[compo.formation].postes,
+    premier = (k) => compo.tireurs?.[k]?.find((id) => compo.xi.includes(id)) ?? null;
   return {
     formation: compo.formation,
     consignes: compo.consignes,
     onze: compo.xi.map((id, i) => ({ poste: postes[i].poste, id })),
     banc: bancDeMatch(compo, joueurDe).map((j) => j.id),
-    tireur: compo.tireurs?.penalties?.find((id) => compo.xi.includes(id)) ?? null,
+    tireur: premier('penalties'),
+    ...{ coupsFrancs: premier('coupsFrancs'), corners: premier('corners') },
   };
 }
 /**
@@ -122,6 +130,7 @@ export const formationConnue = (f) => Boolean(FORMATIONS[f]);
 export function compteRendu(m, equipes) {
   const s = m.summary(),
     refs = equipes.map((e) => new Map([...e.xi, ...e.bench].map((f) => [f.name, f.ref ?? f.tr?.cle ?? null])));
+  const qui = (camp, nom) => ({ nom, id: refs[camp].get(nom) ?? null });
   return {
     score: [...s.score],
     prolongation: s.prolongation,
@@ -138,6 +147,10 @@ export function compteRendu(m, equipes) {
       id: refs[g.own ? 1 - g.team : g.team].get(g.name) ?? null,
       pen: Boolean(g.pen),
       csc: Boolean(g.own),
+      ...(g.passeur ? { passeur: qui(g.team, g.passeur) } : {}),
+      ...(g.avant ? { avant: qui(g.team, g.avant) } : {}),
+      ...{ type: g.type, corps: g.corps, origine: g.origine, distance: g.distance },
+      ...Object.fromEntries(['centre', 'rebond', 'prolongation'].filter((k) => g[k]).map((k) => [k, true])),
     })),
     faits: m.events
       .filter((e) => e.type !== 'refus')
@@ -156,6 +169,9 @@ export function compteRendu(m, equipes) {
         fautes: t.stats.foul,
         jaunes: t.stats.yellow,
         rouges: t.stats.red,
+        poteaux: t.stats.post ?? 0,
+        ...{ unedeux: t.stats.unedeux, troisieme: t.stats.troisieme, triangles: t.stats.triangle },
+        gestes: m.gestes.filter((g) => g.team === i).length,
       },
       joueurs: t.players.map((p) => ({
         id: refs[i].get(p.name) ?? null,
@@ -166,6 +182,9 @@ export function compteRendu(m, equipes) {
         fin: p.s.min1,
         buts: p.s.goal,
         passesD: p.s.assist,
+        ...{ avantPasses: p.s.pre, cles: p.s.key, creees: p.s.occ, cadres: p.s.on },
+        ...{ centres: p.s.cross, centresOk: p.s.crossOk, tacles: p.s.tack, interceptions: p.s.inter },
+        ...{ perdus: p.s.lost, fautes: p.s.foul, arrets: p.s.save, encaisses: p.gk ? p.s.conc : 0, poste: p.kind },
         tirs: p.s.shot,
         passes: p.s.pass,
         reussies: p.s.ok,

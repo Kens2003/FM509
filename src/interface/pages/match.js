@@ -5,7 +5,8 @@
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
-import { ABSENT, date, nombre, pluriel, ordinal } from '../noyau/format.js';
+import { ABSENT, date, nombre, pluriel, ordinal, majuscule } from '../noyau/format.js';
+import { direBut } from '../noyau/buts.js';
 import { ecusson, drapeau, maillot, miniTerrain, trace } from '../composants/dessins.js';
 import {
   bouton,
@@ -201,6 +202,7 @@ const barresStats = (e) =>
   h`<div class="duels">${STATS.filter(([, k]) => e[0].stats[k] !== null && e[0].stats[k] !== undefined).map(([n, k, o]) => duel(n, e[0].stats[k], e[1].stats[k], o))}</div>`;
 const FAITS = {
   goal: 'faFutbol',
+  poteau: 'faBullseye',
   yellow: 'faSquare',
   red: 'faSquare',
   sub: 'faRightLeft',
@@ -213,6 +215,7 @@ const FAITS = {
 };
 const NOMS_FAITS = {
   goal: 'But',
+  poteau: 'Poteau',
   yellow: 'Carton jaune',
   red: 'Carton rouge',
   sub: 'Remplacement',
@@ -409,7 +412,7 @@ function score(d, cr, t = 88) {
   return h`<div class="tableau-score"><div>${blason(d.clubs[0], t)}<b>${nomDe(d.clubs[0])}</b></div><strong>${cr.score[0]}<i>–</i>${cr.score[1]}${(d.tab ?? cr.tab) && h`<small>${(d.tab ?? cr.tab).join(' – ')} aux tirs au but</small>`}${cr.prolongation && !(d.tab ?? cr.tab) && h`<small>Après prolongation</small>`}</strong><div>${blason(d.clubs[1], t)}<b>${nomDe(d.clubs[1])}</b></div></div>`;
 }
 const listeButs = (ctx, d, cr) =>
-  h`<div class="liste-buts">${[0, 1].map((i) => h`<ul>${buteurs(cr, i).map((b) => h`<li>${icone('faFutbol')}${ctx.s?.joueur(b.id) ? lienJoueur(ctx.s.joueur(b.id), b.nom) : b.nom} <small>${b.min}′${b.pen ? ' (pen.)' : ''}${b.csc ? ' (c.s.c.)' : ''}</small></li>`)}</ul>`)}</div>`;
+  h`<div class="liste-buts">${[0, 1].map((i) => h`<ul>${buteurs(cr, i).map((b) => h`<li>${icone('faFutbol')}${ctx.s?.joueur(b.id) ? lienJoueur(ctx.s.joueur(b.id), b.nom) : b.nom} <small>${b.min}′${b.pen ? ' (pen.)' : ''}${b.csc ? ' (c.s.c.)' : ''}</small>${direBut(b) && h`<small class="but-detail">${majuscule(direBut(b))}</small>`}</li>`)}</ul>`)}</div>`;
 
 export function final(ctx, id = ctx.id) {
   const { s } = ctx,

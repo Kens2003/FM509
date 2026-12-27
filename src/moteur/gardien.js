@@ -61,6 +61,7 @@ export const Gardien = (Base) =>
           this.own(g, true);
           return;
         }
+        this.repousser(s.p.team);
         const gx = -this.dir[g.team];
         b.shot = null;
         b.pass = null;
@@ -75,7 +76,7 @@ export const Gardien = (Base) =>
           this.loose(g);
           return;
         } /* claquette au-dessus */
-        if (full && Math.abs(b.y - CY) > 1.9 && R() < 0.62) {
+        if (full && Math.abs(b.y - CY) > 1.7 && R() < 0.78) {
           const o = Math.sign(b.y - CY);
           b.vx = gx * (3 + R() * 3);
           b.vy = o * (9 + R() * 4);

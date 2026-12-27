@@ -74,7 +74,8 @@ test('un résultat rapide est cohérent, reproductible et relu à l’identique'
       assert.equal(new Set(l.map((x) => x.j.id)).size, l.length, 'aucun joueur aligné deux fois');
       assert.equal(l.filter((x) => !x.debut).length, 11);
       assert.equal(
-        l.reduce((s, x) => s + x.buts, 0),
+        l.reduce((s, x) => s + x.buts, 0) +
+          r.faits.filter((f) => f.type === 'goal' && f.camp === camp && f.genre === 'csc').length,
         r.score[camp],
       );
       assert.ok(l.reduce((s, x) => s + x.passesD, 0) <= r.score[camp]);
@@ -87,7 +88,11 @@ test('un résultat rapide est cohérent, reproductible et relu à l’identique'
     for (const f of r.faits.filter((x) => x.type === 'goal')) {
       assert.ok(f.x.debut < f.min && f.min <= f.x.fin, 'le buteur est sur le terrain');
       assert.notEqual(f.x, f.passeur);
+      if (f.pen || f.genre === 'csc' || f.genre === 'coupFranc') assert.equal(f.passeur ?? null, null, f.genre);
+      if (f.avant) assert.ok(f.passeur && f.avant !== f.passeur && f.avant !== f.x);
     }
+    const nature = (l) => l.filter((x) => x.type === 'goal').map((x) => [x.min, x.camp, x.pen, x.genre, x.origine]);
+    assert.deepEqual(nature(lu.faits), nature(r.faits));
   }
 });
 
@@ -100,7 +105,8 @@ test('résultats rapides : moyennes réalistes, sans club avantagé', async () =
     buts = 0,
     dom = 0,
     nuls = 0,
-    tirs = 0;
+    tirs = 0,
+    cadres = 0;
   for (const g of [1, 2, 3])
     for (const m of creerCalendrier(c, g, stade)) {
       const { score, stats } = jouerRapide([g, m.id], [ef.get(m.dom), ef.get(m.ext)]);
@@ -109,9 +115,11 @@ test('résultats rapides : moyennes réalistes, sans club avantagé', async () =
       dom += score[0] > score[1];
       nuls += score[0] === score[1];
       tirs += stats[0].tirs + stats[1].tirs;
+      cadres += stats[0].cadres + stats[1].cadres;
     }
-  assert.ok(buts / n > 2.2 && buts / n < 3.3, `buts ${buts / n}`);
-  assert.ok(tirs / n > 14 && tirs / n < 23, `tirs ${tirs / n}`);
+  assert.ok(buts / n > 2.7 && buts / n < 3.2, `buts ${buts / n}`);
+  assert.ok(tirs / n > 24 && tirs / n < 28, `tirs ${tirs / n}`);
+  assert.ok(cadres / tirs > 0.29 && cadres / tirs < 0.37, `cadrés ${cadres / tirs}`);
   assert.ok(dom / n > 0.36 && dom / n < 0.52, `victoires à domicile ${dom / n}`);
   assert.ok(nuls / n > 0.17 && nuls / n < 0.32, `nuls ${nuls / n}`);
   /* mêmes joueurs, autres noms de club : seul l'effectif compte */
@@ -157,4 +165,22 @@ test('classement : points, puis critères du règlement', () => {
     ['A', 'B', 'C'],
   );
   assert.equal(classer(['A', 'B', 'C'], l, { lieu: 'ext' }).find((x) => x.clubId === 'B').mj, 2);
+});
+
+test('un match écrit avant la nature des buts se relit toujours', () => {
+  const vieux =
+      "~#%#&c,'%w%P$%&H-)$u$W'%*37F~#C~9?`%=P3?~/P~:?`*Ij-H~'J~)Dj0BP$B`(>`+Lj2Jj3#=~$B~.C~,Cj3Ij0B~->`/@~&A`+Qt(^~9G`%E`1Dj*Fj'Et:'$)%.,#'4%'A*%B-('D&#G(+/P.&&V-#)V')V+)W)1`.+1`/)/`/%/`0)3`+1j0'1j1&/j1*/j2-#l1-1t2,",
+    m = lireMatch(vieux);
+  assert.deepEqual(m.score, [2, 3]);
+  assert.deepEqual(
+    m.faits.filter((f) => f.type === 'goal').map((f) => [f.min, f.camp, f.x.rang]),
+    [
+      [11, 1, 8],
+      [31, 1, 5],
+      [36, 0, 12],
+      [51, 1, 5],
+      [72, 0, 8],
+    ],
+  );
+  assert.ok(m.faits.every((f) => f.genre === undefined));
 });

@@ -201,7 +201,7 @@ export class Saison {
         .flatMap((l, i) => l.map((x) => [i, x]))
         .reduce((a, b) => (b[1].note > a[1].note ? b : a)),
       texte = {
-        goal: (f) => f.x.nom + (f.pen ? ' (pen.)' : ''),
+        goal: (f) => f.x.nom + (f.pen ? ' (pen.)' : f.genre === 'csc' ? ' (c.s.c.)' : ''),
         yellow: (f) => f.x.nom,
         red: (f) => f.x.nom,
         sub: (f) => `${f.x.nom} remplace ${f.sort.nom}`,
@@ -227,8 +227,12 @@ export class Saison {
           nom: f.x.nom,
           id: f.x.id,
           passeurId: f.passeur?.id ?? null,
+          ...(f.passeur ? { passeur: { nom: f.passeur.nom, id: f.passeur.id } } : {}),
+          ...(f.avant ? { avant: { nom: f.avant.nom, id: f.avant.id } } : {}),
+          ...(f.genre ? { type: f.genre, origine: f.origine } : {}),
+          ...(f.min > 90 ? { prolongation: true } : {}),
           pen: f.pen,
-          csc: false,
+          csc: f.genre === 'csc',
         })),
       faits: lignes,
       equipes: feuilles.map((l, i) => ({

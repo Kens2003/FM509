@@ -17,6 +17,16 @@ export const KIND = {
 };
 
 let uid = 0;
+/** Qualités précises, sur 20. Une fiche qui ne les donne pas les reçoit de ses notes générales. */
+const precis = (d, { tec, tir, loi, tet, pas }) => ({
+  volee: d.q?.volee ?? (tir + tec) / 2,
+  effet: d.q?.effet ?? (d.tr.curl ? 17.5 : tec * 0.85),
+  cf: d.q?.cf ?? loi * 0.6 + tec * 0.4,
+  pen: d.q?.pen ?? tir * 0.7 + tec * 0.3,
+  corner: d.q?.corner ?? pas * 0.6 + tec * 0.4,
+  centre: d.q?.centre ?? pas,
+  detente: d.q?.detente ?? tet,
+});
 export function mkPlayer(d, team, slot, R) {
   const gk = d.a[0] === 'GK';
   const v = gk ? [13, 14, 16, +d.a[3], 13, 13, 9, 5, 5, 14, 13, d.a[4]] : d.a.map((x, i) => (i < 11 ? +x : x));
@@ -51,6 +61,11 @@ export function mkPlayer(d, team, slot, R) {
     tet,
     def,
     pied,
+    q: precis(d, { tec, tir, loi, tet, pas }),
+    /* mauvais pied : 0, il ne s'en sert presque pas ; 1, il vaut l'autre */
+    faible: d.faible === undefined ? 0.56 : clamp(d.faible / 100, 0, 1),
+    /* forme du moment : un petit plus ou un petit moins dans la précision, jamais davantage */
+    forme: d.forme === undefined ? 1 : clamp(1 - (d.forme - 60) * 0.0013, 0.95, 1.07),
     ref: gk ? +d.a[1] : 0,
     sor: gk ? +d.a[2] : 0,
     vm0: 8.05 + 0.11 * vit + (d.tr.turbo ? 0.55 : 0),
@@ -115,6 +130,10 @@ export function mkPlayer(d, team, slot, R) {
       save: 0,
       conc: 0,
       key: 0,
+      pre: 0,
+      occ: 0,
+      cross: 0,
+      crossOk: 0,
       dist: 0,
       min0: 0,
       min1: null,

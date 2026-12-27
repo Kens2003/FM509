@@ -141,6 +141,11 @@ export class Match extends Complet {
           switch: 0,
           through: 0,
           counter: 0,
+          renversements: 0,
+          renversementsDehors: 0,
+          unedeux: 0,
+          troisieme: 0,
+          triangle: 0,
         },
       };
     });
@@ -174,6 +179,9 @@ export class Match extends Complet {
     this.rs = null;
     this.mode = 'dead';
     this.lastPass = null;
+    this.gestes = [];
+    this.repousse = null;
+    this.phaseJeu = null;
     this.safe = null;
     for (const p of this.pl) {
       p.x = p.gk ? this.fx(p.team, 5) : this.fx(p.team, 35);

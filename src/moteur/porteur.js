@@ -112,7 +112,8 @@ export const Porteur = (Base) =>
             cut *= 1 - k * clamp((big ? 0.62 : 0.72) - (m.q.tet - (o.q.tet || 12)) * 0.02, 0.35, 0.9);
           }
         }
-        cut *= 0.96 - d * 0.0018;
+        /* une longue transversale est un geste difficile : on ne la tente que vers un joueur vraiment seul */
+        cut *= 0.96 - d * 0.0018 - (kind === 'loft' ? Math.max(0, d - 28) * 0.007 * (1.7 - p.pas / 20) : 0);
         if (run) cut *= 0.8;
       } else {
         if (d > 40) return null;
@@ -204,7 +205,7 @@ export const Porteur = (Base) =>
             P: e.P,
             d: e.d,
             note: n,
-            sw: Math.abs(Y - y) > 34,
+            sw: Math.abs(Y - y) > 28 && e.d > 30,
           });
         };
         let mul = old;
@@ -220,6 +221,8 @@ export const Porteur = (Base) =>
           tryP('throw', m.x + m.vx * 0.5, m.y + m.vy * 0.5, false, 1, 1);
           continue;
         }
+        /* une-deux : celui qui vient de donner et qui part est servi plus volontiers */
+        if (tok?.retour === p) mul *= 1.22;
         const lt = clamp(D / 14, 0.3, 1.6),
           X = m.x + clamp(m.vx * lt * 0.7, -7, 7),
           Y = m.y + clamp(m.vy * lt * 0.7, -7, 7);
@@ -227,11 +230,20 @@ export const Porteur = (Base) =>
         if (m.gk) continue;
         if (D > 23 && !simple) {
           const sw = side && Math.abs(Y - y) > 28;
-          tryP('loft', X, Y, false, mul * (sw ? 1.2 : 1) * (sw || D > 28 ? p.n.switch || 1 : 1), 2);
+          /* le long de la touche, on vise un peu à l'intérieur : le receveur a de la place pour contrôler */
+          tryP(
+            'loft',
+            X,
+            clamp(Y, 4.5, W - 4.5),
+            false,
+            mul * (sw ? 1.1 : 1) * (sw || D > 28 ? p.n.switch || 1 : 1),
+            2,
+          );
         }
         if (simple) continue;
         const rn = tok && tok.type !== 'drop';
-        if (tok) mul *= 1.06;
+        /* le milieu qui arrive lancé dans la surface est souvent oublié : on le cherche */
+        if (tok) mul *= tok.type === 'box' ? 1.28 : 1.06;
         if (
           (rn && (tok.type === 'depth' || tok.type === 'wing')) ||
           (cnt && ['ST', 'W'].includes(m.q.kind) && m.vx > 2)
@@ -341,7 +353,9 @@ export const Porteur = (Base) =>
           const s = y < 9 ? 1 : y > W - 9 ? -1 : o.q.y > y ? -1 : 1,
             X = Math.min(o.q.x + 4.5, 101),
             Y = clamp(y + s * 3.2, 4, W - 4),
-            P = clamp(0.52 + (p.dri - o.q.q.def) * 0.03 + (this.t < p.flair ? 0.15 : 0), 0.3, 0.85);
+            /* partir du côté de son mauvais pied se fait moins bien */
+            pied = p.pied === 'B' || s * this.dir[t] > 0 === (p.pied === 'D') ? 0 : 0.08 * (1 - p.faible),
+            P = clamp(0.52 + (p.dri - o.q.q.def) * 0.03 + (this.t < p.flair ? 0.15 : 0) - pied, 0.3, 0.85);
           const n = note(P, X, Y, this.suite(V, X, Y, -1), x, y, keep) * 1.2 * (p.tr.prov || 1) * this.noise(p, 640);
           S.push({
             type: 'skill',
@@ -350,6 +364,7 @@ export const Porteur = (Base) =>
             ty: this.fy(t, clamp(Y + s * 1.5, 4, W - 4)),
             mx: this.fx(t, x + 1.5),
             my: this.fy(t, Y),
+            pres: o.d,
           });
         }
       }
@@ -408,6 +423,7 @@ export const Porteur = (Base) =>
       }
       if (o.type === 'skill') {
         p.skill = this.t + 1.1;
+        this.noterGeste(p, this.feinteDe(p, o.pres));
         p.skCd = this.t + 6 + this.R() * 7;
         p.carry = { tx: o.tx, ty: o.ty, sp: p.vm * 0.82, until: this.t + 1.1, note: o.note };
         return;
@@ -437,6 +453,20 @@ export const Porteur = (Base) =>
           (this.t < p.flair || this.t < (p.one || 0) ? 0 : clamp(turn - 1.2, 0, 2) * 0.16),
         opt: o,
       };
+    }
+    /** Le geste choisi pour passer son vis-à-vis : les plus difficiles demandent les meilleurs pieds. */
+    feinteDe(p, pres) {
+      const l = [
+        ['crochet', 3],
+        ['feinte', 2.5],
+        ['passement', p.dri > 14 ? 1.5 : 0],
+        ['doubleContact', p.dri > 15.5 ? (p.dri - 15) * 0.8 : 0],
+        ['petitPont', pres < 2.2 && p.dri > 15.5 ? (p.dri - 15) * 0.5 : 0],
+        ['roulette', p.tec > 16.5 && p.press > 0.25 ? (p.tec - 16) * 0.5 : 0],
+      ];
+      let u = this.R() * l.reduce((n, x) => n + x[1], 0);
+      for (const [nom, w] of l) if ((u -= w) <= 0) return nom;
+      return 'crochet';
     }
     look(p, S, base) {
       let r = null;

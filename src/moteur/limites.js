@@ -1,6 +1,6 @@
 /** Sorties du ballon, poteaux et buts. */
 import { CONFIG as C } from './config.js';
-import { L, W, CY, clamp, lerp } from './outils.js';
+import { L, W, CY, clamp, hyp, lerp } from './outils.js';
 
 /** Fin de chaque période, en secondes : deux mi-temps, puis la prolongation. */
 export const FINS = [2700, 5400, 6300, 7200];
@@ -51,6 +51,7 @@ export const Limites = (Base) =>
         }
         if (hit) {
           this.T[att].s.post = (this.T[att].s.post || 0) + 1;
+          if (b.last) this.ev('poteau', `${b.last.name} : sur le poteau`, att);
           b.curl = 0;
           if (b.vx * s < 0) {
             const off = b.off;
@@ -61,6 +62,7 @@ export const Limites = (Base) =>
             b.pass = null;
             this.loose();
             b.off = off;
+            this.repousser(att);
             return;
           }
         }
@@ -78,12 +80,12 @@ export const Limites = (Base) =>
         } else this.dead('goalkick', def, X ? L - 5.5 : 5.5, CY + (b.y < CY ? -5 : 5), 4.4, 7.5);
       } else {
         if (b.pass) b.pass.from.s.lost++;
+        if (b.pass?.sw) this.T[b.pass.team].s.renversementsDehors++;
         this.dead('throw', 1 - lt, clamp(b.x, 0.6, L - 0.6), b.y < 0 ? 0 : W, 2.8, 6.5);
       }
     }
     goal(t) {
-      const b = this.b,
-        s = b.shot;
+      const b = this.b;
       let sc = null,
         own = false;
       const ls = this.lastShot;
@@ -100,10 +102,12 @@ export const Limites = (Base) =>
         own = true;
       }
       this.score[t]++;
-      const lp = this.lastPass,
-        as =
-          !own && lp && lp.to === sc && lp.from !== sc && this.t - lp.t < 9 && !(s && (s.pen || s.fk)) ? lp.from : null;
-      if (!own && !(ls && ls.p === sc && this.t - ls.t < 3)) {
+      /* un seul passeur, connu au moment de la frappe : jamais sur un penalty, un coup franc direct ou un ballon repoussé */
+      const tir = !own && ls && ls.p === sc && this.t - ls.t < 3 ? ls : null,
+        lp = !own && !tir && this.lastPass?.to === sc && this.lastPass.from !== sc ? this.lastPass : null,
+        as = tir ? tir.passeur : lp && this.t - lp.t < 12 ? lp.from : null,
+        pre = tir ? tir.avant : as ? (lp.avant ?? null) : null;
+      if (!own && !tir) {
         sc.s.shot++;
         sc.s.on++;
         sc.s.xg += 0.05;
@@ -115,6 +119,7 @@ export const Limites = (Base) =>
       if (!own) {
         sc.s.goal++;
         if (as) as.s.assist++;
+        if (as && pre) pre.s.pre++;
       }
       const g = this.gk(1 - t);
       if (g) g.s.conc++;
@@ -124,10 +129,18 @@ export const Limites = (Base) =>
         min: this.label().includes('+')
           ? `${FINS[this.half - 1] / 60}+` + this.label().split('+')[1]
           : String(this.minute()),
-        pen: !!(s && s.pen),
+        pen: !!(tir && tir.pen),
         own,
+        ...{ passeur: as?.name ?? null, avant: as ? (pre?.name ?? null) : null },
+        ...{
+          type: own ? 'csc' : (tir?.type ?? (b.owner === sc ? 'conduite' : 'centreTir')),
+          corps: own ? null : (tir?.corps ?? 'droit'),
+        },
+        ...{ origine: tir?.origine ?? this.origine(t), rebond: !!tir?.rebond, centre: !!tir?.centre },
+        distance: own ? null : Math.round(tir?.d ?? hyp(L - this.fx(t, sc.x), sc.y - CY)),
+        ...{ prolongation: this.half > 2, pas: this.pas },
       });
-      this.ev('goal', sc.name + (own ? ' (c.s.c.)' : s && s.pen ? ' (pen.)' : ''), t);
+      this.ev('goal', sc.name + (own ? ' (c.s.c.)' : tir?.pen ? ' (pen.)' : ''), t);
       b.vx *= 0.25;
       b.vy *= 0.25;
       this.dead('kickoff', 1 - t, 52.5, CY, 7, 9);

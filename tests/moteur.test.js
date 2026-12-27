@@ -35,3 +35,50 @@ test('le moteur accepte les équipes dans un autre ordre', () => {
   const m = jouer(42, [BRESIL, FRANCE]);
   assert.equal(m.summary().teams[0].name, 'Brésil');
 });
+
+/* ---------- Buts, passes, pieds et changements d'aile ---------- */
+test('chaque but dit qui marque, qui passe et comment, sans passeur abusif', () => {
+  let buts = 0;
+  for (const g of [11, 12, 13, 14]) {
+    const m = jouer(g),
+      noms = m.T.map((T) => new Set(T.all.map((p) => p.name)));
+    for (const b of m.goals) {
+      buts++;
+      assert.ok(b.type && b.origine, JSON.stringify(b));
+      if (b.own || b.pen || b.type === 'coupFranc' || b.rebond) assert.equal(b.passeur, null, b.type);
+      if (b.passeur) assert.ok(noms[b.team].has(b.passeur) && b.passeur !== b.name);
+      if (b.avant) assert.ok(b.passeur && b.avant !== b.passeur && b.avant !== b.name);
+    }
+    const passes = m.T.flatMap((T) => T.all).reduce((n, p) => n + p.s.assist, 0);
+    assert.equal(passes, m.goals.filter((b) => b.passeur).length, 'une seule passe décisive par but');
+  }
+  assert.ok(buts > 0);
+});
+test('un ballon repoussé efface la dernière passe', () => {
+  const m = jouer(5),
+    [a, b] = m.T[0].all;
+  m.lastPass = { from: a, to: b, t: m.t };
+  m.repousser(0);
+  assert.equal(m.lastPass, null);
+});
+test('le mauvais pied coûte d’autant plus cher qu’il est faible', () => {
+  const m = new Match(1),
+    p = { pied: 'D', face: 0, x: 50, y: 30, faible: 0.9 };
+  assert.equal(m.footPenalty(p, 60, 30), 1, 'devant lui, son bon pied');
+  const bon = m.footPenalty(p, 50, 40),
+    moyen = m.footPenalty({ ...p, faible: 0.5 }, 50, 40),
+    faible = m.footPenalty({ ...p, faible: 0.1 }, 50, 40);
+  assert.ok(1 < bon && bon < moyen && moyen < faible && faible < 1.5);
+  assert.equal(m.footPenalty({ ...p, pied: 'G' }, 50, 40), 1);
+});
+test('un changement d’aile sort rarement du terrain', () => {
+  let n = 0,
+    dehors = 0;
+  for (const g of [21, 22, 23, 24])
+    for (const T of jouer(g).T) {
+      n += T.s.renversements;
+      dehors += T.s.renversementsDehors;
+    }
+  assert.ok(n > 20, `${n} changements d’aile`);
+  assert.ok(dehors / n < 0.12, `${dehors} sur ${n}`);
+});

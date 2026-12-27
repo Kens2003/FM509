@@ -146,7 +146,10 @@ export const Arrets = (Base) =>
       if (r.type === 'kickoff') k = by('ST') || by('AM');
       else if (r.type === 'goalkick') k = ps.find((p) => p.gk);
       else if (r.type === 'penalty' || r.type === 'corner' || (r.type === 'freekick' && f > 68))
-        k = star || ps.filter((p) => !p.gk).sort((a, b) => b.tec + b.loi - a.tec - a.loi)[0];
+        k =
+          this.tireurDe(r.type, r.team) ||
+          star ||
+          ps.filter((p) => !p.gk).sort((a, b) => b.tec + b.loi - a.tec - a.loi)[0];
       if (r.type === 'corner' && k && hyp(k.x - r.x, k.y - r.y) > 55) k = null;
       if (!k) {
         let m = 1e9;
@@ -168,6 +171,15 @@ export const Arrets = (Base) =>
         }
       }
       r.taker = k;
+    }
+    /** Tireur choisi par le plan, sinon le meilleur dans ce geste précis. `null` : la fiche ne le dit pas. */
+    tireurDe(type, t) {
+      const l = this.T[t].ps.filter((p) => !p.gk),
+        c = { penalty: 'pen', freekick: 'cf', corner: 'corner' }[type],
+        choisi = l.find((p) => p.name === this.data[t].tireurs?.[c]);
+      if (choisi) return choisi;
+      if (type === 'penalty' || !this.data[t].tireurs) return null;
+      return l.reduce((a, b) => (b.q[c] > a.q[c] ? b : a), l[0]) ?? null;
     }
     deadStep() {
       const r = this.rs,
@@ -369,6 +381,9 @@ export const Arrets = (Base) =>
       k.recv = this.t;
       this.rs = null;
       k.act = null;
+      this.lastPass = null;
+      this.repousse = null;
+      this.phaseJeu = { team: t, t: this.t, type: r.type };
       this.solo = k; /* il ne peut pas rejouer le ballon avant un autre joueur */
       const x = this.fx(t, r.x),
         y = this.fy(t, r.y),
@@ -389,17 +404,27 @@ export const Arrets = (Base) =>
       if (r.type === 'corner' || (r.type === 'freekick' && x > 74)) {
         const c = this.mates(k).filter((p) => p !== k && !p.gk && this.fx(t, p.x) > 88);
         if (c.length && R() < (r.type === 'corner' ? 0.85 : 0.95)) {
+          /* premier poteau, second poteau, axe ou en retrait : le tireur varie */
           let m = null,
             bw = -1;
+          const u = R(),
+            zone = u < 0.25 ? 'premier' : u < 0.5 ? 'second' : u < 0.88 ? 'axe' : 'retrait',
+            cote = y < CY ? -1 : 1;
           for (const p of c) {
-            const w = p.tet * 0.05 + R() * 0.9 + (p.tr.near ? 0.2 : 0);
+            const dy = (this.fy(t, p.y) - CY) * cote,
+              grand = p.kind === 'CB' ? 0.18 : 0,
+              ici = { premier: dy > 2.5, second: dy < -2.5, axe: Math.abs(dy) < 6, retrait: this.fx(t, p.x) < 94 }[
+                zone
+              ],
+              w = p.tet * 0.05 + R() * 0.9 + (p.tr.near ? 0.2 : 0) + (ici ? 0.3 : 0) + grand;
             if (w > bw) {
               bw = w;
               m = p;
             }
           }
-          const X = m.x + this.dir[t] * 1.2 + this.gauss() * 1.3,
-            Y = m.y + this.gauss() * 1.5,
+          const pq = 1.35 - k.q.corner * 0.022,
+            X = m.x + this.dir[t] * 1.2 + this.gauss() * 1.3 * pq,
+            Y = m.y + this.gauss() * 1.5 * pq,
             D = hyp(X - b.x, Y - b.y),
             T = 0.75 + D * 0.024;
           this.T[t].s.pass++;

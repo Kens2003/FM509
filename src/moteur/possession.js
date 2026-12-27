@@ -17,7 +17,7 @@ export const Possession = (Base) =>
         if (bp.team === p.team && bp.from !== p) {
           bp.from.s.ok++;
           T.s.ok++;
-          this.lastPass = { from: bp.from, to: p, t: this.t };
+          this.recue(bp, p);
           if (this.seq.t !== p.team) this.endSeq();
           this.seq.t = p.team;
           this.seq.n++;
@@ -58,6 +58,35 @@ export const Possession = (Base) =>
       }
       return true;
     }
+    /** Une passe arrive : dernière passe, avant-dernière passe et combinaisons à deux ou trois. */
+    recue(bp, p) {
+      const T = this.T[p.team],
+        q = this.lastPass,
+        suite = q && q.to === bp.from && this.t - q.t < 10,
+        avant = suite && q.from !== p ? q.from : null;
+      if (bp.kind === 'cross') bp.from.s.crossOk++;
+      this.lastPass = {
+        from: bp.from,
+        to: p,
+        t: this.t,
+        kind: bp.kind,
+        avant,
+        x: bp.x0,
+        depart: bp.t,
+        tete: suite ? q : null,
+      };
+      if (!suite || bp.kind === 'throw') return;
+      const x = this.fx(p.team, p.x),
+        une = bp.t - q.t < 1.3;
+      if (q.from === p) {
+        if (this.t - q.depart < 5 && x > q.x + 4) T.s.unedeux++;
+      } else {
+        if (une && x > q.x + 6 && T.tok.some((k) => k.p === p && k.type !== 'drop')) T.s.troisieme++;
+        const z = q.tete;
+        if (z && z.from === p && this.t - z.depart < 9) T.s.triangle++;
+      }
+      q.tete = null;
+    }
     setHold(p) {
       let m = 9;
       for (const o of this.opps(p)) m = Math.min(m, hyp(o.x - p.x, o.y - p.y));
@@ -70,6 +99,12 @@ export const Possession = (Base) =>
             : 1 + this.R() * 1.2
           : clamp(lerp(C.hold.min, C.hold.max, s) * (0.55 + this.R() * 0.5) * (p.tr.hold || 1), 0.15, 2.6));
     }
+    /** D'où vient l'action : coup de pied arrêté récent, ballon récupéré haut, contre, ou construction. */
+    origine(t) {
+      const f = this.phaseJeu,
+        durees = { penalty: 6, corner: 9, freekick: 9, throw: 12, contre: 14, pressing: 7 };
+      return f && f.team === t && this.t - f.t < (durees[f.type] ?? 0) ? f.type : 'construit';
+    }
     endSeq() {
       if (this.seq.n >= 8 && this.seq.t >= 0) this.T[this.seq.t].s.seq8++;
       this.seq = { t: -1, n: 0 };
@@ -81,6 +116,7 @@ export const Possession = (Base) =>
         bx = this.fx(t, this.b.x);
       this.endSeq();
       this.poss = t;
+      this.lastPass = null;
       A.recT = this.t;
       D.lossT = this.t;
       A.tok = [];
@@ -94,6 +130,7 @@ export const Possession = (Base) =>
       for (const q of D.ps) if (!q.gk && this.fx(t, q.x) < bx + 1) n++;
       A.counter = n >= 4 ? this.t + 5 : 0;
       if (n >= 4) A.s.counter++;
+      this.phaseJeu = { team: t, t: this.t, type: bx > 62 ? 'pressing' : n >= 4 ? 'contre' : 'construit' };
       D.counter = 0;
       A.nextDepth = n >= 4 ? 0 : this.t + 1;
       D.cpress =

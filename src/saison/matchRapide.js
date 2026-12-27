@@ -20,6 +20,11 @@ export const REGLAGES = {
   ecart: 0.058,
   jaunes: 1.9,
   rouges: 0.06,
+  /** Mêmes repères que le moteur complet : environ 26 tirs par match, dont un tiers cadrés. */
+  tirsRates: 4.5,
+  tirsParBut: 4.6,
+  cadresRates: 0.24,
+  corners: 2.9,
 };
 /** Poids de chaque poste pour marquer, faire marquer, attaquer et défendre. */
 const MARQUE = {
@@ -78,6 +83,46 @@ const DEFENSE = {
   AG: 0.25,
   BU: 0.1,
 };
+/** Avant-dernière passe : elle vient surtout du milieu. */
+const AVANT = { G: 0.15, DC: 0.9, MDC: 1.6, MC: 1.8, MOC: 1.4, BU: 0.6 };
+/** Façon de marquer, d'après le poste et les qualités du buteur. */
+function natureDuBut(x, passeur, R) {
+  const n = (c) => x.j.notes[RANG[c]] ?? 60,
+    choix = (l) => {
+      let v = R() * l.reduce((s, y) => s + y[1], 0);
+      for (const [k, w] of l) if ((v -= w) < 0) return k;
+      return l[0][0];
+    },
+    derriere = x.poste === 'DC';
+  if (!passeur && n('coupsFrancs') >= 76 && R() < 0.14) return ['coupFranc', 'freekick'];
+  const loin = { MC: 0.34, MDC: 0.4, MOC: 0.2, AD: 0.12, AG: 0.12, MD: 0.15, MG: 0.15, BU: 0.05 }[x.poste] ?? 0.08,
+    type = choix([
+      ['tir', 0.42],
+      ['tete', (derriere ? 1.6 : x.poste === 'BU' ? 0.2 : 0.07) * (n('tete') / 70) ** 2],
+      ['reprise', passeur ? 0.22 : 0],
+      ['loin', loin * (n('tirsLoin') / 70) ** 2],
+      ['enroule', ['AD', 'AG', 'MOC'].includes(x.poste) ? 0.14 * (n('effet') / 70) ** 2 : 0.02],
+      ['volee', 0.04 * (n('volees') / 70) ** 2],
+      ['pichenette', 0.02],
+    ]),
+    origine = choix(
+      derriere
+        ? [
+            ['corner', 6],
+            ['freekick', 2],
+            ['construit', 1.5],
+          ]
+        : [
+            ['construit', 5.5],
+            ['contre', 1.7],
+            ['pressing', 1.3],
+            ['corner', type === 'tete' ? 2 : 0.5],
+            ['freekick', 0.4],
+            ['throw', 0.3],
+          ],
+    );
+  return [type, origine];
+}
 /** Sommes de référence, celles du 4-2-3-1. */
 const REF_ATTAQUE = 8.8,
   REF_DEFENSE = 12.1;
@@ -278,17 +323,45 @@ export function jouerRapide(cle, equipes, regle = {}) {
           l = t.feuille.filter((x) => present(x, min)),
           x = tirer(l, (y) => MARQUE[y.poste] * note(y, 'finition')),
           pen = R() < 0.09,
+          csc =
+            !pen && R() < 0.025
+              ? tirer(
+                  T[1 - t.camp].feuille.filter((y) => present(y, min) && y.poste !== 'G'),
+                  (y) => (DERRIERE.has(y.poste) ? 3 : 0.4),
+                )
+              : null,
           passeur =
-            !pen && R() < 0.76
+            !pen && !csc && R() < 0.76
               ? tirer(
                   l.filter((y) => y !== x),
                   (y) => PASSE[y.poste] * note(y, 'vision'),
                 )
               : null;
+        score[t.camp]++;
+        if (csc) {
+          faits.push({
+            min,
+            type: 'goal',
+            camp: t.camp,
+            x: csc,
+            passeur: null,
+            pen: false,
+            genre: 'csc',
+            origine: 'construit',
+          });
+          continue;
+        }
         x.buts++;
         if (passeur) passeur.passesD++;
-        score[t.camp]++;
-        faits.push({ min, type: 'goal', camp: t.camp, x, passeur, pen });
+        const [genre, origine] = pen ? ['penalty', 'penalty'] : natureDuBut(x, passeur, R),
+          avant =
+            passeur && R() < 0.8
+              ? tirer(
+                  l.filter((y) => y !== x && y !== passeur),
+                  (y) => (AVANT[y.poste] ?? 1) * note(y, 'passesCourtes'),
+                )
+              : null;
+        faits.push({ min, type: 'goal', camp: t.camp, x, passeur, avant, pen, genre, origine });
       }
     for (const t of T)
       for (let k = poisson(REGLAGES.jaunes * duree * (0.7 + t.consignes.pression / 170)); k > 0; k--) {
@@ -347,20 +420,20 @@ export function jouerRapide(cle, equipes, regle = {}) {
       borner(50 + (niveaux[0] - niveaux[1]) * 1.1 + (ballon[0] - ballon[1]) * 0.16 + normale(R) * 5, 26, 74),
     );
   const stats = score.map((n, i) => {
-    const rate = poisson(3.6 + attendus[i] * 3.2),
+    const rate = poisson(REGLAGES.tirsRates + attendus[i] * REGLAGES.tirsParBut),
       possession = i ? 100 - part : part,
       passes = Math.round(((possession * 4.2 + (T[i].consignes.soutien - 50) * 0.5) * terme) / 90 + normale(R) * 14);
     return {
       possession,
       tirs: n + rate,
-      cadres: n + Array.from({ length: rate }, () => R() < 0.3).filter(Boolean).length,
+      cadres: n + Array.from({ length: rate }, () => R() < REGLAGES.cadresRates).filter(Boolean).length,
       passes,
       reussies: Math.round(
         (passes *
           borner(83 + (niveaux[i] - 76) * 0.35 + (T[i].consignes.soutien - 50) * 0.05 + normale(R) * 2, 74, 91)) /
           100,
       ),
-      corners: poisson(2.4),
+      corners: poisson(REGLAGES.corners),
       horsJeu: poisson(1),
       fautes: poisson(5.6 + T[i].consignes.pression / 60),
     };

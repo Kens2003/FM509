@@ -86,7 +86,13 @@ export class SourceBase extends SourceSaison {
       fiche = (id) => this.origines.get(id),
       etat = (id) => {
         const j = this.joueur(id);
-        return { nom: j.nom, court: j.court, numero: j.numero, cond: j.condition ?? 100 };
+        return {
+          nom: j.nom,
+          court: j.court,
+          numero: j.numero,
+          cond: j.condition ?? 100,
+          forme: this.monde?.joueurs.get(id)?.forme,
+        };
       };
     return clubs.map((_, i) => {
       const p = autres[i],

@@ -44,6 +44,14 @@ const TYPES = ['goal', 'yellow', 'red', 'sub', 'forme'],
  * dire 90 buts. Il ajoute les formations de départ, les changements de système, la prolongation et les tirs au but.
  */
 const SECOND = SIGNES[BASE - 1];
+/**
+ * Troisième format : le second, plus deux signes par but (nature et origine, puis avant-dernier passeur). Un but contre
+ * son camp y porte le rang de son auteur dans l'autre équipe.
+ */
+const TROISIEME = SIGNES[BASE - 2];
+/** Ordres figés : un ajout se fait à la fin. */
+const GENRES = 'tir|tete|reprise|loin|enroule|volee|pichenette|penalty|coupFranc|csc|lob|talonnade'.split('|'),
+  ORIGINES = 'construit|contre|pressing|corner|freekick|throw|penalty'.split('|');
 /** Ordre figé : une nouvelle formation s'ajoute à la fin. */
 const FORMES =
   '4-3-3|4-3-3 offensif|4-2-3-1|4-4-2|4-4-2 losange|4-4-1-1|4-1-4-1|4-5-1|4-2-4|4-3-2-1|3-5-2|3-4-3|3-4-2-1|5-3-2|5-4-1'.split(
@@ -61,7 +69,7 @@ export function ecrireMatch({ score, faits, stats, feuilles, formations, prolong
     /* au-delà de 90 minutes, une minute prend deux signes */
     minute = (n) => (prolongation ? e.deux(n) : e.un(n));
   if (formations) {
-    e.t += SECOND;
+    e.t += TROISIEME;
     formations.forEach((f) => e.un(rangForme(f)));
     e.un((prolongation ? 1 : 0) + (tab ? 2 : 0));
     if (tab) tab.forEach((n) => e.un(n));
@@ -86,21 +94,28 @@ export function ecrireMatch({ score, faits, stats, feuilles, formations, prolong
       e.un(rangForme(f.formation));
       continue;
     }
-    e.un(l.indexOf(f.x));
-    if (f.type === 'goal') e.un(l.indexOf(f.passeur) + 1);
+    e.un((f.genre === 'csc' ? feuilles[1 - f.camp] : l).indexOf(f.x));
+    if (f.type === 'goal') {
+      e.un(l.indexOf(f.passeur) + 1);
+      if (formations) {
+        e.un(Math.max(0, GENRES.indexOf(f.genre)) * ORIGINES.length + Math.max(0, ORIGINES.indexOf(f.origine)));
+        e.un(l.indexOf(f.avant) + 1);
+      }
+    }
     if (f.type === 'sub') e.un(l.indexOf(f.sort));
   }
   return e.t;
 }
 /** Partie ajoutée par le second format, et position où commence le reste. */
 function entete(t) {
-  if (t[0] !== SECOND) return { debut: 0, formations: null, prolongation: false, tab: null };
+  const details = t[0] === TROISIEME;
+  if (!details && t[0] !== SECOND) return { debut: 0, details, formations: null, prolongation: false, tab: null };
   const r = new Lecture(t);
   r.i = 1;
   const formations = [FORMES[r.un()], FORMES[r.un()]],
     c = r.un(),
     tab = c & 2 ? [r.un(), r.un()] : null;
-  return { debut: r.i, formations, prolongation: Boolean(c & 1), tab };
+  return { debut: r.i, details, formations, prolongation: Boolean(c & 1), tab };
 }
 export const lireScore = (t) => {
   const { debut } = entete(t);
@@ -110,7 +125,7 @@ export const lireScore = (t) => {
 export const lireTab = (t) => entete(t).tab;
 /** Les onze premiers de chaque feuille sont titulaires ; pour les autres, la minute est celle de leur entrée. */
 export function lireMatch(t) {
-  const { debut, formations, prolongation, tab } = entete(t),
+  const { debut, details, formations, prolongation, tab } = entete(t),
     r = new Lecture(t),
     minute = () => (prolongation ? r.deux() : r.un()),
     terme = prolongation ? 120 : 90;
@@ -142,9 +157,20 @@ export function lireMatch(t) {
         f.formation = FORMES[r.un()];
         return f;
       }
-      f.x = l[r.un()];
+      const rang = r.un();
+      f.x = l[rang];
       if (f.type === 'goal') {
         f.passeur = l[r.un() - 1] ?? null;
+        if (details) {
+          const g = r.un();
+          f.genre = GENRES[Math.floor(g / ORIGINES.length)];
+          f.origine = ORIGINES[g % ORIGINES.length];
+          f.avant = l[r.un() - 1] ?? null;
+        }
+        if (f.genre === 'csc') {
+          f.x = feuilles[1 - f.camp][rang];
+          return f;
+        }
         f.x.buts++;
         if (f.passeur) f.passeur.passesD++;
       }

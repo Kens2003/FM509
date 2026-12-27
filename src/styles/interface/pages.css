@@ -1782,6 +1782,10 @@ a.affrontement:hover {
 .liste-buts ul:first-child {
   text-align: right;
 }
+.but-detail {
+  display: block;
+  color: var(--texte-2);
+}
 .liste-buts .ic {
   width: 11px;
   margin-right: 6px;
