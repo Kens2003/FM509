@@ -5,8 +5,12 @@
  */
 import { generateur } from '../donnees/services/hasard.js';
 import { arrondirMontant } from '../donnees/services/calculValeur.js';
+import { joursEntre } from '../donnees/services/calculAge.js';
+import { plafondAutorise } from './budgets.js';
+import { disponible } from './finances.js';
+import { ageDe } from './joueurs.js';
 import { effet } from './personnel.js';
-import { avisDuJoueur, prixDemande, salaireAttendu, statutPour } from './marche.js';
+import { avisDuJoueur, besoins, prixDemande, salaireAttendu, statutPour } from './marche.js';
 
 export const SUIVIS_MAX = 15;
 /** Matchs observés nécessaires pour passer au niveau suivant, et marge d'erreur du prix à chaque niveau. */
@@ -63,4 +67,66 @@ export function interetConnu(m, j) {
     contre: { etat: 'hesite', motif: a.motif },
     non: { etat: 'refuse', motif: a.motif },
   }[a.reponse];
+}
+
+/* ---------- Le rapport des recruteurs ---------- */
+const borner = (v) => Math.max(0, Math.min(100, v));
+/** Ce qui compte pour nous : besoin, rôle, argent, envie du joueur, marge d'avenir, suivi déjà fait. */
+const METIER = {
+  ...{ GK: 'gardien', CB: 'défenseur central', LB: 'latéral gauche', RB: 'latéral droit', DM: 'milieu défensif' },
+  ...{ LWB: 'piston gauche', RWB: 'piston droit', CM: 'milieu', AM: 'milieu offensif', LM: 'milieu gauche' },
+  ...{ RM: 'milieu droit', LW: 'ailier gauche', RW: 'ailier droit', ST: 'avant-centre', SS: 'second attaquant' },
+};
+const POIDS = { besoin: 30, role: 20, finance: 20, interet: 15, avenir: 10, suivi: 5 };
+/** Joueurs conseillés, le plus utile d'abord : { joueurId, raison, besoin }. Ni note ni avenir chiffré n'en sortent. */
+export function rapport(m, exclus = new Set()) {
+  const c = m.clubs.get(m.moi),
+    budget = disponible(c.fin),
+    marge = plafondAutorise(m, m.moi) - m.masse(m.moi),
+    r = [];
+  for (const b of besoins(m, m.moi).slice(0, 5)) {
+    const l = m
+      .parPoste(b.base)
+      .filter((j) => j.clubId !== m.moi && !j.fictif && !j.pret && !j.intransferable && !exclus.has(j.id))
+      .filter((j) => j.moy >= c.niveau - 7 && j.moy <= c.niveau + 5 && !r.some((x) => x.joueurId === j.id))
+      .map((j) => [
+        j.moy + (ageDe(j, m.date) <= 22 ? 3 : 0) + generateur(m.graine, j.id, m.date.slice(0, 7), 'rapport')() * 3,
+        j,
+      ])
+      .sort((x, y) => y[0] - x[0])
+      .slice(0, 12);
+    for (const [, j] of l) {
+      const prix = j.clubId ? prixDemande(m, j) : 0,
+        salaire = salaireAttendu(m, j, m.moi);
+      /* un nom hors de portée ne rend service à personne */
+      if (prix > budget * 1.15 || salaire > marge) continue;
+      const avis = avisDuJoueur(m, j, m.moi, { statut: statutPour(m, j, m.moi), salaire }).reponse;
+      if (avis === 'non') continue;
+      const d = {
+          besoin: borner(b.score * 1.5),
+          role: borner(55 + (j.moy - b.moy) * 9),
+          finance: borner(100 - (75 * prix) / Math.max(1, budget)),
+          interet: avis === 'oui' ? 90 : 60,
+          avenir: borner(30 + (26 - ageDe(j, m.date)) * 7),
+          suivi: m.suivis[j.id] ? 100 : 20,
+        },
+        note = Object.entries(POIDS).reduce((s, [k, w]) => s + (d[k] * w) / 100, 0),
+        fort = !j.clubId
+          ? 'libre de tout contrat'
+          : j.liste
+            ? 'son club l’a placé sur la liste des transferts'
+            : j.contrat && joursEntre(m.date, j.contrat.fin) < 200
+              ? 'son contrat se termine bientôt'
+              : d.role > 75
+                ? 'il serait titulaire chez nous'
+                : d.avenir > 60
+                  ? 'jeune, il peut grandir avec nous'
+                  : 'son prix entre dans nos moyens';
+      r.push({ joueurId: j.id, note, besoin: b.poste, raison: `${METIER[j.poste] ?? 'joueur'}, ${fort}` });
+    }
+  }
+  r.sort((x, y) => y.note - x.note || (x.joueurId < y.joueurId ? -1 : 1));
+  /* deux joueurs au plus pour un même besoin */
+  const compte = {};
+  return r.filter((x) => (compte[x.besoin] = (compte[x.besoin] ?? 0) + 1) <= 2).map(({ note, ...x }) => (void note, x));
 }

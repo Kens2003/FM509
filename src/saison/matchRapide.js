@@ -31,16 +31,16 @@ export const REGLAGES = {
 const MARQUE = {
   G: 0,
   DD: 0.3,
-  DC: 0.35,
+  DC: 0.55,
   DG: 0.3,
-  MDC: 0.4,
-  MC: 0.8,
-  MD: 1.1,
-  MG: 1.1,
-  MOC: 1.7,
-  AD: 2,
-  AG: 2,
-  BU: 3.2,
+  MDC: 0.6,
+  MC: 1.05,
+  MD: 1.4,
+  MG: 1.4,
+  MOC: 1.85,
+  AD: 2.45,
+  AG: 2.45,
+  BU: 2.6,
 };
 const PASSE = {
   G: 0.05,
@@ -344,8 +344,23 @@ export function jouerRapide(cle, equipes, regle = {}) {
         const min = entre(a + 1, b),
           note = (x, c) => (x.j.notes[RANG[c]] / 60) ** 2,
           l = t.feuille.filter((x) => present(x, min)),
-          x = tirer(l, (y) => MARQUE[y.poste] * note(y, 'finition')),
           pen = R() < 0.09,
+          /* un penalty revient au meilleur tireur présent ; sinon chacun marque à sa façon : devant le but, de loin, de la tête */
+          x =
+            (pen &&
+              l.reduce(
+                (a, y) => (y.poste !== 'G' && (!a || note(y, 'penaltys') > note(a, 'penaltys')) ? y : a),
+                null,
+              )) ||
+            tirer(
+              l,
+              (y) =>
+                MARQUE[y.poste] *
+                (0.62 * note(y, 'finition') +
+                  0.2 * note(y, 'appels') +
+                  0.18 * Math.max(note(y, 'tirsLoin'), note(y, 'tete'))) *
+                (y.j.flair ?? 1),
+            ),
           csc =
             !pen && R() < 0.025
               ? tirer(
@@ -354,7 +369,7 @@ export function jouerRapide(cle, equipes, regle = {}) {
                 )
               : null,
           passeur =
-            !pen && !csc && R() < 0.76
+            !pen && !csc && R() < 0.78
               ? tirer(
                   l.filter((y) => y !== x),
                   (y) => PASSE[y.poste] * note(y, 'vision'),

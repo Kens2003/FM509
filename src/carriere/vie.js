@@ -143,6 +143,16 @@ export const offreRecue = (m, o) => {
     ],
   });
 };
+export const pretDemande = (m, o) => {
+  const j = m.joueurs.get(o.joueurId);
+  return poster(m, {
+    ...{ type: 'offre', de: 'Direction sportive', objet: `Demande de prêt pour ${j.nom}`, lien: `offre/${o.id}` },
+    corps: [
+      `[[c:${o.clubId}]] souhaite accueillir [[j:${j.id}]] jusqu’à la fin de la saison.`,
+      `Le club prendrait ${o.part} % de son salaire${o.montant ? ` et verserait ${euros(o.montant)}` : ''}${o.option ? `, avec une option d’achat de ${euros(o.option)}` : ''}.`,
+    ],
+  });
+};
 export const reponse = (m, o) => {
   const j = m.joueurs.get(o.joueurId),
     t = {
@@ -160,7 +170,8 @@ export const reponse = (m, o) => {
 };
 
 /* ---------- Clubs et entraîneurs ---------- */
-export function banc(m, c, quoi, { nom: qui, motif, examines = [], choisi = null }) {
+export function banc(m, c, quoi, { id, nom: qui, motif, examines = [], choisi = null }) {
+  const coach = id && qui ? `[[e:${id}|${qui}]]` : qui;
   m.journal.push({ date: m.date, type: `banc-${quoi}`, clubId: c.id, qui, motif: motif ?? null });
   if (c.division !== 1 && c.ligue !== m.clubs.get(m.moi)?.ligue) return;
   publier(m, {
@@ -171,12 +182,14 @@ export function banc(m, c, quoi, { nom: qui, motif, examines = [], choisi = null
     corps:
       quoi === 'depart'
         ? [
-            `[[c:${c.id}]] ${qui ? `se sépare de ${qui}` : 'change d’entraîneur'}. En cause : ${motif}.`,
+            `[[c:${c.id}]] ${qui ? `se sépare de ${coach}` : 'change d’entraîneur'}. En cause : ${motif}.`,
             'Un adjoint assure l’intérim pendant que la direction compare plusieurs profils.',
           ]
         : [
-            `[[c:${c.id}]] a choisi ${qui}.${choisi?.atout ? ` ${choisi.atout}.` : ''}`,
-            ...(examines.length ? [`Également étudiés : ${examines.map((x) => x.nom).join(', ')}.`] : []),
+            `[[c:${c.id}]] a choisi ${coach}.${choisi?.atout ? ` ${choisi.atout}.` : ''}`,
+            ...(examines.length
+              ? [`Également étudiés : ${examines.map((x) => `[[e:${x.id}|${x.nom}]]`).join(', ')}.`]
+              : []),
           ],
   });
 }
@@ -337,7 +350,7 @@ function grandesDates(m) {
       i = classer(m.divisions[c.ligue], matchs, { points: e.points, departage: e.departage }).findIndex(
         (x) => x.clubId === c.id,
       ),
-      competition = m.base.championnats.get(c.ligue).nom;
+      competition = m.base.championnats.get(c.ligue).nomCourt;
     if (!i)
       poster(m, {
         ...{ type: 'club', de: 'Direction', cle: `titre-${m.annee}`, lien: `competition/${c.ligue}` },

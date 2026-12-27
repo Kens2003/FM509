@@ -60,6 +60,7 @@ const neuf = (id) => ({
   ...{ id, matchs: 0, titulaire: 0, minutes: 0, buts: 0, penaltys: 0, passes: 0, jaunes: 0, rouges: 0, homme: 0 },
   ...{ somme: 0, brute: 0, off: 0, sol: 0, inf: 0, hauts: 0, cadres: 0, arrets: 0, inviolables: 0, decisifs: 0 },
   ...{ gn: 0, gNote: 0, gPoids: 0, gFaits: 0, finales: [], hommeFinale: [], clubs: new Map(), comps: new Map() },
+  detail: new Map(),
 });
 /** Une ligne par joueur ayant joué, quels que soient ses clubs successifs. */
 export function relever(m, { montent = {} } = {}) {
@@ -166,6 +167,15 @@ export function relever(m, { montent = {} } = {}) {
         c.note += p.note;
         s.clubs.set(club, c);
         s.comps.set(cle, (s.comps.get(cle) ?? 0) + min);
+        const d = s.detail.get(x.comp) ?? { matchs: 0, minutes: 0, buts: 0, passes: 0, inviolables: 0, somme: 0 };
+        d.matchs++;
+        d.minutes += min;
+        d.buts += p.buts;
+        d.passes += p.passesD;
+        if (min >= 60 && !contre) d.inviolables++;
+        /* le mérite d'une compétition : ses notes ajustées, ses gestes décisifs */
+        d.somme += (ajustee - 6) * poids + offensif * 0.35;
+        s.detail.set(x.comp, d);
       }
     });
   }
@@ -231,6 +241,7 @@ export function relever(m, { montent = {} } = {}) {
           .map(({ comp, nom, rang }) => ({ comp, nom, rang })),
       },
       clubs: clubs.map(({ id, matchs, minutes }) => ({ id, matchs, minutes })),
+      detail: s.detail,
     });
   }
   return {

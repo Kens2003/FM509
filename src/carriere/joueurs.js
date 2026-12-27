@@ -86,7 +86,25 @@ export function depuisBase(f, contrat, date, references = true) {
     ...etatNeuf(R),
   };
   if (valeur) j.cote = (valeur * 1e8) / formule(j, date);
+  else if (references) relever(j, age, date);
   return j;
+}
+/**
+ * Les valeurs fixées à la main dépassent la formule, surtout de 22 à 25 ans : les autres joueurs de ces âges sont donc un
+ * peu sous-évalués. On les relève de 3 à 8 %, de moins en moins à l'approche des trente premières valeurs du jeu.
+ */
+const RELEVE = [
+  [21, 0.05],
+  [25, 0.08],
+  [29, 0.03],
+];
+const PREMIERES = 98.9e8;
+function relever(j, age, date) {
+  const h = RELEVE.find(([a]) => age <= a)?.[1];
+  if (!h || !(j.moy >= 72)) return;
+  const v = formule(j, date),
+    part = Math.max(0, Math.min(1, (PREMIERES - v) / 25e8));
+  if (part) j.cote = Math.round((1 + h * part) * 1000) / 1000;
 }
 export const etatNeuf = (R) => ({
   cond: 88 + Math.floor(R() * 12),
@@ -119,14 +137,17 @@ function formule(j, date) {
  */
 export function valeurDe(j, date) {
   const v = formule(j, date);
-  return j.cote ? Math.round((v * j.cote) / 1e7) * 1e7 : v;
+  if (!j.cote) return v;
+  /* au-dessous du million, l'arrondi est plus fin : une petite valeur ne tombe jamais à zéro */
+  const pas = v * j.cote >= 1e8 ? 1e7 : 1e5;
+  return Math.round((v * j.cote) / pas) * pas;
 }
 /** Salaire annuel que ses qualités justifient dans un championnat. */
 export const salaireDe = (j, date, ligue) =>
   estimerSalaire({ niveau: j.moy, age: ageDe(j, date), championnatId: ligue }) * SEMAINES;
 
 export const disponible = (j, comp = null) =>
-  !j.retraite && !j.blessure && !(comp && (j.suspensions[comp] ?? 0) > 0) && j.clubId !== null;
+  !j.retraite && !j.blessure && !j.transit && !(comp && (j.suspensions[comp] ?? 0) > 0) && j.clubId !== null;
 
 /* ---------- Charge, fatigue et blessures ---------- */
 /** Minutes jouées sur les `n` derniers jours, date exclue. */
@@ -268,6 +289,14 @@ const MOBILES = [
   'cote',
   'habits',
   'apprend',
+  'equipe',
+  'sanction',
+  'statsJeunes',
+  'transit',
+  'intransferable',
+  'suivi',
+  'cours',
+  'sansSuite',
 ];
 /** Ce qui a changé depuis la fiche de départ, et rien d'autre. */
 export function ecrire(j, depart) {

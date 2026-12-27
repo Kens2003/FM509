@@ -11,8 +11,9 @@ import { espacer } from '../competitions/espacement.js';
 import { EXTERNES, effectifExterne, ficheClub } from '../competitions/externes.js';
 import { etape as etapeEpreuve, regleDe } from '../competitions/epreuves.js';
 import { semainesPrises } from '../competitions/formats.js';
-import { formerJeune, ouvrirPhase } from './saisons.js';
+import { appelerJeune, ouvrirPhase } from './saisons.js';
 import { Saison } from '../saison/saison.js';
+import { formationActuelle } from '../tactique/formations.js';
 import { creerCoach, preparer } from '../tactique/coach.js';
 import { forceClub } from './force.js';
 import {
@@ -33,6 +34,8 @@ import { prendreClub } from './defis.js';
 import { fixerObjectifs } from './objectifs.js';
 import { controler, horizon, peutEnregistrer } from './regles.js';
 import * as negociations from './negociations.js';
+import * as contrats from './contrats.js';
+import * as valeurs from './valeurs.js';
 import * as vie from './vie.js';
 import * as ballonOr from './recompenses/ballonOr.js';
 import { banc, posteNeuf, verifierContrat } from './banc.js';
@@ -40,6 +43,14 @@ import * as entrainement from './entrainement.js';
 import * as habitudes from './habitudes.js';
 import * as personnel from './personnel.js';
 import * as presse from './presse/entretien.js';
+import * as formation from './formation.js';
+import * as tempsDeJeu from './tempsDeJeu.js';
+import * as transit from './transit.js';
+import * as prets from './prets.js';
+import * as mandats from './mandats.js';
+import * as direction from './direction.js';
+import * as suites from './suites.js';
+import * as annonces from './annonces.js';
 import { ambianceDuMatch, ecartSupporters, presseNeuve } from './presse/relations.js';
 
 export const VERSION_MONDE = 1;
@@ -52,6 +63,20 @@ const qualites = (j) => {
     QUALITES.set(j.notes, { defense: m.DEF, vitesse: m.VIT });
   }
   return QUALITES.get(j.notes);
+};
+/**
+ * La réussite d'une saison devant le but : un milieu peut se découvrir buteur, un avant-centre connaître une année sans.
+ * Tirée une fois par joueur et par saison, elle ne change ni ses notes ni la force de son équipe.
+ */
+const FLAIRS = new WeakMap();
+const flair = (m, j) => {
+  const connu = FLAIRS.get(j);
+  if (connu?.annee === m.annee) return connu.v;
+  const R = generateur(m.graine, j.id, m.annee, 'flair'),
+    large = ['ST', 'SS'].includes(j.poste) ? 0.42 : 0.7,
+    v = Math.exp((R() + R() + R() - 1.5) * large);
+  FLAIRS.set(j, { annee: m.annee, v });
+  return v;
 };
 /** Décale une date de l'édition 2026-2027 ; une date connue au mois près le reste. */
 export const deplacerAnnee = (d, n) =>
@@ -105,6 +130,13 @@ export class Monde {
     this.presse = { ...presseNeuve(), ...structuredClone(etat?.presse ?? {}) };
     /* contrat, parcours et candidatures du manager : complétés tout seuls dans une ancienne sauvegarde */
     this.poste = { ...posteNeuf(), ...structuredClone(etat?.poste ?? {}) };
+    /* centre de formation, mandats du directeur sportif et demandes à la direction : ouverts à la première lecture */
+    this.formation = structuredClone(etat?.formation ?? null);
+    this.mandats = structuredClone(etat?.mandats ?? []);
+    this.demandes = structuredClone(etat?.demandes ?? []);
+    /* qualité d'accueil des clubs où nos joueurs ont été prêtés */
+    this.accueils = structuredClone(etat?.accueils ?? {});
+    this.vusRecruteur = structuredClone(etat?.vusRecruteur ?? []);
     this.ancienne = ancienne;
     this.fiches = new Map();
     this.peupler(contrats, etat);
@@ -113,10 +145,14 @@ export class Monde {
     else ouvrirPhase(this);
     for (const id of this.clubs.keys()) this.mesurer(id);
     personnel.equipe(this);
-    if (etat) return verifierContrat(this);
+    if (etat) {
+      verifierContrat(this);
+      return formation.ouvrir(this);
+    }
     this.attribuerStatuts();
     if (this.moi) prendreClub(this, this.moi);
     fixerObjectifs(this);
+    formation.ouvrir(this);
   }
 
   /* ---------- Installation ---------- */
@@ -227,6 +263,8 @@ export class Monde {
         interim: null,
       }),
     };
+    /* une formation retirée du jeu laisse sa place à sa voisine */
+    for (const k of ['formation', 'variante']) c.coach[k] = formationActuelle(c.coach[k]) ?? '4-2-3-1';
     c.fin ??= creerFinances(id, f.financesSimulees, this.masse(id), EXTERNES.get(id)?.niveau);
     c.culture ??= { attaque: c.coach.attaque, defense: c.coach.defense, attache: 60 };
     this.clubs.set(id, c);
@@ -253,21 +291,27 @@ export class Monde {
     this.listePrets = null;
     this.desordre = false;
     this.parClub = new Map();
+    this.parJeunes = new Map();
     this.postes = new Map();
     for (const j of this.joueurs.values()) {
       if (j.retraite) continue;
       if (j.clubId) {
-        if (!this.parClub.has(j.clubId)) this.parClub.set(j.clubId, []);
-        this.parClub.get(j.clubId).push(j);
+        const l = j.equipe === 'jeunes' ? this.parJeunes : this.parClub;
+        if (!l.has(j.clubId)) l.set(j.clubId, []);
+        l.get(j.clubId).push(j);
       }
       if (!this.postes.has(j.poste)) this.postes.set(j.poste, []);
       this.postes.get(j.poste).push(j);
     }
     /* un ordre fixe : une carrière rechargée prend exactement les mêmes décisions */
-    for (const l of [...this.parClub.values(), ...this.postes.values()]) l.sort(parId);
+    for (const l of [...this.parClub.values(), ...this.parJeunes.values(), ...this.postes.values()]) l.sort(parId);
   }
+  /** Groupe professionnel d'un club. Les jeunes du centre et les écartés sont dans `jeunesDe`. */
   effectif(id) {
     return this.parClub.get(id) ?? [];
+  }
+  jeunesDe(id) {
+    return this.parJeunes.get(id) ?? [];
   }
   parPoste(p) {
     return this.postes.get(p) ?? [];
@@ -275,6 +319,7 @@ export class Monde {
   /** Masse salariale annuelle, prêts partagés compris. */
   masse(id) {
     let s = 0;
+    for (const j of this.jeunesDe(id)) s += j.contrat?.salaire ?? 0;
     for (const j of this.effectif(id)) s += (j.contrat?.salaire ?? 0) * (j.pret ? 1 - (j.pret.part ?? 50) / 100 : 1);
     for (const j of this.pretes?.(id) ?? []) s += (j.contrat?.salaire ?? 0) * ((j.pret.part ?? 50) / 100);
     return Math.round(s);
@@ -406,12 +451,13 @@ export class Monde {
           charge: Math.min(100, J.charge(j, this.date, 14) / 4.2),
         },
         ...qualites(j),
+        flair: flair(this, j),
         priorite: { icone: 1.6, pilier: 1, titulaire: 0.5, espoir: 0.3 }[j.contrat?.statut] ?? 0,
       });
     let l = tous.filter((j) => J.disponible(j, m.comp));
     if (!l.some((j) => j.poste === 'GK')) {
       /* plus aucun gardien disponible : un jeune du centre est appelé */
-      l.push(formerJeune(this, c, 'GK', generateur(this.graine, m.id, club, 'gardien')));
+      l.push(appelerJeune(this, c, 'GK', generateur(this.graine, m.id, club, 'gardien')));
       this.incidents.push({ date: this.date, clubId: club, type: 'gardien appelé du centre' });
     }
     if (l.length < 14 || l.filter((j) => j.poste !== 'GK').length < 10) {
@@ -439,7 +485,7 @@ export class Monde {
       m,
       r.feuilles.map((l) =>
         l.map((x) => ({
-          ...{ id: x.j.id, minutes: x.fin - x.debut, note: x.note, jaunes: x.jaunes, rouge: x.rouge },
+          ...{ id: x.j.id, debut: x.debut, minutes: x.fin - x.debut, note: x.note, jaunes: x.jaunes, rouge: x.rouge },
           ...{ buts: x.buts, passes: x.passesD },
         })),
       ),
@@ -458,7 +504,14 @@ export class Monde {
       m,
       cr.equipes.map((e) =>
         e.joueurs.map((x) => ({
-          ...{ id: x.id, minutes: (x.fin ?? 90) - x.debut, note: x.note, jaunes: x.jaunes, rouge: x.rouge },
+          ...{
+            id: x.id,
+            debut: x.debut,
+            minutes: (x.fin ?? 90) - x.debut,
+            note: x.note,
+            jaunes: x.jaunes,
+            rouge: x.rouge,
+          },
           ...{ buts: x.buts ?? 0, passes: x.passesD ?? 0 },
         })),
       ),
@@ -470,6 +523,8 @@ export class Monde {
     const R = generateur(this.graine, m.id, 'suites');
     [m.dom, m.ext].forEach((club, camp) => {
       const joue = new Map(feuilles[camp].map((x) => [x.id, x]));
+      if (club === this.moi) tempsDeJeu.apresMatch(this, m, joue);
+      prets.apresMatch(this, club, m, joue);
       for (const j of this.effectif(club)) {
         j.matchsEquipe++;
         if (j.suspensions[m.comp] > 0 && !joue.has(j.id) && !--j.suspensions[m.comp]) delete j.suspensions[m.comp];
@@ -478,7 +533,8 @@ export class Monde {
         const j = this.joueurs.get(x.id);
         if (!j) continue;
         J.apresMatch(j, m.date, x.minutes, x.note);
-        if (j.pret && x.minutes > 0) j.pret.joues = (j.pret.joues ?? 0) + 1;
+        /* les prêts signés avant cette règle comptent toute entrée en jeu */
+        if (j.pret && x.minutes >= (j.pret.seuil ?? 1)) j.pret.joues = (j.pret.joues ?? 0) + 1;
         if (!j.comps.includes(m.comp)) j.comps.push(m.comp);
         if (x.jaunes && !x.rouge) this.avertir(j, m.comp);
         if (x.rouge)
@@ -553,18 +609,28 @@ export class Monde {
     this.finirPrets();
     this.finirContrats();
     this.arrivees();
+    const installes = transit.jour(this);
     for (const c of this.clubs.values()) echeancesDuJour(c.fin, this.date);
     if (this.date.endsWith('-01')) {
       const mois = ajouterJours(this.date, -1).slice(0, 7);
       for (const c of this.clubs.values()) if (c.ligue) this.cloturer(c, mois);
       this.prolonger();
+      valeurs.reviser(this);
       for (const c of this.clubs.values()) if (c.ligue) this.mesurer(c.id);
     }
     jourDeMarche(this);
     negociations.jour(this);
+    mandats.jour(this);
+    contrats.jour(this);
+    direction.jour(this);
+    if (new Date(`${this.date}T00:00:00Z`).getUTCDay() === 1) tempsDeJeu.semaine(this);
     banc(this);
+    formation.jour(this);
+    suites.jour(this);
     ballonOr.jour(this);
     vie.jour(this);
+    annonces.jour(this);
+    presse.presenter(this, installes);
     presse.jour(this);
   }
   /** Clôture du mois. Le club dirigé garde le détail, avec son staff et sa billetterie match par match. */
@@ -590,6 +656,7 @@ export class Monde {
       if (j.pret.fin >= this.date) continue;
       const { option, obligation } = j.pret,
         chez = j.clubId;
+      prets.bilan(this, j, chez);
       /* une obligation conditionnelle ne vaut que si le joueur a assez joué */
       if (obligation && option && (j.pret.joues ?? 0) >= (j.pret.condition ?? 0)) {
         const p = j.proprietaireId;
@@ -623,6 +690,11 @@ export class Monde {
     for (const j of this.joueurs.values()) {
       if (!j.clubId || !j.contrat || j.contrat.fin >= this.date || j.retraite) continue;
       const de = j.clubId;
+      /* le centre garde ses pensionnaires jusqu'à la fin de leur formation */
+      if (j.equipe === 'jeunes' && !j.sanction) {
+        j.contrat.fin = `${this.annee + 3}-06-30`;
+        continue;
+      }
       if (this.futurs.some((f) => f.joueurId === j.id)) continue;
       /* un club extérieur garde son effectif fictif */
       if (j.fictif) {
@@ -670,17 +742,28 @@ export class Monde {
 
   /* ---------- Opérations ---------- */
   deplacer(j, vers) {
-    const l = this.parClub.get(j.clubId);
-    if (l) l.splice(l.indexOf(j), 1);
-    j.clubId = vers;
+    if (vers !== j.clubId) Object.assign(j, { transit: null, sanction: null, intransferable: false, suivi: null });
+    this.placer(j, vers, j.clubId ? null : (j.equipe ?? null));
+  }
+  /** Change un joueur d'équipe dans son club : `jeunes`, ou null pour le groupe professionnel. */
+  affecter(j, equipe) {
+    this.placer(j, j.clubId, equipe);
+    this.mesurer(j.clubId);
+  }
+  placer(j, vers, equipe) {
+    const l = (j.equipe === 'jeunes' ? this.parJeunes : this.parClub).get(j.clubId),
+      i = l?.indexOf(j) ?? -1;
+    if (i >= 0) l.splice(i, 1);
+    Object.assign(j, { clubId: vers, equipe });
     if (vers) {
-      if (!this.parClub.has(vers)) this.parClub.set(vers, []);
-      const pris = new Set(this.effectif(vers).map((x) => x.numero));
+      const listes = equipe === 'jeunes' ? this.parJeunes : this.parClub;
+      if (!listes.has(vers)) listes.set(vers, []);
+      const pris = new Set(listes.get(vers).map((x) => x.numero));
       let n = j.numero;
       if (!n || pris.has(n)) for (n = j.poste === 'GK' ? 1 : 2; pris.has(n);) n++;
       j.numero = n;
-      this.parClub.get(vers).push(j);
-      this.parClub.get(vers).sort(parId);
+      listes.get(vers).push(j);
+      listes.get(vers).sort(parId);
     }
     this.mouvements = (this.mouvements ?? 0) + 1;
   }
@@ -725,9 +808,9 @@ export class Monde {
     j.matchsEquipe = 0;
     if (op.type === 'pret') {
       j.pret = {
-        ...{ fin: op.finPret ?? this.finSaison(), part: Math.round((1 - (op.part ?? 0.5)) * 100) },
+        ...{ fin: op.finPret ?? this.finSaison(), part: prets.partProprietaire(op.part) },
         ...{ option: op.option ?? null, obligation: Boolean(op.obligation), rappel: Boolean(op.rappel) },
-        ...(op.condition ? { condition: op.condition, joues: 0 } : {}),
+        ...(op.condition ? { condition: op.condition, joues: 0, seuil: 45 } : {}),
       };
       if (j.contrat) j.contrat.statut = op.statut ?? j.contrat.statut;
       this.listePrets = null;
@@ -741,6 +824,8 @@ export class Monde {
       this.signer(a, op);
       clauses.inscrire(this, op, de);
     }
+    /* un joueur acheté au terme de son prêt est déjà sur place */
+    if (!op.fin) transit.partir(this, j, de);
     this.consigner({
       ...{ joueurId: j.id, de, vers: op.vers, montant: op.montant ?? 0 },
       type: op.type === 'pret' ? 'Prêt' : de ? 'Transfert' : 'Libre',
@@ -838,6 +923,11 @@ export class Monde {
         recompenses: this.recompenses,
         presse: this.presse,
         poste: this.poste,
+        formation: this.formation,
+        mandats: this.mandats,
+        demandes: this.demandes,
+        accueils: this.accueils,
+        vusRecruteur: this.vusRecruteur,
         divisions: this.divisions,
         clubs,
         joueurs,

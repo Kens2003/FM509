@@ -366,7 +366,9 @@ export function noterPret(m, j, c, s = statutPour(m, j, c.id)) {
 /** Un club extérieur fait une offre pour un joueur du club dirigé par l'humain. */
 function solliciter(m) {
   const R = generateur(m.graine, m.date, 'offre-recue'),
-    l = m.effectif(m.moi).filter((j) => !j.pret && !(j.recrute && joursEntre(j.recrute, m.date) < 200));
+    l = m
+      .effectif(m.moi)
+      .filter((j) => !j.pret && !j.intransferable && !(j.recrute && joursEntre(j.recrute, m.date) < 200));
   const enVente = l.filter((j) => j.liste);
   if (!l.length || R() > 0.07 + (enVente.length ? 0.14 : 0)) return;
   const j = enVente.length && R() < 0.7 ? enVente[Math.floor(R() * enVente.length)] : l[Math.floor(R() * l.length)];

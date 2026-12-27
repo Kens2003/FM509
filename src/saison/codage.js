@@ -3,6 +3,7 @@
  * caractère, un joueur est noté par son rang dans la liste de son club. Un match pèse environ 150 caractères.
  * Le format est figé : pour le changer, augmenter la version de la sauvegarde et écrire une migration.
  */
+import { formationActuelle } from '../tactique/formations.js';
 /** 91 signes qui n'ont pas besoin d'échappement dans du JSON. */
 const SIGNES = Array.from({ length: 126 - 35 + 1 }, (_, i) => String.fromCharCode(35 + i))
   .filter((c) => c !== '\\')
@@ -93,6 +94,8 @@ export const FORMES = [
   '5-2-3',
   '5-1-3-1',
 ];
+/* une formation retirée du jeu se relit sous le nom de sa voisine */
+const forme = (n) => formationActuelle(FORMES[n]) ?? FORMES[n];
 const rangForme = (f) => {
   const i = FORMES.indexOf(f);
   if (i < 0) throw new RangeError(`Formation hors du format : ${f}`);
@@ -148,7 +151,7 @@ function entete(t) {
   if (!details && t[0] !== SECOND) return { debut: 0, details, formations: null, prolongation: false, tab: null };
   const r = new Lecture(t);
   r.i = 1;
-  const formations = [FORMES[r.un()], FORMES[r.un()]],
+  const formations = [forme(r.un()), forme(r.un())],
     c = r.un(),
     tab = c & 2 ? [r.un(), r.un()] : null;
   return { debut: r.i, details, formations, prolongation: Boolean(c & 1), tab };
@@ -190,7 +193,7 @@ export function lireMatch(t) {
         f = { type: TYPES[c >> 2], camp: (c >> 1) & 1, pen: Boolean(c & 1), min: minute() },
         l = feuilles[f.camp];
       if (f.type === 'forme') {
-        f.formation = FORMES[r.un()];
+        f.formation = forme(r.un());
         return f;
       }
       const rang = r.un();

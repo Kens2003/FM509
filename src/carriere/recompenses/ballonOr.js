@@ -10,6 +10,7 @@ import { poster, publier } from '../vie.js';
 import { datesDuPrix } from './calendrier.js';
 import { VERSION_MODELE, noterSaisons } from './notation.js';
 import { relever } from './releve.js';
+import { annoncerPrix, annoncerSoulier, attribuer, tropheesDe } from './trophees.js';
 import { bulletins, depouiller } from './scrutin.js';
 
 /** Libellés remplaçables sans toucher aux données. */
@@ -67,12 +68,12 @@ export function cloturer(m, options) {
     return m.recompenses.at(-1);
   }
   const parId = new Map(mesurables.map((x) => [x.id, x])),
-    retenus = noterSaisons(saisons)
-      .filter((x) => parId.has(x.id))
-      .slice(0, NOMMES);
+    notes = noterSaisons(saisons).filter((x) => parId.has(x.id)),
+    retenus = notes.slice(0, NOMMES);
   m.recompenses.push({
     ...commun,
     etat: 'prepare',
+    trophees: attribuer(m, notes, parId),
     nommes: retenus
       .map(({ id, merite }) => {
         const j = m.joueurs.get(id),
@@ -86,6 +87,7 @@ export function cloturer(m, options) {
       /* l'ordre enregistré est alphabétique : il ne dit rien du classement */
       .sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || (a.id < b.id ? -1 : 1)),
   });
+  annoncerSoulier(m, m.recompenses.at(-1));
   return m.recompenses.at(-1);
 }
 /** Chaque jour : annonce, portraits, puis scrutin et ouverture de la cérémonie, dans l'ordre et sans rien perdre. */
@@ -194,6 +196,7 @@ function reveler(m, r) {
         : []),
     ],
   });
+  annoncerPrix(m, r);
   const nous = podium.filter((n) => m.moi && (n.clubJour?.id === m.moi || clubPrincipal(n).id === m.moi));
   if (!nous.length) return;
   const gagne = nous.includes(un);
@@ -228,7 +231,7 @@ export function faitsDe(n) {
   if (f.buts >= (derriere ? 4 : 1)) l.push(pl(f.buts, 'but'));
   if (f.passes >= (derriere ? 4 : 1)) l.push(pl(f.passes, 'passe décisive', 'passes décisives'));
   if (f.homme) l.push(`élu ${f.homme} fois homme du match`);
-  l.push(pl(f.matchs, 'match disputé', 'matchs disputés'), `note moyenne de ${f.note.toFixed(2).replace('.', ',')}`);
+  l.push(pl(f.matchs, 'match disputé', 'matchs disputés'));
   return l.slice(0, 5);
 }
 const presenter = (n) => ({
@@ -244,7 +247,10 @@ export function vuePublique(r, date) {
       ...{ annee: r.annee, saison: r.saison, etat: r.etat, etape: r.etape, dateNomination: r.dateNomination },
       ...{ dateCeremonie: r.dateCeremonie, nommes: [], devoiles: [], finalistes: null, laureat: null, date },
     },
-    par = new Map(r.nommes.map((n) => [n.id, n]));
+    par = new Map(r.nommes.map((n) => [n.id, n])),
+    t = r.trophees;
+  /* les buts et les championnats sont publics dès l'été ; les autres prix attendent la cérémonie */
+  if (t) Object.assign(v, { soulier: t.soulier, championnats: t.championnats, prix: null, onze: null });
   if (['incomplet', 'prepare'].includes(r.etat)) return v;
   v.nommes = r.nommes.map(presenter);
   if (r.etat === 'nommes') return v;
@@ -259,26 +265,28 @@ export function vuePublique(r, date) {
   if (fini || ETAPES[r.etape].nom === 'finalistes')
     v.finalistes = r.nommes.filter((n) => r.classement.slice(0, 3).some((x) => x.id === n.id)).map(presenter);
   if (fini) v.laureat = v.devoiles[0];
+  if (fini && t) Object.assign(v, { prix: t.prix, onze: t.onze });
   return v;
 }
-/** Prix publiés d'un joueur : place sur le podium ou nomination. */
+/** Prix publiés d'un joueur : place sur le podium ou nomination, puis les autres trophées de la saison. */
 export const prixDuJoueur = (m, id) =>
-  [...m.recompenses].reverse().flatMap((r) => {
-    if (!['nommes', 'ceremonie', 'revele', 'archive'].includes(r.etat) || !r.nommes.some((n) => n.id === id)) return [];
-    const place = ['revele', 'archive'].includes(r.etat) ? r.classement.find((x) => x.id === id).position : null;
-    return [
-      {
-        nom: place === 1 ? LIBELLES.prix : place ? `${LIBELLES.prix} : ${place}e` : `${LIBELLES.prix} : nommé`,
-        saison: r.saison,
-        place,
-      },
-    ];
-  });
+  [...m.recompenses].reverse().flatMap((r) => [...placeDe(r, id), ...tropheesDe(r, id)]);
+const placeDe = (r, id) => {
+  if (!['nommes', 'ceremonie', 'revele', 'archive'].includes(r.etat) || !r.nommes.some((n) => n.id === id)) return [];
+  const place = ['revele', 'archive'].includes(r.etat) ? r.classement.find((x) => x.id === id).position : null;
+  return [
+    {
+      nom: place === 1 ? LIBELLES.prix : place ? `${LIBELLES.prix} : ${place}e` : `${LIBELLES.prix} : nommé`,
+      saison: r.saison,
+      place,
+    },
+  ];
+};
 /** Nommés d'un club, pour la saison où ils y ont joué. */
 export const prixDuClub = (m, clubId) =>
   [...m.recompenses].reverse().flatMap((r) =>
     r.nommes
       .filter((n) => r.etat !== 'prepare' && clubPrincipal(n).id === clubId)
-      .map((n) => ({ id: n.id, nom: n.nom, ...prixDuJoueur({ recompenses: [r] }, n.id)[0] }))
+      .map((n) => ({ id: n.id, nom: n.nom, ...placeDe(r, n.id)[0] }))
       .map(({ nom, saison, place, id }) => ({ joueurId: id, prix: nom, saison, place })),
   );

@@ -4,6 +4,7 @@
  */
 import { joursEntre } from '../donnees/services/calculAge.js';
 import { statut } from './joueurs.js';
+import { lire, promettre } from './tempsDeJeu.js';
 import { toucher } from './presse/consequences.js';
 import { notesRecentes } from './presse/faits.js';
 import { changerJoueur } from './presse/relations.js';
@@ -23,8 +24,11 @@ export function refusEchange(m, id) {
   return reste > 0 ? `Vous lui avez parlé récemment. Attendez ${reste} jour${reste > 1 ? 's' : ''}.` : null;
 }
 /** Part des minutes reçues face à celle promise au contrat : négatif quand il joue moins que prévu. */
-export const ecartTemps = (j) =>
-  j.matchsEquipe >= 4 && j.contrat ? j.minutes / (90 * j.matchsEquipe) - statut(j.contrat.statut).part : 0;
+export const ecartTemps = (j) => {
+  const x = lire(j);
+  if (x) return x.ecart;
+  return j.matchsEquipe >= 4 && j.contrat ? j.minutes / (90 * j.matchsEquipe) - statut(j.contrat.statut).part : 0;
+};
 /** Rend la réaction du joueur, en une phrase. */
 export function parler(m, id, sujet) {
   const non = refusEchange(m, id) ?? (SUJETS[sujet] ? null : 'Ce sujet n’existe pas.');
@@ -38,6 +42,7 @@ export function parler(m, id, sujet) {
   if (sujet === 'promettre') {
     m.presse.memoire = m.presse.memoire.filter((x) => !(x.quoi === 'tempsDeJeu' && x.j === id));
     m.presse.memoire.push({ date: m.date, quoi: 'tempsDeJeu', j: id });
+    promettre(m, j);
   }
   /* seules les conversations récentes comptent */
   m.presse.causeries = Object.fromEntries(

@@ -462,7 +462,7 @@ export function separer(m, c, motif) {
   };
   /* un départ libère un peu le jeu : c'est tout ce que vaut l'effet de surprise */
   for (const j of m.effectif(c.id)) j.forme = Math.min(95, j.forme + 3);
-  vie.banc(m, c, 'depart', { nom, motif });
+  vie.banc(m, c, 'depart', { id: ancien.id, nom, motif });
   if (c.ligue) proposer(m, c);
 }
 function inscrire(c, x) {
@@ -536,7 +536,12 @@ export function nommer(m, c) {
   c.coach = { ...creerCoach(choisi.id, m.profils.get(choisi.id)), maitrise: 45 };
   c.siege = confiance.siegeNeuf(m.date);
   c.contratCoach = { debut: m.date, fin: `${an + 1}-06-30`, salaire: choisi.salaire };
-  vie.banc(m, c, 'arrivee', { nom: choisi.nom, examines: liste.filter((x) => x.id !== choisi.id), choisi });
+  vie.banc(m, c, 'arrivee', {
+    id: choisi.id,
+    nom: choisi.nom,
+    examines: liste.filter((x) => x.id !== choisi.id),
+    choisi,
+  });
 }
 /** Fin de saison : le grade suit les résultats, la culture du club évolue lentement, les saisons ratées s'ajoutent. */
 export function bilanEntraineurs(m, finals) {

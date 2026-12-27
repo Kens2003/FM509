@@ -8,6 +8,7 @@ import { deplier } from '../donnees/configuration/attributs.js';
 import { estimerPotentiel } from '../donnees/services/calculPotentiel.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { progression, travailNeuf } from './entrainement.js';
+import * as formation from './formation.js';
 import * as habitudes from './habitudes.js';
 import { effet } from './personnel.js';
 import { EXTERNES, inventer, noter, reserve } from '../competitions/externes.js';
@@ -402,6 +403,7 @@ export function changerDeSaison(m) {
   for (const c of m.clubs.values()) if (!dedans.has(c.id) && c.ligue) Object.assign(c, { ligue: null, division: 3 });
   releve(m);
   m.reindexer();
+  formation.ete(m);
   for (const c of nouveaux) rejoindreDivision(c.fin, m.masse(c.id));
   for (const c of m.clubs.values()) m.mesurer(c.id);
   m.operations = new Set([...m.operations].filter((x) => m.futurs.some((f) => f.id === x)));
@@ -469,19 +471,35 @@ function releve(m) {
     const compte = (p) => l.filter((j) => j.poste === p).length;
     for (let k = compte('GK'); k < 2; k++) besoin.push('GK');
     for (let k = l.length + besoin.length; k < 22; k++) besoin.push(PROMOTION[Math.floor(R() * PROMOTION.length)]);
-    const n = Math.max(besoin.length, 1 + (R() < (c.jeunes ?? 50) / 100 ? 1 : 0));
-    for (let k = 0; k < n; k++) formerJeune(m, c, besoin[k] ?? PROMOTION[Math.floor(R() * PROMOTION.length)], R);
+    /* le club dirigé a son centre : ses jeunes montent quand le manager ou le groupe en a besoin */
+    const n = Math.max(besoin.length, c.id === m.formation?.clubId ? 0 : 1 + (R() < (c.jeunes ?? 50) / 100 ? 1 : 0));
+    for (let k = 0; k < n; k++) appelerJeune(m, c, besoin[k] ?? PROMOTION[Math.floor(R() * PROMOTION.length)], R);
     m.mesurer(c.id);
   }
 }
-/** Un jeune fictif du centre de formation, au niveau d'un remplaçant du club. */
-export function formerJeune(m, c, poste, R) {
+/** Un joueur de plus dans un groupe trop court : un pensionnaire du centre s'il y en a un, sinon un nouveau venu. */
+export function appelerJeune(m, c, poste, R) {
+  const [j] = m
+    .jeunesDe(c.id)
+    .filter((x) => x.poste === poste && !x.sanction && !x.blessure)
+    .sort((a, b) => b.moy - a.moy || (a.id < b.id ? -1 : 1));
+  if (!j) return formerJeune(m, c, poste, R);
+  m.affecter(j, null);
+  j.contrat.statut = 'espoir';
+  m.jeunes.push({ id: j.id, date: m.date });
+  return j;
+}
+/** Un jeune fictif du club, au niveau d'un remplaçant. `centre` : plus jeune, il rejoint l'équipe de formation. */
+export function formerJeune(m, c, poste, R, { centre = false } = {}) {
   const id = `P${PREMIER_JEUNE + m.compteur++}`,
-    pris = new Set(m.effectif(c.id).map((j) => j.nom)),
+    pris = new Set([...m.effectif(c.id), ...m.jeunesDe(c.id)].map((j) => j.nom)),
     { nomUsuel, nom, nationalite } = inventer(R, c.pays, pris, 0.15),
-    age = 17 + Math.floor(R() * 3),
+    age = (centre ? 15 : 17) + Math.floor(R() * 3),
     taille = Math.round((poste === 'GK' || poste === 'CB' ? 187 : 178) + (R() - 0.5) * 12),
-    moy = Math.max(48, Math.round(c.niveau - 15 + R() * 8 + effet(m, 'academie', c.id) * 12)),
+    moy = Math.max(
+      centre ? 42 : 48,
+      Math.round(c.niveau - (centre ? 24 : 15) + R() * (centre ? 10 : 8) + effet(m, 'academie', c.id) * 12),
+    ),
     { notes } = noter({ id, moy, poste, age, taille }),
     p = estimerPotentiel({ id, niveau: moy, age, poste }),
     an = +m.date.slice(0, 4);
@@ -513,7 +531,11 @@ export function formerJeune(m, c, poste, R) {
       proprietaireId: c.id,
     },
     ...{ pret: null, numero: null, forme: 60, jeuneDuClub: c.id },
-    contrat: { debut: m.date, fin: `${an + 3}-06-30`, salaire: 6_000_000, clause: null, statut: 'pari', prime: 0 },
+    contrat: {
+      ...{ debut: m.date, fin: `${an + 3}-06-30`, salaire: centre ? 1_200_000 : 6_000_000 },
+      ...{ clause: null, statut: 'pari', prime: 0 },
+    },
+    ...(centre ? { equipe: 'jeunes' } : {}),
     ...J.etatNeuf(R),
   };
   m.joueurs.set(id, j);
@@ -522,6 +544,6 @@ export function formerJeune(m, c, poste, R) {
   m.postes.get(poste).push(j);
   m.postes.get(poste).sort((a, b) => (a.id < b.id ? -1 : 1));
   m.deplacer(j, c.id);
-  if (c.id === m.moi) m.jeunes.push({ id, date: m.date });
+  if (c.id === m.moi && !centre) m.jeunes.push({ id, date: m.date });
   return j;
 }
