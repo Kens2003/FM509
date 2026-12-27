@@ -37,6 +37,7 @@ export class Source {
       bilanSaison: null,
       tactiques: [],
       compo: null,
+      presse: null,
     });
     this.index = new Map();
   }

@@ -404,6 +404,7 @@ export const Arrets = (Base) =>
         T.recT = this.t - 9;
       }
       if (r.type === 'penalty') {
+        k.s.pens = (k.s.pens ?? 0) + 1;
         this.shoot(k, { pen: true });
         return;
       }

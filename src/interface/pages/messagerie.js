@@ -29,6 +29,7 @@ export function messagerie(ctx) {
   for (const x of l) nb.set(x.date, [...(nb.get(x.date) || []), x]);
   return {
     titre: 'Messagerie',
+    actionsTete: s.presse && bouton('Presse', { href: lien('presse'), icone: 'faComments' }),
     corps: s.messages.length
       ? h`${filtres(
           recherche('q', q.q, 'Rechercher un message'),

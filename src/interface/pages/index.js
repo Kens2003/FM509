@@ -1,4 +1,5 @@
 /** Table des écrans. Une adresse = une fonction qui décrit la page. */
+import { presse } from './presse.js';
 import { intro, menu, credits } from './entree.js';
 import { nouvelle, continuer } from './carriere.js';
 import { personnaliser, parametres } from './parametres.js';
@@ -31,6 +32,7 @@ export const PAGES = {
   quartier,
   calendrier,
   messagerie,
+  presse,
   effectif,
   tactique,
   preparation,

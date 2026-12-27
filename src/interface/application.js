@@ -45,6 +45,7 @@ const PARENT = {
   palmares: 'monde',
   'ballon-dor': 'monde',
   manager: 'quartier',
+  presse: 'messagerie',
   bilan: 'chiffres',
 };
 

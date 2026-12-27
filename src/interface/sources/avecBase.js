@@ -2,6 +2,7 @@
  * Source branchée sur la base de données du jeu : fiches réelles des joueurs et des clubs, équipes pour le moteur.
  * Commune à la carrière et à l'aperçu.
  */
+import { signature } from '../../tactique/signature.js';
 import { SourceSaison } from './saison.js';
 import * as R from './raccordement.js';
 import { anneeDe, preparerMatch } from '../../donnees/adaptateurs/adaptateurMoteur.js';
@@ -72,6 +73,11 @@ export class SourceBase extends SourceSaison {
       liste: habitudesDe(replier(f.caracteristiques), j.poste, id, { annee: anneeDe(f.identite?.dateNaissance) }),
       ...{ choix: null, travail: null },
     };
+  }
+  signature(id) {
+    const f = this.origines.get(id),
+      j = this.joueur(id);
+    return f?.caracteristiques && j?.poste ? signature(replier(f.caracteristiques), j.poste) : null;
   }
   /** Fiches de la base des joueurs qu'un club peut aligner. */
   fichesDuClub(clubId) {

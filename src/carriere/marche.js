@@ -3,6 +3,7 @@
  * règles valent pour le joueur humain et pour les clubs dirigés par le jeu. Les notes d'intérêt et le potentiel restent
  * cachés : les écrans reçoivent une réponse et ses raisons. Montants en centimes. Aucun accès à la page.
  */
+import { relationAvec } from './presse/relations.js';
 import { joursEntre } from '../donnees/services/calculAge.js';
 import { empreinte, generateur } from '../donnees/services/hasard.js';
 import { arrondirMontant } from '../donnees/services/calculValeur.js';
@@ -85,6 +86,8 @@ function gouts(m, j, offre) {
     g += offre.clause <= valeurDe(j, m.date) * 1.5 ? 2.5 : offre.clause <= valeurDe(j, m.date) * 3 ? 1 : 0;
   return g;
 }
+/** Ce que le manager a dit de lui compte un peu, chez nous seulement. */
+const lien = (m, j, clubId) => (clubId === m.moi && j.clubId === m.moi ? relationAvec(m, j.id) * 0.18 : 0);
 /**
  * Réponse du joueur, comparée à ce qu'il a en restant. { reponse: 'oui' | 'non' | 'contre', motif, salaire? } `offre` :
  * { statut, salaire, duree?, prime?, primes?, clause? } ; les primes comptent pour ce qu'elles rapportent probablement.
@@ -96,7 +99,13 @@ export function avisDuJoueur(m, j, clubId, proposee) {
     reste = j.clubId ? interet(m, j, j.clubId) : null,
     /* sans club, il compare à une simple attente */
     seuil = reste ? reste.total : 36,
-    ecart = vise.total - seuil + (j.liste ? 6 : 0) + (ageDe(j, m.date) > 32 ? 3 : 0) + gouts(m, j, offre),
+    ecart =
+      vise.total -
+      seuil +
+      (j.liste ? 6 : 0) +
+      (ageDe(j, m.date) > 32 ? 3 : 0) +
+      gouts(m, j, offre) +
+      lien(m, j, clubId),
     pire = Object.keys(POIDS_INTERET)
       .map((k) => [k, (vise[k] - (reste?.[k] ?? 45)) * POIDS_INTERET[k]])
       .sort((a, b) => a[1] - b[1])[0][0],

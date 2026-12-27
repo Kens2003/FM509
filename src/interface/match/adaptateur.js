@@ -190,6 +190,7 @@ export function compteRendu(m, equipes) {
         tirs: p.s.shot,
         passes: p.s.pass,
         reussies: p.s.ok,
+        ...(p.s.pens ? { penalties: p.s.pens } : {}),
         jaunes: p.yellow,
         rouge: Boolean(p.red),
       })),

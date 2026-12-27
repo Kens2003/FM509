@@ -39,6 +39,8 @@ import { banc } from './banc.js';
 import * as entrainement from './entrainement.js';
 import * as habitudes from './habitudes.js';
 import * as personnel from './personnel.js';
+import * as presse from './presse/entretien.js';
+import { ambianceDuMatch, ecartSupporters, presseNeuve } from './presse/relations.js';
 
 export const VERSION_MONDE = 1;
 const parId = (a, b) => (a.id < b.id ? -1 : 1),
@@ -99,6 +101,8 @@ export class Monde {
     this.pourparlers = structuredClone(etat?.pourparlers ?? {});
     /* éditions du Ballon d'or : une ancienne sauvegarde commence à la prochaine saison achevée */
     this.recompenses = ballonOr.lirePrix(etat?.recompenses);
+    /* médias, supporters, déclarations retenues et entretiens : une ancienne sauvegarde part d'une page blanche */
+    this.presse = { ...presseNeuve(), ...structuredClone(etat?.presse ?? {}) };
     this.ancienne = ancienne;
     this.fiches = new Map();
     this.peupler(contrats, etat);
@@ -490,8 +494,16 @@ export class Monde {
         );
     });
     if (m.dom === this.moi && m.comp === this.clubs.get(this.moi).ligue && !m.neutre)
-      recetteDuMatch(this.clubs.get(this.moi).fin, (this.edition(m.comp).nombreJournees ?? 38) / 2);
-    if ([m.dom, m.ext].includes(this.moi)) vie.apresMatch(this, m);
+      recetteDuMatch(
+        this.clubs.get(this.moi).fin,
+        /* un public conquis remplit un peu mieux le stade, un public fâché un peu moins */
+        (this.edition(m.comp).nombreJournees ?? 38) / 2 / (1 + ecartSupporters(this) / 900),
+      );
+    if ([m.dom, m.ext].includes(this.moi)) {
+      vie.apresMatch(this, m);
+      ambianceDuMatch(this, m);
+      presse.apresMatch(this, m);
+    }
   }
   avertir(j, comp) {
     const n = (j.jaunes[comp] = (j.jaunes[comp] ?? 0) + 1),
@@ -550,6 +562,7 @@ export class Monde {
     banc(this);
     ballonOr.jour(this);
     vie.jour(this);
+    presse.jour(this);
   }
   /** Clôture du mois. Le club dirigé garde le détail, avec son staff et sa billetterie match par match. */
   cloturer(c, mois) {
@@ -814,6 +827,7 @@ export class Monde {
         memoires: this.memoires,
         pourparlers: this.pourparlers,
         recompenses: this.recompenses,
+        presse: this.presse,
         divisions: this.divisions,
         clubs,
         joueurs,

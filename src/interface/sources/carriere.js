@@ -30,6 +30,8 @@ import * as E from '../../carriere/recruteur.js';
 import { peutPreSigner } from '../../carriere/regles.js';
 import { signature } from '../../tactique/signature.js';
 import { ageDe, ficheDe } from '../../carriere/joueurs.js';
+import * as presse from '../../carriere/presse/entretien.js';
+import { motDe } from '../../carriere/presse/relations.js';
 import { repondrePresse } from '../../carriere/vie.js';
 
 const CENT = 100;
@@ -173,6 +175,13 @@ export class SourceCarriere extends SourceBase {
     this.programme = m.moi ? [...entrainement.programme(m)] : null;
     this.staff = (personnel.equipe(m)?.membres ?? []).map((p) => T.membre(m, p));
     this.objectifs = m.moi ? lireObjectifs(m) : [];
+    this.presse = m.moi
+      ? {
+          relations: ['medias', 'supporters', 'image'].map((k) => [k, motDe(k, m.presse[k])]),
+          historique: presse.historique(m),
+          attente: presse.enCours(m)?.id ?? null,
+        }
+      : null;
     /* jeunes formés chez nous : arrivés pendant la carrière, encore au club et âgés de 21 ans au plus */
     this.academie = m.moi
       ? m
@@ -450,6 +459,10 @@ export class SourceCarriere extends SourceBase {
   get enTravail() {
     return this.monde ? H.enTravail(this.monde).map((j) => j.id) : [];
   }
+  /** Un entretien avec la presse : question en cours, échanges passés, bilan en mots. */
+  entretien(id) {
+    return this.monde ? presse.vue(this.monde, id) : null;
+  }
   /** Vrai si le joueur peut signer sans indemnité : libre, ou à moins de six mois de la fin de son contrat. */
   libreDeSigner(id) {
     const j = this.monde?.joueurs.get(id);
@@ -584,6 +597,8 @@ export class SourceCarriere extends SourceBase {
         return E.refusSuivi(m, x.joueurId);
       case 'habitude':
         return H.refusHabitude(m, j, x);
+      case 'presse':
+        return presse.refus(m, x);
       case 'programme':
         return entrainement.refusProgramme(m, x.jours);
       case 'embaucher':
@@ -682,6 +697,9 @@ export class SourceCarriere extends SourceBase {
         break;
       case 'habitude':
         H.travailler(m, m.joueurs.get(x.joueurId), x);
+        break;
+      case 'presse':
+        retour = presse.decider(m, x);
         break;
       case 'programme':
         entrainement.choisirProgramme(m, x.jours);

@@ -181,7 +181,6 @@ export const grade = (m, avant, apres) =>
 export function apresMatch(m, x) {
   const chez = x.dom === m.moi,
     adverse = chez ? x.ext : x.dom,
-    [a, b] = chez ? x.score : [...x.score].reverse(),
     c = m.clubs.get(m.moi),
     derby = c.rivaux.includes(adverse);
   poster(m, {
@@ -196,54 +195,8 @@ export function apresMatch(m, x) {
       ...(derby ? [`Ce match face à un rival compte davantage pour les supporters.`] : []),
     ],
   });
-  if (derby || Math.abs(a - b) >= 3 || x.neutre)
-    conference(m, x, x.neutre ? 'finale' : derby ? 'derby' : a > b ? 'large' : 'lourde', adverse);
 }
-/** Trois tons : sobre, ambitieux, protecteur. */
-const QUESTIONS = {
-  finale: [
-    'Que retenez-vous de cette finale ?',
-    'Une finale se prépare toute une saison.',
-    'Nous reviendrons pour en jouer d’autres.',
-    'Je veux que l’on parle d’abord de mes joueurs.',
-  ],
-  derby: [
-    'Que représentait ce match face à un rival ?',
-    'Nous l’avons préparé comme les autres.',
-    'Il compte double pour nos supporters.',
-    'Mes joueurs ont tenu leur rang, laissez-les souffler.',
-  ],
-  large: [
-    'Cette victoire change-t-elle vos ambitions ?',
-    'Rien ne change, on avance match après match.',
-    'Nous pouvons viser plus haut.',
-    'Ne mettons pas de pression inutile sur le groupe.',
-  ],
-  lourde: [
-    'Comment expliquez-vous cet écart ?',
-    'La responsabilité est la mienne.',
-    'Nous répondrons dès le prochain match.',
-    'Je ne critiquerai aucun joueur en public.',
-  ],
-};
-/** Conférence facultative : elle ne bloque jamais le calendrier et ne change aucun résultat. */
-function conference(m, x, genre, adverse) {
-  const [q, ...reponses] = QUESTIONS[genre];
-  poster(m, {
-    ...{ type: 'match', de: 'Service de presse', objet: 'La presse vous attend' },
-    corps: [
-      `Après la rencontre face à [[c:${adverse}]], un journaliste demande : « ${q} »`,
-      'Vous pouvez ne pas répondre.',
-    ],
-    decision: {
-      ...{ presse: x.id, bloquante: false, reponse: null },
-      options: [
-        ...reponses.map((nom, i) => ({ id: `r${i + 1}`, nom, confirmer: 'Votre réponse sera publiée.' })),
-        { id: 'passer', nom: 'Ne pas répondre', confirmer: 'La conférence est annulée.' },
-      ],
-    },
-  });
-}
+/** Réponse à une question d'une ancienne sauvegarde ; les entretiens actuels sont dans presse/entretien.js. */
 export function repondrePresse(m, msg, id) {
   if (id === 'passer') return;
   const x = m.matchDe(msg.decision.presse);
