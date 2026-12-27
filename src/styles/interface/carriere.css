@@ -590,6 +590,7 @@
   text-align: center;
 }
 .roles button {
+  text-align: center;
   min-width: 48px;
   min-height: 40px;
   border: 1px solid var(--bord-fort);
