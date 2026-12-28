@@ -21,28 +21,34 @@ La carrière commence le 1er juillet 2026. Les résultats relevés après cette 
 
 Un écran appelle `agir(action, donnees)`. `refus(action, donnees)` rend la raison en clair, ou `null`. Le contrôle se fait dans le monde : un bouton masqué ne suffit jamais.
 
-| Action                               | Effet                                                                                                                                               |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `avancer`, `resultat`, `saison`      | Passer au jour suivant, enregistrer un match, ouvrir une saison                                                                                     |
-| `compo`, `planMatch`, `tactique`     | Onze de la saison, plan pour un seul match, tactiques enregistrées                                                                                  |
-| `offre`, `repondreOffre`, `contrat`  | Négocier avec un club, puis avec le joueur                                                                                                          |
-| `liste`, `pret`, `rappel`, `suivre`  | Mettre en vente, prêter, rappeler un prêt, observer                                                                                                 |
-| `lire`, `message`                    | Messagerie et décisions                                                                                                                             |
-| `programme`                          | Choisir la séance de chaque jour : `{ jours }`, sept clés du lundi au dimanche                                                                      |
-| `presse`                             | Entretien : `{ id, choix, etape, reponse }`, choix `participer`, `refuser`, `deleguer`, `repondre`, `eluder`, `quitter`, ou `convoquer` sans `id`   |
-| `habitude`                           | Travail individuel d'un joueur : `{ joueurId, id, sens }`, sans `id` pour l'arrêter                                                                 |
-| `parler`                             | Échange avec un de nos joueurs : `{ joueurId, sujet }`, sujet `feliciter`, `critiquer`, `promettre` ou `expliquer` ; rend sa réaction en une phrase |
-| `evenementVu`                        | Marquer des grands événements comme montrés : `{ ids }`                                                                                             |
-| `embaucher`, `separer`               | Recruter un candidat du mois, se séparer d'un membre du staff : `{ id }`                                                                            |
-| `basculerBudget`, `demanderSalaires` | Déplacer une somme entre transferts et salaires, demander un effort à la direction : `{ montant }`                                                  |
-| `guide`                              | Avancement du tutoriel : `{ etat, etape, reussie }`, gardé dans `donnees.guide`                                                                     |
-| `ceremonie`, `passerCeremonie`       | Dévoiler l'étape suivante du Ballon d'or, ou afficher les résultats : `{ annee, etape }`                                                            |
+| Action                                                                            | Effet                                                                                                                                               |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `avancer`, `resultat`, `saison`                                                   | Passer au jour suivant, enregistrer un match, ouvrir une saison                                                                                     |
+| `compo`, `planMatch`, `tactique`                                                  | Onze de la saison, plan pour un seul match, tactiques enregistrées                                                                                  |
+| `offre`, `repondreOffre`, `contrat`                                               | Négocier avec un club, puis avec le joueur                                                                                                          |
+| `liste`, `pret`, `rappel`, `suivre`                                               | Mettre en vente, prêter, rappeler un prêt, observer                                                                                                 |
+| `lire`, `message`                                                                 | Messagerie et décisions                                                                                                                             |
+| `programme`                                                                       | Choisir la séance de chaque jour : `{ jours }`, sept clés du lundi au dimanche                                                                      |
+| `presse`                                                                          | Entretien : `{ id, choix, etape, reponse }`, choix `participer`, `refuser`, `deleguer`, `repondre`, `eluder`, `quitter`, ou `convoquer` sans `id`   |
+| `habitude`                                                                        | Travail individuel d'un joueur : `{ joueurId, id, sens }`, sans `id` pour l'arrêter                                                                 |
+| `parler`                                                                          | Échange avec un de nos joueurs : `{ joueurId, sujet }`, sujet `feliciter`, `critiquer`, `promettre` ou `expliquer` ; rend sa réaction en une phrase |
+| `evenementVu`                                                                     | Marquer des grands événements comme montrés : `{ ids }`                                                                                             |
+| `embaucher`, `separer`                                                            | Recruter un candidat du mois, se séparer d'un membre du staff : `{ id }`                                                                            |
+| `basculerBudget`, `demanderSalaires`                                              | Déplacer une somme entre transferts et salaires, demander un effort à la direction : `{ montant }`                                                  |
+| `postuler { clubId, publique, baisse }`, `repondreEntretien`, `conclureEntretien` | Candidature, réponses d'entretien `{ id, q, option }`, fin de l'entretien                                                                           |
+| `negocierPoste`, `conseilAgent`, `signerPoste`, `declinerPoste`, `renegocier`     | Négocier les termes d'un contrat (en euros), signer, refuser, montrer une offre à son club                                                          |
+| `inscrire`, `engagerAgent`, `rompreAgent`, `trainDeVie`                           | Formation `{ id, langue, payeur }`, agent, niveau de dépenses                                                                                       |
+| `pause`, `finirPause`, `assister`, `carnet`, `tribune`                            | Vie sans club                                                                                                                                       |
+| `guide`                                                                           | Avancement du tutoriel : `{ etat, etape, reussie }`, gardé dans `donnees.guide`                                                                     |
+| `ceremonie`, `passerCeremonie`                                                    | Dévoiler l'étape suivante du Ballon d'or, ou afficher les résultats : `{ annee, etape }`                                                            |
 
 `ballonDor` rend les éditions du prix, la plus récente en premier : `{ annee, saison, etat, etape, nommes, devoiles, finalistes, laureat }`. Une place ou un nombre de points n'y figure qu'une fois dévoilé.
 
 `habitudes(id)` rend `{ liste, choix, travail }` : caractéristiques de jeu avec leur fréquence, puis, pour nos joueurs, ce qui peut se travailler et le travail en cours.
 
-`direction` rend l'avis des dirigeants en mots, avec l'échéance éventuelle ; `opportunites` les clubs qui cherchent un entraîneur ; `bancsDuClub(id)` l'intérim, les profils étudiés et les passages précédents. Actions : `postuler { clubId }` et `demissionner`.
+`direction` rend l'avis des dirigeants en mots, avec l'échéance éventuelle ; `opportunites` les clubs qui cherchent un entraîneur ; `bancsDuClub(id)` l'intérim, les profils étudiés et les passages précédents. Actions : `postuler` et `demissionner`.
+
+`pro` rend l'espace professionnel (personne, compte, réputation en mots, compétences, études, agent, mandats, promesses), `dossiers` les emplois en cours et clos, `comparaison` les offres mesurées sur les mêmes axes. Tout vient de `sources/professionnel.js`, qui ne contient aucune règle. Ces trois valeurs sont vides dans l'aperçu. `avisBudget(demande)` rend, avant l'envoi, ce qui aide, ce qui freine et les autres solutions, sans probabilité.
 
 `entretien(id)` rend l'entretien en mots : journaliste, échanges passés, question en cours et ses quatre ou cinq réponses. Voir [presse.md](presse.md).
 
@@ -65,6 +71,10 @@ Un message peut porter `evenement: { genre, niveau, vu }`. `info` montre une car
 `src/interface/accueil/briefing.js` présente le club, l'effectif et une formation conseillée. `tutoriel.js` guide en sept étapes ; l'aide se replace quand l'écran change, l'étape survit à un rechargement et la tactique essayée est rendue à la fin. Tout se retrouve dans « Aide et tutoriel ».
 
 `placesEurope` rend `{ clubId → { comp, acces, raison, provisoire } }` ; `composants/zones.js` y ajoute sigle et couleur. `mouvements` rend chaînes de transferts, dernières décisions et raisons des refus.
+
+## Thème
+
+`preferences.theme` vaut `clair` (par défaut), `sombre` ou `auto` (celui de l'appareil). `appliquer()` pose `data-theme` sur la page. Un écran n'écrit jamais une couleur en dur : il prend un jeton de `styles/interface/jetons.css`, défini dans les deux thèmes.
 
 ## Raccourcis
 

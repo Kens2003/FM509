@@ -2,7 +2,7 @@
 
 Jeu de gestion de football, dans le navigateur. Projet à deux, chacun avec son Claude.
 
-**État actuel :** une carrière complète dans l'un des dix championnats réels : saisons qui s'enchaînent, coupes nationales, Europe, mercato, contrats, entraîneurs aux styles différents, tactique visible sur le terrain et match vu de haut. Entraînement, staff et comptes mois par mois se gèrent dans la carrière. Voir [la feuille de route](docs/feuille-de-route.md).
+**État actuel :** une carrière complète dans l'un des dix championnats réels : saisons qui s'enchaînent, coupes nationales, Europe, mercato, contrats, entraîneurs aux styles différents, tactique visible sur le terrain et match vu de haut. Entraînement, staff et comptes mois par mois se gèrent dans la carrière. Le manager a sa propre carrière : entretiens, contrat négocié, salaire, formations, réputation, périodes sans club. Voir [la feuille de route](docs/feuille-de-route.md).
 
 ## Avancement
 
@@ -25,6 +25,10 @@ Jeu de gestion de football, dans le navigateur. Projet à deux, chacun avec son 
 | Zones européennes, nouvelles des compétitions, mouvements du marché, paiements étalés, enchères                                              | Fonctionne                                                    |
 | Chiffres de la saison par équipe et par joueur, résultat rapide animé, trophées de fin de saison                                             | Fonctionne                                                    |
 | Entraînement au choix, recrutement du staff, comptes mois par mois                                                                           | Fonctionne                                                    |
+| Carrière du manager : départ avec ou sans club, réputation, compétences, historique des mandats                                              | V1, en test ([bilan](docs/carriere-manager-v1.md))            |
+| Emplois : candidatures, entretiens, négociation à plusieurs tours, comparaison des offres                                                    | V1, en test                                                   |
+| Argent personnel : salaire, frais de vie, agent, formations                                                                                  | V1, en test                                                   |
+| Thème sombre                                                                                                                                 | V1, en test                                                   |
 
 L'aperçu (« Voir l'interface ») montre tous les écrans à la tête de Barcelona, avec les vrais clubs et joueurs de la base ; les résultats, blessures, offres, comptes mensuels, membres du staff et jeunes de l'académie y sont simulés. Il est ouvert à tout le monde, y compris sur le site construit, et ne touche jamais aux carrières.
 
@@ -37,22 +41,23 @@ npm install
 npm run dev
 ```
 
-| Commande                                  | Effet                                                                                                                |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                             | Jeu en local, mis à jour à chaque modification                                                                       |
-| `npm test`                                | Vérifie que les matchs vont au bout et restent cohérents                                                             |
-| `npm run test:ecran`                      | Rejoue les parcours dans Chromium (`npx playwright install chromium` la première fois)                               |
-| `npm run saison`                          | Joue une saison entière sans écran (une quinzaine de secondes) et la raconte                                         |
-| `npm run saisons -- 4`                    | Joue quatre saisons de suite et écrit toute anomalie (une minute)                                                    |
-| `npm run affiches`                        | Joue quatorze affiches entre clubs : possession, tirs, passes, buts (`-- 5 systemes` compare les formations)         |
-| `npm run marche -- 509`                   | Joue un été et un hiver de marché, puis compte achats, prêts et montants par championnat (une vingtaine de secondes) |
-| `npm run comparer -- 100 avant.json`      | Joue des séries de 100 matchs sur quatre affiches et garde graines, compositions et moyennes                         |
-| `npm run simuler -- 10`                   | Joue 10 matchs sans écran et affiche les moyennes                                                                    |
-| `npm run simuler -- 10 "PSG" "Marseille"` | Même chose entre deux clubs de la base                                                                               |
-| `npm run analyser -- 20`                  | Joue 20 matchs entre clubs et détaille tirs, buts, passes décisives et gestes (une minute)                           |
-| `npm run data:update`                     | Met à jour les effectifs ; les autres commandes `data:*` sont [décrites ici](docs/base-de-donnees/mise-a-jour.md)    |
-| `npm run build`                           | Fabrique le site dans `dist/`                                                                                        |
-| `npm run format`                          | Remet le code en forme                                                                                               |
+| Commande                                  | Effet                                                                                                                               |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                             | Jeu en local, mis à jour à chaque modification                                                                                      |
+| `npm test`                                | Vérifie que les matchs vont au bout et restent cohérents                                                                            |
+| `npm run test:ecran`                      | Rejoue les parcours dans Chromium (`npx playwright install chromium` la première fois)                                              |
+| `npm run saison`                          | Joue une saison entière sans écran (une quinzaine de secondes) et la raconte                                                        |
+| `npm run saisons -- 4`                    | Joue quatre saisons de suite et écrit toute anomalie (une minute)                                                                   |
+| `node outils/managerControle.js`          | Compare les réponses de la direction à 30 M€ demandés, selon la réputation (`parties dossier` écrit des parties d'essai à importer) |
+| `npm run affiches`                        | Joue quatorze affiches entre clubs : possession, tirs, passes, buts (`-- 5 systemes` compare les formations)                        |
+| `npm run marche -- 509`                   | Joue un été et un hiver de marché, puis compte achats, prêts et montants par championnat (une vingtaine de secondes)                |
+| `npm run comparer -- 100 avant.json`      | Joue des séries de 100 matchs sur quatre affiches et garde graines, compositions et moyennes                                        |
+| `npm run simuler -- 10`                   | Joue 10 matchs sans écran et affiche les moyennes                                                                                   |
+| `npm run simuler -- 10 "PSG" "Marseille"` | Même chose entre deux clubs de la base                                                                                              |
+| `npm run analyser -- 20`                  | Joue 20 matchs entre clubs et détaille tirs, buts, passes décisives et gestes (une minute)                                          |
+| `npm run data:update`                     | Met à jour les effectifs ; les autres commandes `data:*` sont [décrites ici](docs/base-de-donnees/mise-a-jour.md)                   |
+| `npm run build`                           | Fabrique le site dans `dist/`                                                                                                       |
+| `npm run format`                          | Remet le code en forme                                                                                                              |
 
 ## Organisation
 
@@ -75,6 +80,7 @@ docs/          feuille de route et travail à deux
 
 - [Interface : données attendues et points à raccorder](docs/contrat-interface.md)
 - [La saison, le marché et leurs règles](docs/saison.md)
+- [La carrière du manager V1 : bilan, mesures, parcours d'essai, retours](docs/carriere-manager-v1.md)
 - [Les systèmes de la carrière et leurs liens](docs/systemes-lies.md)
 - [Base de données : contenu, notation, mise à jour, sources](docs/base-de-donnees/README.md)
 - [Travailler à deux et mettre le jeu en ligne](docs/travailler-a-deux.md)

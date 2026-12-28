@@ -23,6 +23,10 @@
 - [x] Trophées de fin de saison, chiffres de la saison, résultat rapide animé
 - [x] Entrée dans la surface : 25 tirs et 3 buts par match, sans perdre la possession logique ni les buts des milieux ([mesures](base-de-donnees/moteur.md))
 
+## En test
+
+- [ ] Carrière du manager V1 : livrée, en attente du retour de Jerry et de sa coéquipière ([bilan et tableau de retours](carriere-manager-v1.md))
+
 ## À faire
 
 - [ ] Identités fictives, à la toute fin du développement
