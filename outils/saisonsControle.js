@@ -10,6 +10,7 @@ import * as N from '../src/carriere/negociations.js';
 import { salaireAttendu } from '../src/carriere/marche.js';
 import { ageDe } from '../src/carriere/joueurs.js';
 import { PROGRAMMES, choisirProgramme } from '../src/carriere/entrainement.js';
+import { changerDeClub } from '../src/carriere/banc.js';
 import * as personnel from '../src/carriere/personnel.js';
 import { CLUB, GRAINE, passerUnJour, preparer } from './saisonControle.js';
 
@@ -60,6 +61,22 @@ function prolonger(m) {
   }
   return r;
 }
+/** Renvoyé ou relégué hors du jeu, le manager accepte la première proposition reçue : le contrôle continue. */
+function rebondir(m) {
+  const x = m.messages.find((y) => y.decision?.poste && !y.decision.reponse);
+  if (!x) return null;
+  changerDeClub(m, x.decision.poste);
+  x.decision.reponse = 'accepter';
+  return m.clubs.get(m.moi).nom;
+}
+/** Ce qui empêche une saison de finir : épreuves sans vainqueur, matchs sans score. */
+const restes = (m) => {
+  const e = Object.entries(m.epreuves)
+      .filter(([, x]) => !x.vainqueur)
+      .map(([id]) => id),
+    l = m.saison.matchs.filter((x) => !x.score);
+  return `${e.length ? `sans vainqueur ${e.join(', ')}` : 'chaque épreuve a son vainqueur'} ; ${l.length} matchs sans score${l.length ? `, dont ${l[0].comp} le ${l[0].date}` : ''}`;
+};
 /** Joue `n` saisons et rend une fiche par saison. */
 export function jouerSaisons(donnees, { n = 4, graine = GRAINE, club = CLUB } = {}) {
   let m = new Monde({ ...donnees, graine, date: '2026-07-01', moi: club });
@@ -68,39 +85,51 @@ export function jouerSaisons(donnees, { n = 4, graine = GRAINE, club = CLUB } = 
   for (let k = 0; k < n; k++) {
     const debut = Date.now(),
       alertes = [],
+      bancs = [],
       incidents = m.incidents.length;
-    /* un programme différent chaque année, et un poste renouvelé */
-    choisirProgramme(m, modeles[k % modeles.length].jours);
-    const partant = personnel.equipe(m).membres[k];
-    if (!personnel.refusDepart(m, partant.id)) {
-      personnel.separer(m, partant.id);
-      const c = personnel.candidats(m, partant.metier).find((p) => !personnel.refusEmbauche(m, p.id));
-      if (c) personnel.embaucher(m, c.id);
-      else alertes.push('Aucun candidat abordable pour le staff');
+    if (m.moi) {
+      /* un programme différent chaque année, et un poste renouvelé */
+      choisirProgramme(m, modeles[k % modeles.length].jours);
+      const l = personnel.equipe(m).membres,
+        partant = l[k % l.length];
+      if (partant && !personnel.refusDepart(m, partant.id)) {
+        personnel.separer(m, partant.id);
+        const c = personnel.candidats(m, partant.metier).find((p) => !personnel.refusEmbauche(m, p.id));
+        if (c) personnel.embaucher(m, c.id);
+        else alertes.push('Aucun candidat abordable pour le staff');
+      }
     }
     while (!saisonFinie(m) || m.date < `${m.annee + 1}-07-01`) {
-      if (m.date.endsWith('-02-15')) alertes.push(...prolonger(m));
+      if (m.moi && m.date.endsWith('-02-15')) alertes.push(...prolonger(m));
+      const avant = m.moi;
       passerUnJour(m);
-      if (m.date > `${m.annee + 1}-07-25`) throw new Error(`La saison ${m.annee} ne se termine pas.`);
+      if (avant && !m.moi) bancs.push(`départ de ${m.clubs.get(avant).nom} le ${m.date}`);
+      const nouveau = m.moi ? null : rebondir(m);
+      if (nouveau) bancs.push(`arrivée à ${nouveau} le ${m.date}`);
+      if (m.date > `${m.annee + 1}-07-25`) throw new Error(`La saison ${m.annee} ne se termine pas : ${restes(m)}.`);
     }
     const matchs = m.saison.matchs,
       actifs = [...m.joueurs.values()].filter((j) => !j.retraite && j.clubId && !j.fictif),
-      cl = classementDe(m, m.clubs.get(club).ligue);
+      mien = m.clubs.get(m.moi),
+      cl = mien?.ligue ? classementDe(m, mien.ligue) : [];
     saisons.push({
       saison: `${m.annee}-${m.annee + 1}`,
       matchs: matchs.length,
       buts: moy(matchs.map((x) => x.score[0] + x.score[1])),
       champions: Object.keys(m.divisions).map((l) => m.clubs.get(classementDe(m, l)[0].clubId).nom),
       europe: m.clubs.get(m.epreuves.UCL.vainqueur).nom,
-      place: cl.findIndex((x) => x.clubId === club) + 1,
+      club: mien?.nom ?? 'sans club',
+      bancs,
+      place: cl.findIndex((x) => x.clubId === m.moi) + 1,
       moyenne: moy(actifs.map((j) => j.moy)),
       plus85: actifs.filter((j) => j.moy >= 85).length,
       plus90: actifs.filter((j) => j.moy >= 90).length,
       age: moy(actifs.map((j) => ageDe(j, m.date))),
-      effectif: m.effectif(club).length,
+      effectif: mien ? m.effectif(m.moi).length : 0,
       blesses: actifs.filter((j) => j.blessure).length,
-      mois: m.clubs.get(club).fin.mois.filter((x) => x.mois >= `${m.annee}-07`).length,
-      caisse: m.clubs.get(club).fin.caisse / 1e8,
+      mois: mien?.fin.mois.filter((x) => x.mois >= `${m.annee}-07`).length ?? 0,
+      caisse: (mien?.fin.caisse ?? 0) / 1e8,
+      solde: m.carriere ? m.carriere.compte.solde / 100 : null,
       alertes,
       incidents: m.incidents.slice(incidents),
       duree: 0,
@@ -123,7 +152,9 @@ export const raconter = ({ saisons }) =>
       [
         `${s.saison} : ${s.matchs} matchs, ${virgule(s.buts, 2)} buts par match, ${virgule(s.duree)} s, sauvegarde de ${virgule(s.sauvegarde)} Mo.`,
         `  Champions : ${s.champions.join(', ')}. Ligue des champions : ${s.europe}.`,
-        `  Notre club : ${s.place}e, ${s.effectif} joueurs, trésorerie de ${virgule(s.caisse)} M€, ${s.mois} mois de comptes.`,
+        `  Notre club : ${s.club}, ${s.place}e, ${s.effectif} joueurs, trésorerie de ${virgule(s.caisse)} M€, ${s.mois} mois de comptes.`,
+        ...(s.bancs.length ? [`  Banc : ${s.bancs.join(' ; ')}.`] : []),
+        ...(s.solde === null ? [] : [`  Manager : ${Math.round(s.solde)} € sur son compte.`]),
         `  Joueurs : MOY moyenne ${virgule(s.moyenne, 2)}, ${s.plus85} à 85 et plus, ${s.plus90} à 90 et plus, âge moyen ${virgule(s.age)}, ${s.blesses} blessés.`,
         `  Anomalies : ${s.alertes.length ? s.alertes.join(' ; ') : 'aucune'}. Incidents : ${s.incidents.length ? s.incidents.map((i) => i.type).join(', ') : 'aucun'}.`,
       ].join('\n'),
