@@ -522,3 +522,69 @@ kbd {
 .en-match .principal {
   margin: 0;
 }
+
+/* ---------- Avancer plus loin ---------- */
+.btn.plus-loin {
+  min-width: 0;
+  margin-left: -6px;
+  padding-inline: 11px;
+}
+.ruban.avance p {
+  margin: 0;
+}
+.ruban.avance .rang {
+  margin: 0 0 0 auto;
+}
+.avance-barre {
+  height: 8px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--pale-2);
+}
+.avance-barre i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--orange);
+}
+/* une avance courte ne fait pas clignoter une fenêtre : elle se montre si elle dure */
+.fenetre.avance-cours {
+  animation: avance-montrer 1ms 250ms both;
+}
+.fenetre.avance-cours::backdrop {
+  animation: avance-montrer 1ms 250ms both;
+}
+@keyframes avance-montrer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.avance-arret .simple {
+  margin-bottom: 14px;
+}
+.avance-arret .simple li {
+  flex-wrap: wrap;
+}
+.arrets-obligatoires {
+  display: grid;
+  gap: 8px;
+}
+.arrets-obligatoires li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .btn.plus-loin {
+    margin-left: 0;
+    padding-inline: 9px;
+  }
+  .ruban.avance .rang {
+    margin-left: 0;
+  }
+}

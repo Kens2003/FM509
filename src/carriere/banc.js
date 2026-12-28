@@ -283,7 +283,8 @@ function contratDuManager(m, c) {
       });
     } else
       vie.poster(m, {
-        ...{ type: 'club', de: 'Direction', objet: 'Votre contrat se termine en juin', lien: 'manager' },
+        ...{ type: 'club', sujet: 'echeance', de: 'Direction', objet: 'Votre contrat se termine en juin' },
+        lien: 'manager',
         corps: ['La direction attend la fin de saison pour se prononcer.'],
       });
   }
@@ -365,7 +366,7 @@ function candidatures(m) {
       const frein = juge.raisons.find((y) => y.v < -3);
       if (x.publique && x.reponse === 'non' && !ferme) carriere.emplois.echecPublic(m, c, x.date);
       vie.poster(m, {
-        ...{ type: 'club', de: c.nom, objet: `${c.nom} ne retient pas votre candidature` },
+        ...{ type: 'club', sujet: 'candidature', de: c.nom, objet: `${c.nom} ne retient pas votre candidature` },
         corps: [
           x.reponse === 'pourvu'
             ? 'Le poste vient d’être pourvu.'

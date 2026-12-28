@@ -6,10 +6,11 @@ import { NON_INTEGRE } from './source.js';
 import { SourceBase } from './avecBase.js';
 import { conseils } from './conseils.js';
 import { attentes } from '../../carriere/attentes.js';
+import * as A from '../../carriere/avance.js';
 import * as R from './raccordement.js';
 import * as T from './traduction.js';
 import * as sauvegardes from '../noyau/sauvegardes.js';
-import { preferences } from '../noyau/preferences.js';
+import { alertesChoisies, preferences } from '../noyau/preferences.js';
 import { jourSemaine } from '../noyau/format.js';
 import { normaliser } from '../tactique/composition.js';
 import { joursEntre } from '../../donnees/services/calculAge.js';
@@ -74,6 +75,8 @@ const PAUSE = () => new Promise((ok) => setTimeout(ok));
 const JOURS_MAX = 10,
   JOURS_CALMES = 24,
   JOURS_LIBRES = 90;
+/** Une longue avance s'enregistre à chaque arrêt, et toutes les semaines simulées en route. */
+const JOURS_ENTRE_SAUVEGARDES = 7;
 
 export class SourceCarriere extends SourceBase {
   /** `raccord` : { base, catalogue, profils }, voir base.js. Sans lui, la carrière s'ouvre sans clubs ni joueurs. */
@@ -97,6 +100,8 @@ export class SourceCarriere extends SourceBase {
       planMatch: sauvegarde.donnees.planMatch || null,
       /* premier jour : absent des carrières d'avant, qui n'ont rien à revoir */
       guide: sauvegarde.donnees.guide || null,
+      /* longue avance interrompue : proposée au retour, jamais relancée d'elle-même */
+      trajet: A.relireTrajet(sauvegarde.donnees.trajet),
       defi: null,
     });
     /* fiches au format de la base, calculées seulement pour les joueurs demandés */
@@ -741,17 +746,11 @@ export class SourceCarriere extends SourceBase {
         /* les trois derniers jours du marché se jouent un par un ; marché fermé, on file au prochain fait utile */
         max = loin ? JOURS_LIBRES : h?.ouvert && h.jours <= 3 ? 1 : h && !h.ouvert ? JOURS_CALMES : JOURS_MAX;
       for (let k = 0; k < max; k++) {
-        const joues = m.jour();
+        const { joues, saison, heure: h2 } = A.pas(m, { heures: heure });
+        if (h2) return { matchs, heure: h2 };
         matchs += joues.length;
-        if (attentes(m).length) break;
-        if (saisonFinie(m) && m.date >= `${m.annee + 1}-07-01`) {
-          /* sans club, il n'y a pas de bilan : la saison suivante commence d'elle-même */
-          if (!m.moi) {
-            changerDeSaison(m);
-            this.installer();
-          }
-          break;
-        }
+        if (saison) this.installer();
+        if (saison || attentes(m).length || A.saisonAOuvrir(m)) break;
         if (m.matchDuJour || dates.has(m.date)) break;
         if (m.messages.some((x) => !connus.has(x.id) && ['offre', 'blessure', 'club'].includes(x.type))) break;
         if (!m.moi ? !loin && joues.length && jourSemaine(m.date) === 0 : this.journeeFinie(joues)) break;
@@ -761,6 +760,72 @@ export class SourceCarriere extends SourceBase {
       this.synchroniser();
     }
     return { matchs };
+  }
+  /** Destinations du menu, avec la raison de celles qui sont fermées. */
+  get destinations() {
+    return this.monde ? A.destinations(this.monde) : [];
+  }
+  refusDate(date) {
+    return A.refusDate(this.monde, date);
+  }
+  /** La longue avance en cours ou en pause : ses compteurs, et sa cible relue aujourd'hui. */
+  get voyage() {
+    return this.trajet && this.monde ? { ...this.trajet, ...A.situer(this.monde, this.trajet) } : null;
+  }
+  /** « pause » garde la cible, « arreter » l'oublie. Entre deux journées, jamais au milieu d'une. */
+  interrompre(choix) {
+    if (this.avance) this.demande = choix;
+    else if (choix === 'arreter') {
+      this.trajet = null;
+      this.garder(true);
+    }
+  }
+  /**
+   * Suit la cible journée par journée jusqu'à un arrêt : { type, evenements, raison, voyage }. La page reprend la main
+   * entre deux journées. `suivi` reçoit l'avancement.
+   */
+  async voyager() {
+    const m = this.monde,
+      c = this.trajet,
+      alertes = alertesChoisies();
+    let valide = m.date,
+      ecrit = m.date,
+      immobile = 0,
+      fin;
+    this.demande = null;
+    c.etat = 'cours';
+    c.repere = m.compteur;
+    if (['date', 'diplome'].includes(c.genre)) c.clubId = m.moi ?? null;
+    try {
+      fin = A.arret(m, c, alertes, { depart: true });
+      while (!fin && !this.demande) {
+        const { heure, saison } = A.avancerTrajet(m, c);
+        immobile = m.date === valide && !heure ? immobile + 1 : 0;
+        if (immobile > 2) throw new Error('Le calendrier n’avance plus.');
+        if (saison) this.installer();
+        fin = A.arret(m, c, alertes);
+        valide = m.date;
+        this.suivi?.(this.voyage);
+        if (!fin && joursEntre(ecrit, m.date) >= JOURS_ENTRE_SAUVEGARDES) {
+          ecrit = m.date;
+          this.synchroniser();
+          this.garder();
+        }
+        await PAUSE();
+      }
+    } catch (e) {
+      /* la journée est restée au milieu : rien de cet état ne doit s'enregistrer */
+      console.error(e);
+      this.abime = `L’avance s’est arrêtée sur une erreur. Dernier jour validé : ${valide.split('-').reverse().join('/')}.`;
+      throw Object.assign(new Error(this.abime), { valide });
+    }
+    A.retenir(m, c);
+    c.etat = 'pause';
+    const voyage = this.voyage;
+    fin ??= { type: this.demande, evenements: [], raison: null };
+    if (['arrivee', 'impossible', 'arreter'].includes(fin.type)) this.trajet = null;
+    this.synchroniser();
+    return { ...fin, voyage };
   }
   journeeFinie(joues) {
     const fin = joues.find((x) => x.comp === this.monClub?.comp);
@@ -775,6 +840,7 @@ export class SourceCarriere extends SourceBase {
   /* ---------- Actions ---------- */
   refus(action, x = {}) {
     if (!this.monde) return NON_INTEGRE;
+    if (this.abime) return this.abime;
     const m = this.monde,
       j = m.joueurs.get(x.joueurId);
     if (pro.connait(action)) return pro.refus(m, action, x);
@@ -803,6 +869,13 @@ export class SourceCarriere extends SourceBase {
           }[a.type]
         );
       }
+      case 'voyager': {
+        const d = this.destinations.find((y) => y.id === x.destination);
+        if (!d) return 'Cette destination n’existe pas.';
+        return d.raison ?? A.refusDate(m, d.id === 'date' ? x.date : d.date);
+      }
+      case 'reprendre':
+        return this.trajet ? null : 'Aucune avance n’est en pause.';
       case 'saison':
         return this.arret?.type === 'saison' ? null : 'La saison en cours n’est pas terminée.';
       case 'resultat':
@@ -884,7 +957,18 @@ export class SourceCarriere extends SourceBase {
       /* un second appel pendant l'avance attend le premier, sans avancer deux fois */
       this.avance ??= this.avancer(!x.journee, Boolean(x.longtemps)).finally(() => {
         this.avance = null;
+        /* on y est arrivé au clic : la cible n'a plus rien à proposer */
+        if (this.trajet && A.situer(m, this.trajet).atteinte) this.trajet = null;
         this.garder();
+      });
+      return this.avance;
+    }
+    if (['voyager', 'reprendre'].includes(action)) {
+      if (this.avance) return this.avance;
+      if (action === 'voyager') this.trajet = A.viser(m, x.destination, x.date);
+      this.avance = this.voyager().finally(() => {
+        this.avance = null;
+        if (!this.abime) this.garder();
       });
       return this.avance;
     }
@@ -1091,6 +1175,7 @@ export class SourceCarriere extends SourceBase {
     }
   }
   sauvegarder() {
+    if (this.abime) throw new sauvegardes.ErreurSauvegarde(this.abime);
     const t = Date.now(),
       { saison: ancienne, ...reste } = this.sauvegarde.donnees;
     this.etatMonde ??= this.monde?.enregistrer() ?? null;
@@ -1110,6 +1195,7 @@ export class SourceCarriere extends SourceBase {
         compo: this.compo,
         planMatch: this.planMatch,
         guide: this.guide,
+        trajet: this.trajet,
       },
     });
     this.ouvertA = t;

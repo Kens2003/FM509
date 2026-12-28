@@ -140,7 +140,7 @@ export function fermerMenu() {
   el.remove();
   if (retour?.isConnected) retour.focus({ preventScroll: true });
 }
-/** groupes = [{ nom, entrees: [{ nom, ic, href | faire, raison }] }] */
+/** groupes = [{ nom, entrees: [{ nom, ic, href | faire, raison, aide }] }] */
 export function ouvrirMenu(x, y, titre, groupes, retour = document.activeElement) {
   fermerMenu();
   const el = document.createElement('div'),
@@ -153,7 +153,7 @@ export function ouvrirMenu(x, y, titre, groupes, retour = document.activeElement
       h`<div role="group" aria-label="${g.nom}"><h3 aria-hidden="true">${g.nom}</h3>${g.entrees.map((e) =>
         e.href
           ? h`<a role="menuitem" tabindex="-1" href="${e.href}">${icone(e.ic)}<span>${e.nom}</span></a>`
-          : h`<button type="button" role="menuitem" tabindex="-1" data-i="${entrees.indexOf(e)}"${e.raison ? h` aria-disabled="true"` : ''}>${icone(e.ic)}<span>${e.nom}${e.raison && h`<small>${e.raison}</small>`}</span></button>`,
+          : h`<button type="button" role="menuitem" tabindex="-1" data-i="${entrees.indexOf(e)}"${e.raison ? h` aria-disabled="true"` : ''}>${icone(e.ic)}<span>${e.nom}${(e.raison || e.aide) && h`<small>${e.raison || e.aide}</small>`}</span></button>`,
       )}</div>`,
   )}</div>`;
   document.body.append(el);

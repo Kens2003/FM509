@@ -22,6 +22,7 @@ import { basculerVente } from './composants/vente.js';
 import { actionsJoueur } from './composants/menuJoueur.js';
 import { annoncer, retirerCartes } from './evenements.js';
 import { echecSauvegarde, ouvrirAttente, raisonDe } from './attente.js';
+import { menuAvance, reprendre, rubanAvance } from './avance.js';
 import { PAGES, ENTREE } from './pages/index.js';
 
 export const MENU = [
@@ -400,8 +401,8 @@ function majCoquille() {
     ${s.mode === 'carriere' && h`<span class="barre-sauvegarde" role="status"></span>`}
     <button type="button" class="btn-ic cloche" data-a="notifications" aria-label="Notifications${n ? `, ${n} non lues` : ''}" aria-expanded="false">${icone('faBell')}${n && preferences.notifications ? h`<b class="pastille">${n}</b>` : ''}</button>
     <a class="barre-manager" href="${lien('manager')}" aria-label="Profil du manager" title="${s.manager?.nom}">${avatar(s.manager, 34)}</a>
-    ${bouton(texte, { action: 'continuer', icone: a?.type === 'match' ? 'faFutbol' : 'faForward', genre: 'fort continuer', raison: a?.type === 'indisponible' ? a.raison : null, attrs: { 'aria-keyshortcuts': 'Space C', title: `Espace — ${texte}` } })}<small class="barre-raison ${raison ? 'attend' : ''}">${raison ? h`${icone('faHourglassHalf')}${raison}` : preferences.raccourcis ? 'Appuyer sur Espace pour continuer' : ''}</small></div>`;
-  racine.querySelector('#ruban').innerHTML = s.mode === 'apercu' ? rubanApercu() : '';
+    ${bouton(texte, { action: 'continuer', icone: a?.type === 'match' ? 'faFutbol' : 'faForward', genre: 'fort continuer', raison: a?.type === 'indisponible' ? a.raison : null, attrs: { 'aria-keyshortcuts': 'Space C', title: `Espace — ${texte}` } })}${s.mode === 'carriere' && s.monde ? bouton('', { action: 'menuAvance', icone: 'faCaretDown', genre: 'fort plus-loin', attrs: { 'aria-label': 'Avancer plus loin', title: 'Avancer plus loin', 'aria-haspopup': 'menu' } }) : ''}<small class="barre-raison ${raison ? 'attend' : ''}">${raison ? h`${icone('faHourglassHalf')}${raison}` : preferences.raccourcis ? 'Appuyer sur Espace pour continuer' : ''}</small></div>`;
+  racine.querySelector('#ruban').innerHTML = s.mode === 'apercu' ? rubanApercu() : rubanAvance(s);
   majEtatSauvegarde();
 }
 const rubanApercu = () =>
@@ -460,6 +461,19 @@ async function continuer() {
   } else annoncerIci();
 }
 
+/** Ce qu'il faut en plus à une longue avance : l'arrêt du jour, et le retour au dernier état sûr. */
+const contexteAvance = () => ({
+  ...contexte(),
+  retirerCartes,
+  signalerSauvegarde,
+  revenir: async () => {
+    s = await ouvrirCarriere(s.sauvegarde.id);
+    routeur.aller(lien('quartier'));
+    majCoquille();
+    redessiner();
+  },
+});
+
 /* ---------- Actions communes ---------- */
 const ACTIONS = {
   onglet: (b, ctx) => {
@@ -484,6 +498,13 @@ const ACTIONS = {
   reculer: () => history.back(),
   avancer: () => history.forward(),
   continuer,
+  menuAvance: (b) => menuAvance(contexteAvance(), b),
+  reprendreAvance: () => reprendre(contexteAvance()),
+  abandonnerAvance: () => {
+    s.interrompre('arreter');
+    majCoquille();
+    f.avis('Destination oubliée');
+  },
   evitement: () => zone().focus(),
   reduire: () => {
     regler('sidebarReduite', !preferences.sidebarReduite);

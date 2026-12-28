@@ -58,7 +58,8 @@ export function facturer(m, mois, part) {
   if (m.carriere.compte.solde < du) {
     m.carriere.agent = null;
     return void vie.poster(m, {
-      ...{ type: 'club', de: nom, objet: 'Votre agent met fin à la collaboration', lien: 'professionnel?onglet=agent' },
+      ...{ type: 'club', sujet: 'echeance', de: nom, lien: 'professionnel?onglet=agent' },
+      objet: 'Votre agent met fin à la collaboration',
       corps: ['Votre solde ne couvrait plus ses honoraires. Vous ne lui devez rien.'],
     });
   }
@@ -82,7 +83,7 @@ export function jour(m) {
   m.carriere.agent = null;
   vie.poster(m, {
     ...{
-      type: 'club',
+      ...{ type: 'club', sujet: 'echeance' },
       de: K.AGENTS[a.profil].nom,
       objet: 'Votre contrat d’agent est terminé',
       lien: 'professionnel?onglet=agent',

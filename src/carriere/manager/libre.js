@@ -128,7 +128,7 @@ export function jour(m) {
   if (!m.carriere.pause || m.carriere.pause.jusque > m.date) return;
   finirPause(m);
   vie.poster(m, {
-    ...{ type: 'club', de: 'Votre carnet', objet: 'Votre pause est terminée', lien: 'emplois' },
+    ...{ type: 'club', sujet: 'emploi', de: 'Votre carnet', objet: 'Votre pause est terminée', lien: 'emplois' },
     corps: ['Les clubs peuvent de nouveau vous contacter.'],
   });
 }

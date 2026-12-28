@@ -1,4 +1,5 @@
 /** Préférences de présentation, communes à toutes les carrières. */
+import { ALERTES, ALERTES_DEFAUT, clePreference } from '../../carriere/alertes.js';
 import { stockage } from './stockage.js';
 
 export const DEFAUT = {
@@ -21,6 +22,8 @@ export const DEFAUT = {
   maillot: 'numero',
   vitesseMatch: '1',
   avatar: 'silhouette',
+  /* ce qui interrompt une longue avance : arretEmploi, arretBlessure… */
+  ...Object.fromEntries(Object.entries(ALERTES_DEFAUT).map(([k, v]) => [clePreference(k), v])),
 };
 /** Valeurs acceptées ; une valeur inconnue revient au réglage par défaut. */
 const CHOIX = {
@@ -50,6 +53,10 @@ function charger() {
   }
 }
 export const preferences = charger();
+
+/** Alertes voulues par le joueur, au format attendu par la carrière. */
+export const alertesChoisies = () =>
+  Object.fromEntries(Object.keys(ALERTES).map((k) => [k, preferences[clePreference(k)]]));
 
 const nuit = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
 /** Le thème affiché : celui choisi, ou celui de l'appareil. */

@@ -1,6 +1,7 @@
 /** Personnalisation et réglages : uniquement des options qui agissent réellement. */
 import { h, brut } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
+import { ALERTES, OBLIGATOIRES, clePreference } from '../../carriere/alertes.js';
 import { preferences, regler, reinitialiser } from '../noyau/preferences.js';
 import { stockageDisponible } from '../noyau/stockage.js';
 import { carriereOuverte } from '../noyau/session.js';
@@ -153,7 +154,7 @@ export function parametres(ctx) {
         ])}<p class="doux">Exemple : ${date('2026-08-15')}, ${nombre(1250.5, 1)}. Les salaires sont toujours en euros et par an.</p>`,
       ),
     notifications: () =>
-      carte(
+      h`${carte(
         'Notifications',
         h`${bascule(
           'notifications',
@@ -164,7 +165,15 @@ export function parametres(ctx) {
           'Fenêtre des compétitions',
           'Résultats, classements, finales et titres. Ils restent aussi dans la messagerie.',
         )}`,
-      ),
+      )}${carte(
+        'Arrêts pendant une longue avance',
+        h`<p class="doux">Quand vous avancez jusqu’à une date, un match, un diplôme ou le mercato, le calendrier s’arrête pour les nouvelles cochées. Votre destination reste toujours respectée.</p>${Object.entries(
+          ALERTES,
+        ).map(([k, [nom, aide]]) => bascule(clePreference(k), nom, aide))}`,
+      )}${carte(
+        'Arrêts obligatoires',
+        h`<p class="doux">Ceux-ci ne se désactivent pas : le jeu ne décide jamais à votre place.</p><ul class="arrets-obligatoires">${OBLIGATOIRES.map((t) => h`<li>${icone('faLock')}<span>${t}</span></li>`)}</ul>`,
+      )}`,
     sauvegardes: () =>
       h`${carte('Sauvegarde', h`${bascule('sauvegardeAuto', 'Sauvegarde automatique', 'Enregistre la carrière après chaque changement.')}${!stockageDisponible && h`<p class="erreur-bloc">Le navigateur refuse l’enregistrement. Exportez votre carrière avant de fermer la page.</p>`}<div class="rang">${c && ctx.s?.mode === 'carriere' ? bouton('Sauvegarder maintenant', { action: 'sauvegarder', genre: 'fort', icone: 'faFloppyDisk' }) : ''}${bouton('Importer', { action: 'importer', icone: 'faUpload' })}</div>`)}${ctx.s?.mode === 'apercu' ? carte(null, h`<p class="doux">Les carrières ne sont pas accessibles depuis l’aperçu.</p>`) : listeSauvegardes()}`,
     performance: () =>

@@ -149,7 +149,8 @@ export function inviter(m, c, origine, x = {}) {
   const echeance = ajouterJours(m.date, K.DELAIS_EMPLOI.entretien),
     d = ouvrir(m, c, { origine, etape: 'entretien', echeance, questions: questionsPour(m, c), ...x });
   vie.poster(m, {
-    ...{ type: 'club', de: c.nom, objet: `${c.nom} veut vous rencontrer`, lien: `emplois/${d.id}`, cle: d.id },
+    ...{ type: 'club', sujet: 'entretien', de: c.nom, lien: `emplois/${d.id}`, cle: d.id },
+    objet: `${c.nom} veut vous rencontrer`,
     ...{ important: true, evenement: { genre: 'offreClub', niveau: 'info' } },
     corps: [
       `${ORIGINES[origine]} : [[c:${c.id}]] vous propose un entretien. Vos réponses compteront, et vos promesses aussi.`,
@@ -392,7 +393,8 @@ function refuser(m, d, c, motif) {
   fermer(m, d, 'non', motif);
   if (d.public) echecPublic(m, c, d.id);
   vie.poster(m, {
-    ...{ type: 'club', de: c.nom, objet: `${c.nom} choisit quelqu’un d’autre`, lien: 'emplois' },
+    ...{ type: 'club', sujet: 'candidature', de: c.nom, lien: 'emplois' },
+    objet: `${c.nom} choisit quelqu’un d’autre`,
     corps: [motif],
   });
 }
@@ -501,7 +503,8 @@ export function negocier(m, id, x) {
   if (rupture) {
     fermer(m, d, 'rupture', 'Le club a mis fin aux discussions.');
     vie.poster(m, {
-      ...{ type: 'club', de: c.nom, objet: `${c.nom} met fin aux discussions`, lien: 'emplois' },
+      ...{ type: 'club', sujet: 'candidature', de: c.nom, lien: 'emplois' },
+      objet: `${c.nom} met fin aux discussions`,
       corps: [motif, 'Le club cherche désormais un autre entraîneur.'],
     });
     return { issue: 'rupture', motif };
@@ -728,7 +731,8 @@ export function jour(m) {
     if (!c?.ligue || c.id === m.moi || (d.vacant && !c.interim)) {
       fermer(m, d, 'pourvu', 'Le poste n’est plus disponible.');
       vie.poster(m, {
-        ...{ type: 'staff', de: c?.nom ?? 'Club', objet: 'Ce poste n’est plus disponible', lien: 'emplois' },
+        ...{ type: 'staff', sujet: 'candidature', de: c?.nom ?? 'Club', lien: 'emplois' },
+        objet: 'Ce poste n’est plus disponible',
         corps: ['Le club a trouvé une autre solution.'],
       });
     } else if (eligibilite.refus(m, c)) {
@@ -736,7 +740,7 @@ export function jour(m) {
       const motif = eligibilite.refus(m, c);
       fermer(m, d, 'diplome', motif);
       vie.poster(m, {
-        ...{ type: 'club', de: c.nom, objet: `${c.nom} ne peut pas vous engager` },
+        ...{ type: 'club', sujet: 'candidature', de: c.nom, objet: `${c.nom} ne peut pas vous engager` },
         ...{ lien: 'professionnel?onglet=formations', corps: [motif] },
       });
     } else if (d.etape === 'reflexion' && d.echeance <= m.date) trancher(m, d);

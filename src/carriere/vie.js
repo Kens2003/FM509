@@ -18,7 +18,7 @@ export const euros = (c) => {
 export const eurosExacts = (c) => `${Math.round(c / 100).toLocaleString('fr-FR')} €`;
 /**
  * `evenement` : { genre, niveau } pour ce qui mérite une fenêtre, voir src/interface/evenements.js. `cle` : un même fait
- * ne se raconte qu'une fois.
+ * ne se raconte qu'une fois. `sujet` : l'alerte du calendrier qui le concerne, voir avance.js.
  */
 export function poster(m, x) {
   if (!m.moi && x.type !== 'club') return null;

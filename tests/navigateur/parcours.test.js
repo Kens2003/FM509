@@ -56,6 +56,13 @@ const identite = async (p, naissance = '1986-05-10') => {
   await p.getByLabel('Nom', { exact: true }).fill('Test');
   await p.getByLabel('Date de naissance').fill(naissance);
 };
+/** Identité remplie : le patrimoine proposé, puis le résumé. */
+const commencer = async (p) => {
+  await p.getByRole('button', { name: 'Suivant' }).click();
+  await p.getByRole('heading', { name: 'Patrimoine de départ' }).waitFor();
+  await p.getByRole('button', { name: 'Suivant' }).click();
+  await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+};
 /** Sans club, avance de nouvelle en nouvelle jusqu'à voir cet élément sur la page Emplois. */
 async function jusqua(p, cible) {
   for (let k = 0; k < 6 && !(await cible.count()); k++) {
@@ -126,6 +133,8 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByText('au moins 18 ans').waitFor();
       await p.getByLabel('Date de naissance').fill('2008-07-01');
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('heading', { name: 'Patrimoine de départ' }).waitFor();
       await p.getByRole('button', { name: 'Suivant' }).click();
       const creer = p.getByRole('button', { name: 'Commencer la carrière' });
       await creer.dblclick().catch(() => {});
@@ -391,8 +400,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
       await p.getByRole('button', { name: /^Continuer avec/ }).click();
       await identite(p);
-      await p.getByRole('button', { name: 'Suivant' }).click();
-      await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await commencer(p);
       await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
       await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
       for (const r of [...RUBRIQUES, 'club/C000096', 'competition/L00005', 'palmares']) {
@@ -423,8 +431,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
       await p.getByRole('button', { name: /^Continuer avec/ }).click();
       await identite(p);
-      await p.getByRole('button', { name: 'Suivant' }).click();
-      await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await commencer(p);
       await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
       await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
       const net = async (r) => {
@@ -476,8 +483,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
       await p.getByRole('button', { name: /^Continuer avec/ }).click();
       await identite(p);
-      await p.getByRole('button', { name: 'Suivant' }).click();
-      await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await commencer(p);
       await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
       await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
       const continuer = p.locator('.btn.continuer'),
@@ -652,13 +658,28 @@ describe('parcours', { concurrency: 4 }, () => {
         await p.getByLabel('Créole haïtien').selectOption({ label: 'Maternelle' });
         await p.getByLabel('Philosophie').selectOption('offensive');
         await p.locator('.carte-manager', { hasText: 'Intégration rapide : France, Angleterre' }).waitFor();
-        await p.getByRole('button', { name: 'Suivant' }).click();
-        await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+        await commencer(p);
         await p.getByRole('heading', { level: 1, name: 'Jerry Compère' }).waitFor();
         await aller(p, '#/carriere/professionnel?onglet=parcours');
         await p.locator('.fiche', { hasText: '12 mars 1990, Jacmel' }).waitFor();
 
-        /* six semaines au plus avant un premier rendez-vous */
+        /* sans diplôme, aucun banc : le premier diplôme se paie, puis le calendrier y mène d'un trait */
+        await aller(p, '#/carriere/professionnel?onglet=formations');
+        await p.getByRole('button', { name: 'Payer : Diplôme C' }).click();
+        const oui = p.locator('dialog[open]').getByRole('button').last();
+        if (await oui.isVisible().catch(() => false)) await oui.click();
+        await p.waitForTimeout(300);
+        await p.getByRole('button', { name: 'Avancer plus loin' }).focus();
+        await p.keyboard.press('Enter');
+        await p.getByRole('menuitem', { name: /Jusqu’au prochain match/ }).waitFor();
+        assert.equal(
+          await p.getByRole('menuitem', { name: /Jusqu’au prochain match/ }).getAttribute('aria-disabled'),
+          'true',
+          'sans club, pas de prochain match',
+        );
+        await p.getByRole('menuitem', { name: /Jusqu’au diplôme/ }).click();
+        await p.locator('.avance-arret', { hasText: 'Vous êtes arrivé au 1er octobre 2026' }).waitFor();
+        await p.locator('.avance-arret').getByRole('button', { name: 'Rester ici' }).click();
         await aller(p, '#/carriere/emplois');
         const dossier = p.locator('.dossiers a').first();
         await jusqua(p, dossier);
@@ -684,8 +705,8 @@ describe('parcours', { concurrency: 4 }, () => {
           avant = Number(await salaire.inputValue());
         await salaire.fill(String(avant + 1000));
         await p.getByRole('button', { name: 'Proposer ces conditions' }).click();
-        await p.locator('.carte', { hasText: 'Discussions' }).locator('.puce').first().waitFor();
-        await p.getByRole('button', { name: 'Signer', exact: true }).click();
+        await p.locator('.carte', { hasText: 'Réponse du club à votre demande' }).locator('.puce').first().waitFor();
+        await p.getByRole('button', { name: 'Accepter', exact: true }).click();
         await p.locator('dialog').getByRole('button', { name: 'Signer' }).click();
         await p.waitForFunction(() => location.hash === '#/carriere/quartier');
         await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
@@ -700,16 +721,56 @@ describe('parcours', { concurrency: 4 }, () => {
       }),
   );
 
+  test('avance : date choisie, arrêt expliqué, reprise après rechargement, abandon', { timeout: 90000 }, () =>
+    ouvrir('#/nouvelle', { mobile: true }, async (p) => {
+      p.setDefaultTimeout(20000);
+      await p.getByRole('button', { name: /Commencer sans club/ }).click();
+      await identite(p);
+      await commencer(p);
+      await p.waitForFunction(() => location.hash === '#/carriere/quartier');
+      await aller(p, '#/carriere/professionnel?onglet=formations');
+      await p.getByRole('button', { name: 'Payer : Diplôme C' }).click();
+      const oui = p.locator('dialog[open]').getByRole('button').last();
+      if (await oui.isVisible().catch(() => false)) await oui.click();
+      await p.waitForTimeout(300);
+      const vers = async (jour) => {
+        await p.getByRole('button', { name: 'Avancer plus loin' }).click();
+        await p.getByRole('menuitem', { name: /date précise/ }).click();
+        await p.getByLabel('Date visée').fill(jour);
+        await p.locator('dialog[open]').getByRole('button', { name: 'Avancer' }).click();
+      };
+      await vers('2026-06-30');
+      await p.locator('dialog .erreur-bloc', { hasText: 'passée' }).waitFor();
+      await p.keyboard.press('Escape');
+      /* le diplôme tombe en route : l'avance s'arrête, garde sa cible et se propose encore après un rechargement */
+      await vers('2026-10-20');
+      await p.locator('.avance-arret', { hasText: 'Vos formations' }).waitFor();
+      assert.equal(await p.locator('.barre-date').getAttribute('datetime'), '2026-10-01');
+      await p.keyboard.press('Escape');
+      await p.waitForTimeout(400);
+      await p.reload();
+      await p.locator('.ruban.avance', { hasText: '20 octobre 2026' }).waitFor();
+      assert.equal(await p.locator('.barre-date').getAttribute('datetime'), '2026-10-01', 'rien ne repart seul');
+      await p.getByRole('button', { name: /^Reprendre/ }).click();
+      await p.locator('.avance-arret, .avis.vu').first().waitFor();
+      assert.ok((await p.locator('.barre-date').getAttribute('datetime')) > '2026-10-01');
+      if (await p.locator('dialog[open]').count()) await p.keyboard.press('Escape');
+      const abandonner = p.getByRole('button', { name: 'Abandonner' });
+      if (await abandonner.count()) await abandonner.click();
+      await p.locator('.ruban.avance').waitFor({ state: 'detached' });
+    }),
+  );
+
   test('carrière du manager : formation payée une fois, demande de moyens, démission', { timeout: 120000 }, () =>
-    ouvrir('#/nouvelle', {}, async (p) => {
+    /* toujours le même club modeste : selon le tirage, un sur quatre n'a rien à dégager */
+    ouvrir('#/nouvelle', { prefs: () => (Math.random = () => 0.96) }, async (p) => {
       p.setDefaultTimeout(20000);
       await p.getByRole('button', { name: /Un club modeste/ }).click();
       const continuer = p.getByRole('button', { name: /^Continuer avec|^Suivant/ });
       if (!(await p.getByLabel('Prénom').isVisible())) await continuer.click();
       await identite(p);
       await p.locator('.profil', { hasText: 'Manager confirmé' }).click();
-      await p.getByRole('button', { name: 'Suivant' }).click();
-      await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await commencer(p);
       await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
       await p.locator('dialog[open]').waitFor({ state: 'detached' });
 
@@ -732,7 +793,7 @@ describe('parcours', { concurrency: 4 }, () => {
       const d = p.locator('dialog[open]');
       await d.getByLabel('Montant demandé').fill('300000000');
       await d.getByText('hors de portée').waitFor();
-      await d.getByLabel('Montant demandé').fill('300000');
+      await d.getByLabel('Montant demandé').fill('100000');
       await d.getByText('hors de portée').waitFor({ state: 'detached' });
       await d.getByRole('button', { name: 'Envoyer la demande' }).click();
       await d.waitFor({ state: 'detached' });
@@ -763,8 +824,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByText('Club sélectionné').first().waitFor();
       await p.getByRole('button', { name: /^Continuer avec Paris/ }).click();
       await identite(p);
-      await p.getByRole('button', { name: 'Suivant' }).click();
-      await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await commencer(p);
       const d = p.locator('dialog[open]');
       await d.getByText('Formation', { exact: true }).first().click();
       await d
@@ -812,8 +872,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
       await p.getByRole('button', { name: /^Continuer avec/ }).click();
       await identite(p);
-      await p.getByRole('button', { name: 'Suivant' }).click();
-      await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await commencer(p);
       await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
       await p.getByRole('heading', { level: 1, name: 'Paris Saint-Germain' }).waitFor();
       await aller(p, '#/carriere/proposer/P00001582');

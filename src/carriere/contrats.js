@@ -23,7 +23,7 @@ function jeunes(m) {
   const seuil = m.clubs.get(m.moi).niveau - 14,
     avis = (j) => (j.moy >= seuil ? 'je conseille une prolongation' : 'une autre piste lui conviendrait mieux');
   vie.poster(m, {
-    ...{ type: 'staff', de: 'Directeur sportif', cle: `contrats-jeunes-${m.date}` },
+    ...{ type: 'staff', sujet: 'echeance', de: 'Directeur sportif', cle: `contrats-jeunes-${m.date}` },
     lien: l.length === 1 ? `contrat/${l[0].id}` : 'formation',
     objet: l.length === 1 ? `${l[0].nom} peut partir libre` : `${l.length} jeunes peuvent partir libres`,
     corps: [
@@ -44,7 +44,13 @@ export function jour(m) {
   if (!l.length) return;
   const presse = l.filter((j) => moisRestants(m, j) <= 6);
   vie.poster(m, {
-    ...{ type: 'staff', de: 'Directeur sportif', lien: 'effectif?onglet=contrats', cle: `contrats-${m.date}` },
+    ...{
+      type: 'staff',
+      sujet: 'echeance',
+      de: 'Directeur sportif',
+      lien: 'effectif?onglet=contrats',
+      cle: `contrats-${m.date}`,
+    },
     objet: presse.length
       ? `${presse.length > 1 ? `${presse.length} contrats se terminent` : `Le contrat de ${presse[0].nom} se termine`} bientôt`
       : 'Contrats : le moment d’y penser',

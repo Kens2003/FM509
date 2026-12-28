@@ -198,7 +198,7 @@ function repondreClub(m, d) {
   d.etat = 'condition';
   d.echeance = ajouterJours(m.date, K.FINANCEMENT.reflexion);
   vie.poster(m, {
-    ...{ type: 'club', de: 'Direction', lien: 'professionnel?onglet=formations' },
+    ...{ type: 'club', sujet: 'formation', de: 'Direction', lien: 'professionnel?onglet=formations' },
     objet: finContrat ? `${x.nom} : le club pose une condition` : `${x.nom} : le club paie une partie`,
     corps: [
       finContrat
@@ -230,7 +230,7 @@ function fermerCourrier(m, reponse) {
 function finDemande(m, d, etat, motif, plus = []) {
   Object.assign(d, { etat, motif });
   vie.poster(m, {
-    ...{ type: 'staff', de: 'Direction', lien: 'professionnel?onglet=formations' },
+    ...{ type: 'staff', sujet: 'formation', de: 'Direction', lien: 'professionnel?onglet=formations' },
     objet: `${catalogue[d.id].nom} : réponse du club`,
     corps: [motif, ...(d.facteurs?.length ? [d.facteurs.map((f) => f.texte).join(' ')] : []), ...plus],
   });
@@ -347,7 +347,7 @@ export function jour(m) {
     if (sansAcces && eligibilite.peutTravailler(m) && !m.moi) m.poste.libreDepuis = m.date;
     if (x.langue) p.langues[x.langue] = Math.min(3, (p.langues[x.langue] ?? 0) + 1);
     vie.poster(m, {
-      ...{ type: 'club', de: 'Centre de formation des entraîneurs', cle: `etude-${x.ref}` },
+      ...{ type: 'club', sujet: 'formation', de: 'Centre de formation des entraîneurs', cle: `etude-${x.ref}` },
       lien: estDiplome(x.id) && !m.moi ? 'emplois' : 'professionnel?onglet=formations',
       objet: estDiplome(x.id) ? `${f.nom} obtenu` : `${f.nom} : terminé`,
       corps: [
