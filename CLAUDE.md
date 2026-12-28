@@ -8,6 +8,32 @@ Jeu de gestion de football dans le navigateur, développé par deux personnes ay
 - Faire des modifications ciblées : ne rien supprimer ni reconstruire sans raison, préserver les fonctions, les données et l'historique existants.
 - Rester dans sa zone ; signaler tout changement d'un fichier partagé (`src/main.js`, `src/donnees/`, `package.json`).
 
+## Rapport obligatoire pour chaque modification
+
+Les deux membres de l’équipe appliquent la même règle, y compris pour un correctif, des données, un test ou de la documentation.
+
+1. Avant de commencer, lire les derniers [rapports](docs/rapports/) qui concernent la tâche. Identifier la personne qui pilote la session par son prénom ou son pseudo confirmé. Si l’identité manque, demander une seule fois « Qui pilote cette session ? » avant de publier. Ne jamais la déduire du compte Git, du propriétaire du dépôt, de la zone de travail ou du nom de l’assistant.
+2. Après chaque modification cohérente, rédiger en français un fichier distinct dans `docs/rapports/`. Un sujet par commit, un rapport par commit, inclus dans le même commit. Pour une tâche en plusieurs commits, relier les rapports entre eux. Si le travail reste local, préparer aussi le rapport localement. Une simple consultation sans modification ne crée pas de fichier.
+3. Nommer le fichier `AAAAMMJJ-HHMMSSZ-pseudo-sujet.md` (heure UTC, pseudo et sujet courts en minuscules sans espaces). Vérifier que le chemin est libre. En cas de collision, ajouter un suffixe unique. Ne jamais écraser le rapport de l’autre personne.
+4. Utiliser le modèle ci-dessous. Distinguer responsable humain, personnes ayant contribué et outil utilisé. En travail commun, attribuer les changements à chacun. Ne jamais publier d’adresse privée, de clé, de lien de session ou de conversation.
+5. Comparer le rapport au diff prêt à enregistrer. Après un rebase, actualiser les fichiers cités et les résultats des contrôles. Préfixer le message du commit par le pseudo confirmé entre crochets. L’historique du rapport identifie le commit sans avoir à connaître son identifiant à l’avance.
+
+### Modèle de rapport
+
+```md
+# Sujet de la modification
+
+- Date et heure UTC —
+- Responsable humain —
+- Contributions et outils — qui a fait quoi, avec Claude Code, un autre outil ou manuellement
+- Mission ou version — préciser le rapport précédent si utile
+- Objectif et résultat — avant, après et effet pour le joueur ou l’équipe
+- Fichiers touchés — chemins et rôle de chaque changement, fichiers partagés compris
+- Vérifications — commandes, résultats et contrôles non exécutés avec leur raison
+- À tester — étapes courtes et résultat attendu
+- Pour l’autre membre — risques, compatibilité des sauvegardes, dépendances et suite à donner
+```
+
 ## Publication
 
 - Pousser directement sur `main`, sans branche ni pull request, sauf demande contraire.
@@ -46,6 +72,8 @@ Jeu de gestion de football dans le navigateur, développé par deux personnes ay
 Récupérer `main` une dernière fois. Si l'autre a poussé entre-temps : rebase, résoudre les conflits en gardant les deux travaux, relancer les vérifications, puis pousser.
 
 ## Après l'envoi
+
+- Dans la réponse finale, donner le responsable humain, le lien du rapport, le lien du commit et l’état réel des contrôles GitHub. Ne pas créer un second commit uniquement pour ajouter ces liens. En cas de correction, produire un nouveau rapport.
 
 - Regarder le résultat de la vérification automatique sur GitHub.
 - Si elle échoue à cause de la modification, corriger par un nouveau commit, une seule fois. Si elle échoue encore, s'arrêter et expliquer le blocage.

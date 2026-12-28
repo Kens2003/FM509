@@ -4,6 +4,14 @@ Jeu de gestion de football, dans le navigateur. Projet à deux, chacun avec son 
 
 **État actuel :** une carrière complète dans l'un des dix championnats réels : saisons qui s'enchaînent, coupes nationales, Europe, mercato, contrats, entraîneurs aux styles différents, tactique visible sur le terrain et match vu de haut. Entraînement, staff et comptes mois par mois se gèrent dans la carrière. Le manager a sa propre carrière : entretiens, contrat négocié, salaire, formations, réputation, périodes sans club. Voir [la feuille de route](docs/feuille-de-route.md).
 
+## Suivi des modifications à deux
+
+Avant de reprendre le travail, consultez les [rapports de modification](docs/rapports/). Chaque nom de fichier indique la date UTC, le responsable et le sujet. Ouvrez l’historique du fichier pour retrouver le commit et son diff.
+
+Pour chaque modification, la personne qui pilote la session fait ajouter un rapport dans le même commit. Le rapport distingue le responsable humain de l’outil utilisé, précise qui a fait quoi et signale les fichiers partagés, les tests et les points à reprendre. Si Claude ne connaît pas votre prénom ou pseudo, indiquez-le une fois en début de session.
+
+Les deux membres suivent la [règle et le modèle dans CLAUDE.md](CLAUDE.md#rapport-obligatoire-pour-chaque-modification).
+
 ## Avancement
 
 | Partie                                                                                                                                       | État                                                          |
