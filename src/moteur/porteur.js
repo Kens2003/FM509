@@ -4,6 +4,9 @@ import { L, W, CY, clamp, lerp, hyp, smooth, angDiff, hash01, segDist } from './
 import { groundV0 } from './ballon.js';
 import { angleOuvert, porte, ttr, valF, xgF } from './evaluation.js';
 
+const ARRIERE = new Set(['GK', 'CB', 'FB']),
+  ATTAQUE = new Set(['CM', 'AM', 'W', 'ST']);
+
 export const Porteur = (Base) =>
   class extends Base {
     /* ================= LE PORTEUR ================= */
@@ -323,6 +326,7 @@ export const Porteur = (Base) =>
         }
       }
       if (dead) return { S, V };
+      if (this.direction) this.relancer(p, V, S);
       /* face au gardien, certains préfèrent le contourner */
       const seul = e.contourne && V.op.some((o) => o.gk && o.x > x && hyp(o.x - x, o.y - y) < 9);
       /* tir */
@@ -460,6 +464,22 @@ export const Porteur = (Base) =>
       if (x < 32 + 8 * domine && pr > 0.3 - F.sortie * domine)
         S.push({ type: 'clear', note: 0.4 * 0.035 - 0.6 * 0.026 + pr * 0.006 + e.degage * 0.004 + 0.006 * domine });
       return { S, V };
+    }
+    /**
+     * La possession sert à avancer : quand un défenseur voit une passe sûre vers un milieu ou un attaquant plus haut, il
+     * la préfère à la passe entre défenseurs. Sans solution, il garde et fait tourner comme avant.
+     */
+    relancer(p, V, S) {
+      if (!['CB', 'FB', 'DM'].includes(p.kind) || V.bx > 58) return;
+      const R = C.relance,
+        devant = S.filter(
+          (s) => s.type === 'pass' && s.note > 0 && s.P >= R.sure && s.X - V.bx >= R.avance && ATTAQUE.has(s.m.kind),
+        );
+      if (!devant.length) return;
+      for (const s of devant) s.note *= R.vers * (s.m.kind === 'W' ? R.aile : 1);
+      for (const s of S)
+        if (s.note > 0 && s.type === 'pass' && ARRIERE.has(s.m.kind) && s.X - V.bx < 5) s.note *= R.lateral;
+        else if (s.note > 0 && s.type === 'hold') s.note *= R.garde;
     }
     /** Un partenaire en jeu, démarqué, à qui la passe est ouverte, a-t-il une bien meilleure occasion ? */
     mieuxPlace(V, val) {

@@ -369,7 +369,7 @@ test('faits de match : barre, petit filet et vérifications sont annoncés, sans
   const eq = await equipes(),
     vus = new Set();
   /* des faits rares (une vérification dans un match sur huit) : une série qui les contient, jamais plus de douze matchs */
-  for (let g = 16; g < 28 && !['poteau', 'filet', 'var'].every((t) => vus.has(t)); g++) {
+  for (let g = 33; g < 45 && !['poteau', 'filet', 'var'].every((t) => vus.has(t)); g++) {
     const m = jouer(creerMatch(g, eq));
     for (const e of m.events) if (e.text) vus.add(e.type);
     assert.equal(m.goals.length, m.score[0] + m.score[1]);
