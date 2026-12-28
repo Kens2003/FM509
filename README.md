@@ -10,7 +10,12 @@ Consultez les rapports par responsable : **[Jerry](docs/rapports/Jerry/)** · **
 
 Chaque dossier a sa propre série, à partir de `001`. Le numéro précède la date et l’heure UTC, le pseudo et le sujet. Par exemple, `002-20261229-093000Z-jerry-mercato.md` est le deuxième rapport de Jerry. L’historique du fichier permet de retrouver le commit.
 
-Pour chaque modification, la personne qui pilote la session fait ajouter un rapport dans le même commit. Le rapport distingue le responsable humain de l’outil utilisé, précise qui a fait quoi et signale les fichiers partagés, les tests et les points à reprendre. Si Claude ne connaît pas votre prénom ou pseudo, indiquez-le une fois en début de session.
+Pour Jerry comme pour Kensley, chaque modification donne lieu à un résumé Markdown dans le même commit. Il précise qui a fait quoi, avec quel outil, les fichiers touchés, les tests et la suite à donner.
+
+- **Jeu modifié, même légèrement** — ajouter un PDF détaillé dans le même dossier, sous le même numéro et le même nom. Le Markdown renvoie au PDF, qui explique le changement, les choix techniques et la manière de le tester.
+- **Documentation, organisation ou tests seuls** — le Markdown suffit.
+
+Si Claude ne connaît pas votre prénom ou pseudo, indiquez-le une fois en début de session.
 
 Les deux membres suivent la [règle et le modèle dans CLAUDE.md](CLAUDE.md#rapport-obligatoire-pour-chaque-modification).
 
