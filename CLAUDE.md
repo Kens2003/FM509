@@ -8,23 +8,26 @@ Jeu de gestion de football dans le navigateur, développé par deux personnes ay
 - Faire des modifications ciblées : ne rien supprimer ni reconstruire sans raison, préserver les fonctions, les données et l'historique existants.
 - Rester dans sa zone ; signaler tout changement d'un fichier partagé (`src/main.js`, `src/donnees/`, `package.json`).
 
-## Rapport obligatoire pour chaque modification
+## Un rapport par demande
 
 Les deux membres de l’équipe appliquent la même règle, y compris pour un correctif, des données, un test ou de la documentation.
 
 1. Avant de commencer, lire les derniers [rapports](docs/rapports/) qui concernent la tâche. Identifier la personne qui pilote la session par son prénom ou son pseudo confirmé. Si l’identité manque, demander une seule fois « Qui pilote cette session ? » avant de publier. Ne jamais la déduire du compte Git, du propriétaire du dépôt, de la zone de travail ou du nom de l’assistant.
-2. Après chaque modification cohérente, ajouter un rapport en français dans le dossier de la personne qui pilote la session : [Jerry](docs/rapports/Jerry/) ou [Kensley](docs/rapports/Kensley/). Aucun rapport à la racine. Un sujet et un numéro par commit. Inclure dans ce même commit le résumé Markdown et, si le jeu est modifié, le PDF détaillé. Si plusieurs personnes contribuent, regrouper les documents dans le seul dossier du responsable confirmé et attribuer les contributions dans le texte. Relier les rapports d’une même tâche. Pour un travail local, préparer le rapport localement. Une simple consultation ne crée pas de rapport.
+2. À la fin de la demande, rédiger **un seul rapport en français, avec un seul numéro**, dans le dossier du responsable, [Jerry](docs/rapports/Jerry/) ou [Kensley](docs/rapports/Kensley/). Aucun rapport à la racine. Une demande peut comporter plusieurs volets, commits ou sessions. Regrouper les travaux, corrections, tests et documents associés sous de courtes sections thématiques. Deux demandes indépendantes dans une même session gardent chacune leur rapport. Une simple consultation ne crée pas de rapport.
+   - Les commits intermédiaires restent ciblés et ne déclenchent aucun rapport. Inclure le bilan dans le dernier commit de la tâche. Pour un travail local, le préparer localement.
+   - Si une correction prolonge la même demande, actualiser le rapport existant et son PDF éventuel en conservant le numéro et le nom. Une nouvelle demande indépendante ouvre un nouveau numéro.
+   - Exemple pour une mission Carrière réunissant patrimoine, diplômes, financement, négociations et calendrier : un résumé Markdown avec cinq sections et un PDF commun. Regrouper les contrôles et la suite à donner une seule fois.
 3. Utiliser `NNN-AAAAMMJJ-HHMMSSZ-pseudo-sujet.md`, en UTC, avec pseudo et sujet en minuscules sans espaces. Exemple : `docs/rapports/Kensley/001-20261229-093000Z-kensley-relances.md`. Chaque personne a sa série indépendante. Dans son dossier uniquement, lire le plus grand préfixe numérique des rapports, ajouter 1 et écrire le résultat sur au moins trois chiffres (001, 002, …, 010, …, 1000). Commencer à 001 si aucun rapport. Compter uniquement les fichiers Markdown numérotés. Ignorer les README et les PDF. Ne jamais réinitialiser au changement de date ou de mission, combler les trous ou renuméroter les rapports déjà publiés.
 4. Utiliser le modèle ci-dessous. Distinguer responsable humain, personnes ayant contribué et outil utilisé. En travail commun, attribuer les changements à chacun. Ne jamais publier d’adresse privée, de clé, de lien de session ou de conversation.
-5. Comparer le rapport au diff prêt à enregistrer. Après synchronisation avec `main`, revérifier le numéro, même si le reste du nom diffère. En cas de collision, attribuer le prochain numéro libre aux fichiers du nouveau rapport local et ajuster leurs liens ainsi que le numéro dans le PDF. Ne jamais écraser le travail déjà publié. Actualiser les fichiers cités et les résultats des contrôles. Préfixer le message du commit par le pseudo confirmé entre crochets. L’historique du rapport identifie le commit sans avoir à connaître son identifiant à l’avance.
+5. Comparer le rapport à tous les changements de la demande, y compris les commits intermédiaires. Après synchronisation avec `main`, revérifier le numéro, même si le reste du nom diffère. Pour un nouveau rapport en cas de collision, attribuer le prochain numéro libre aux fichiers du nouveau rapport local et ajuster leurs liens ainsi que le numéro dans le PDF. Ne jamais écraser le travail déjà publié. Actualiser les fichiers cités et les résultats des contrôles. Préfixer le message du commit par le pseudo confirmé entre crochets. L’historique du rapport identifie le commit sans avoir à connaître son identifiant à l’avance.
 
 ### Formats obligatoires pour Jerry et Kensley
 
-Pour chaque nouveau commit, examiner les changements réels avant de choisir les formats. La taille du correctif ne change pas la règle.
+Choisir les formats une seule fois en tenant compte de tous les volets de la demande. La taille du correctif ne change pas la règle.
 
 - **Markdown seul** pour la documentation, les consignes, le classement des rapports, les tests seuls, les outils internes ou la maintenance du dépôt sans changement du jeu. Un rapport ne déclenche pas un autre rapport.
 - **Markdown et PDF** dès que la modification touche directement le jeu, même pour une seule ligne. Cela inclut le moteur, l’IA, la carrière, l’économie, les règles, les données utilisées en partie, les sauvegardes, les performances, l’interface, les visuels et les textes affichés. Une correction de texte dans un menu exige les deux formats. La même correction dans le README exige seulement le Markdown.
-- Pour un commit mixte, produire les deux formats. En cas de travail commun, identifier les contributions de chacun dans les deux documents. Ne pas convertir les anciens rapports sans demande explicite.
+- Si un seul volet touche au jeu, joindre un unique PDF au Markdown, même si le dernier commit ne contient que de la documentation. En cas de travail commun, identifier les contributions de chacun dans les deux documents. Ne pas convertir les anciens rapports sans demande explicite.
 
 Placer le PDF à côté du Markdown avec exactement le même nom, extension exceptée. Depuis le Markdown, utiliser un lien relatif vers le PDF. Exemple dans le dossier de Kensley :
 
@@ -35,7 +38,7 @@ Le numéro suivant de Kensley sera `002`. Celui de Jerry reste indépendant.
 
 ### Contenu du PDF détaillé
 
-Rédiger en français pour permettre à l’autre membre de comprendre, reproduire et tester le changement sans relire toute la conversation. Un simple export du résumé Markdown ne suffit pas. Adapter la longueur au sujet, sans remplissage.
+Rédiger en français pour permettre à l’autre membre de comprendre, reproduire et tester le changement sans relire toute la conversation. Un simple export du résumé Markdown ne suffit pas. Adapter la longueur au sujet. Donner les détails utiles pour tester chaque volet et éviter le journal des actions et les répétitions.
 
 1. **Identification** — numéro, sujet, date UTC, responsable humain, contributions, outil, mission et version de départ.
 2. **Avant et après** — problème ou besoin, scénario concret, ancien comportement, résultat attendu et résultat observé pour le joueur.
@@ -48,15 +51,22 @@ Avant de publier, ouvrir le PDF généré, vérifier le rendu des pages, les acc
 ### Modèle de rapport Markdown
 
 ```md
-# Sujet de la modification
+# Sujet de la demande
 
 - Date et heure UTC —
 - Responsable humain —
 - Contributions et outils — qui a fait quoi, avec Claude Code, un autre outil ou manuellement
 - Mission ou version — préciser le rapport précédent si utile
 - PDF détaillé — lien relatif pour une modification du jeu, sinon retirer cette ligne
+- Commits concernés — références des étapes déjà enregistrées, si utile
+
+## Volet — titre court (répéter par thème)
+
 - Objectif et résultat — avant, après et effet pour le joueur ou l’équipe
 - Fichiers touchés — chemins et rôle de chaque changement, fichiers partagés compris
+
+## Bilan commun
+
 - Vérifications — commandes, résultats et contrôles non exécutés avec leur raison
 - À tester — étapes courtes et résultat attendu
 - Pour l’autre membre — risques, compatibilité des sauvegardes, dépendances et suite à donner
@@ -101,7 +111,7 @@ Récupérer `main` une dernière fois. Si l'autre a poussé entre-temps : rebase
 
 ## Après l'envoi
 
-- Dans la réponse finale, donner le responsable humain, le lien du Markdown, celui du PDF lorsque requis, le lien du commit et l’état réel des contrôles GitHub. Ne pas créer un second commit uniquement pour ajouter ces liens. En cas de correction, produire un nouveau rapport.
+- Dans la réponse finale, donner le responsable humain, le lien du Markdown, celui du PDF lorsque requis, le lien du commit et l’état réel des contrôles GitHub. Ne pas créer un second commit uniquement pour ajouter ces liens. Si la CI impose une correction, mettre à jour le même rapport dans le commit correctif.
 
 - Regarder le résultat de la vérification automatique sur GitHub.
 - Si elle échoue à cause de la modification, corriger par un nouveau commit, une seule fois. Si elle échoue encore, s'arrêter et expliquer le blocage.
