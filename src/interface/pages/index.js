@@ -25,6 +25,8 @@ import { jourDeMatch, direct, final, rapport, pageAmical } from './match.js';
 import { matchTest } from './essai.js';
 import { defis } from './defis.js';
 import { etats } from './etats.js';
+import { emplois } from './emplois.js';
+import { professionnel } from './professionnel.js';
 
 export const ENTREE = {
   ...{ intro, menu, nouvelle, continuer, defis, personnaliser, parametres, credits },
@@ -45,6 +47,8 @@ export const PAGES = {
   competitions,
   monde,
   chiffres,
+  emplois,
+  professionnel,
   parametres,
   rencontre,
   journee,

@@ -3,7 +3,7 @@ import { faitDeLaSaison } from '../composants/actions.js';
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
-import { ABSENT, date, euros, nombre, pluriel, salaire } from '../noyau/format.js';
+import { ABSENT, argent, date, euros, nombre, pluriel, salaire } from '../noyau/format.js';
 import { mouvementReduit } from '../noyau/preferences.js';
 import { avatar, drapeau, nomPays, trace, trophee, ecusson, maillot, miniTerrain } from '../composants/dessins.js';
 import { postesOuverts, postuler } from '../composants/postes.js';
@@ -19,6 +19,7 @@ import {
   nomClub,
   puce,
   lienJoueur,
+  lienCarte,
   ligneMatch,
 } from '../composants/elements.js';
 import { barres, repartition } from '../composants/graphiques.js';
@@ -68,11 +69,19 @@ function direction(s) {
     ])}<p class="doux">Le classement compte, mais aussi la forme, les moyens reçus, les blessés, les coupes, les jeunes et vos déclarations.</p>${bouton('Démissionner', { action: 'demissionner', genre: 'danger-doux', raison: d.demission })}`,
   )}</div></div>`;
 }
+/** Ce que coûte un départ choisi, dit avant de confirmer. */
+function depart(s) {
+  const d = s.pro?.depart,
+    du = d ? d.preavis + d.formation : 0;
+  return `Vous quittez ${s.monClub.nom} aujourd’hui, sans indemnité. ${
+    du ? `Préavis et formation à rembourser : ${argent(du)}, dans la limite de votre solde. ` : ''
+  }Vos actions en cours dans ce club s’arrêtent. Votre carrière continue sans club, avec son histoire.`;
+}
 export function manager(ctx) {
   const { s } = ctx,
     m = s.manager,
     o = ongletActif(ctx, ONGLETS),
-    st = s.clubId ? s.statsClub(s.clubId) : null,
+    st = s.pro ? m.saisonEnCours : s.clubId ? s.statsClub(s.clubId) : null,
     car = m.carriere || [],
     tot = [...car, ...(st ? [st] : [])].reduce((t, x) => ({ v: t.v + x.v, n: t.n + x.n, d: t.d + x.d }), {
       v: 0,
@@ -93,7 +102,10 @@ export function manager(ctx) {
           ['Nationalité', nomPays(m.nationalite)],
           ['Âge', `${m.age} ans`],
           ['Parcours', PROFILS[m.profil]?.[0]],
-          ['Réputation', m.reputation || PROFILS[m.profil]?.[3]],
+          [
+            'Réputation',
+            s.pro ? s.pro.reputation.dimensions.find((d) => d.id === 'sportive').mot : PROFILS[m.profil]?.[3],
+          ],
           ['Club', nomClub(s.monClub)],
         ]),
       )}</div><div class="c6">${carte('Contrats', m.contrats?.length ? h`<ul class="simple">${m.contrats.map((c) => h`<li>${nomClub(s.club(c.clubId))}<small>${date(c.debut)} au ${date(c.fin)}</small><b>${salaire(c.salaire)}</b></li>`)}</ul>` : vide('faFileSignature', 'Aucun contrat signé.'))}</div></div>`,
@@ -131,7 +143,11 @@ export function manager(ctx) {
       h`${objectifs(s)}${s.decisionsDirection?.length ? carte('Décisions de la direction', h`<ul class="simple">${s.decisionsDirection.map((d) => h`<li><time>${date(d.date)}</time><span>${d.texte}</span></li>`)}</ul>`) : ''}`,
   };
   vues.direction = () => direction(s);
-  vues.postes = () => carte('Clubs à la recherche d’un entraîneur', postesOuverts(s, 20), { ic: 'faBriefcase' });
+  vues.postes = () =>
+    carte('Clubs à la recherche d’un entraîneur', postesOuverts(s, 20), {
+      ic: 'faBriefcase',
+      action: s.pro && lienCarte('Tous les détails', lien('emplois')),
+    });
   return {
     actions: {
       postuler: postuler(ctx),
@@ -139,7 +155,7 @@ export function manager(ctx) {
         if (
           !(await ctx.confirmer({
             titre: 'Quitter votre club',
-            texte: `Vous quittez ${s.monClub.nom} aujourd’hui, sans indemnité. Votre carrière continue sans club.`,
+            texte: depart(s),
             oui: 'Démissionner',
             danger: true,
           }))
@@ -151,7 +167,7 @@ export function manager(ctx) {
       },
     },
     titre: m.nom,
-    entete: h`<header class="bandeau-club">${trace()}${avatar(m, 96)}<div><h1 tabindex="-1">${m.nom}</h1><p>${drapeau(m.nationalite)} ${s.monClub ? `Manager de ${s.monClub.nom}` : 'Sans club'}</p></div></header>`,
+    entete: h`<header class="bandeau-club">${trace()}${avatar(m, 96)}<div><h1 tabindex="-1">${m.nom}</h1><p>${drapeau(m.nationalite)} ${s.monClub ? `Manager de ${s.monClub.nom}` : 'Sans club'}</p></div>${s.pro ? bouton('Espace professionnel', { href: lien('professionnel'), icone: 'faIdCard' }) : ''}</header>`,
     corps: h`${onglets(ONGLETS, o)}${panneau(vues[o](), o)}`,
   };
 }

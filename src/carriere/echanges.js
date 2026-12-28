@@ -4,6 +4,7 @@
  */
 import { joursEntre } from '../donnees/services/calculAge.js';
 import { statut } from './joueurs.js';
+import { ecart, gagner, portee } from './manager/personne.js';
 import { lire, promettre } from './tempsDeJeu.js';
 import { toucher } from './presse/consequences.js';
 import { notesRecentes } from './presse/faits.js';
@@ -37,7 +38,10 @@ export function parler(m, id, sujet) {
     l = notesRecentes(m, id, 4),
     note = l.length ? l.reduce((s, x) => s + x, 0) / l.length : null,
     [lien, forme, texte] = reagir(sujet, note, ecartTemps(j));
-  changerJoueur(m, id, lien);
+  /* la langue, l'intégration et la communication portent les mots ; le calme adoucit un désaccord */
+  changerJoueur(m, id, lien > 0 ? lien * portee(m) : lien * (1 - ecart(m, 'conflits') * 0.4));
+  gagner(m, 'communication', 0.12);
+  if (lien < 0) gagner(m, 'conflits', 0.15);
   if (forme) toucher(j, forme);
   if (sujet === 'promettre') {
     m.presse.memoire = m.presse.memoire.filter((x) => !(x.quoi === 'tempsDeJeu' && x.j === id));

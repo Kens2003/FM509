@@ -11,6 +11,7 @@ import { FORMATIONS } from '../tactique/formations.js';
 import { VERS_BASE, familiarite } from '../tactique/onze.js';
 import { ageDe, salaireDe, statut, valeurDe } from './joueurs.js';
 import { equivalent } from './clauses.js';
+import { pertinente } from './manager/reputation.js';
 
 const borner = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -72,6 +73,12 @@ const PHRASES = {
   competitions: 'les compétitions jouées',
   attaches: 'son attachement à son club',
 };
+/** Le nom de l'entraîneur : il compte un peu, chez nous seulement, et ne remplace ni le projet ni le salaire. */
+function appel(m, clubId) {
+  if (clubId !== m.moi || !m.carriere) return 0;
+  const attendu = (m.clubs.get(clubId).niveau - 62) * 3;
+  return borner((pertinente(m, 'joueur') - attendu) / 20, -1, 4);
+}
 /** Durée de contrat que le joueur préfère : un jeune veut pouvoir bouger, un trentenaire veut de la sécurité. */
 export function dureeVoulue(m, j) {
   const age = ageDe(j, m.date);
@@ -96,6 +103,7 @@ export function avisDuJoueur(m, j, clubId, proposee) {
     offre = proposee.salaire === undefined ? proposee : { ...proposee, salaire: annuel },
     vise = interet(m, j, clubId, offre),
     reste = j.clubId ? interet(m, j, j.clubId) : null,
+    nom = appel(m, clubId),
     /* sans club, il compare à une simple attente */
     seuil = reste ? reste.total : 36,
     ecart =
@@ -104,21 +112,23 @@ export function avisDuJoueur(m, j, clubId, proposee) {
       (j.liste ? 6 : 0) +
       (ageDe(j, m.date) > 32 ? 3 : 0) +
       gouts(m, j, offre) +
-      lien(m, j, clubId),
+      lien(m, j, clubId) +
+      nom,
     pire = Object.keys(POIDS_INTERET)
       .map((k) => [k, (vise[k] - (reste?.[k] ?? 45)) * POIDS_INTERET[k]])
       .sort((a, b) => a[1] - b[1])[0][0],
     attendu = salaireAttendu(m, j, clubId);
-  /* aucun salaire ne compense un projet trop éloigné */
-  if (vise.projet < 14 && ecart < 12)
+  /* aucun salaire ne compense un projet trop éloigné ; un grand nom obtient au moins une discussion */
+  if (vise.projet < 14 - Math.max(0, nom) * 1.5 && ecart < 12)
     return { reponse: 'non', motif: `Refus : ${PHRASES.projet} ne lui convient pas.` };
+  const connu = nom >= 2 ? ' Votre nom a compté.' : '';
   if (offre.salaire < attendu * 0.93 && ecart > -14)
     return { reponse: 'contre', salaire: attendu, motif: 'Il demande un salaire plus élevé.' };
-  if (ecart >= 1.5) return { reponse: 'oui', motif: 'Il accepte de rejoindre le club.' };
+  if (ecart >= 1.5) return { reponse: 'oui', motif: `Il accepte de rejoindre le club.${connu}` };
   if (ecart > -7) {
     const salaire = arrondirMontant(attendu * (1.08 - ecart * 0.025));
     if (offre.salaire >= salaire) return { reponse: 'oui', motif: 'Il accepte de rejoindre le club.' };
-    return { reponse: 'contre', salaire, motif: 'Il hésite et demande un effort sur le salaire.' };
+    return { reponse: 'contre', salaire, motif: `Il hésite et demande un effort sur le salaire.${connu}` };
   }
   return { reponse: 'non', motif: `Refus : ${PHRASES[pire]} ne le convainc pas.` };
 }

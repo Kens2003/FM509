@@ -600,7 +600,7 @@
 .roles button[aria-pressed='true'] {
   border-color: var(--noir);
   background: var(--noir);
-  color: #fff;
+  color: var(--blanc);
 }
 
 /* ---------- Tutoriel ---------- */
@@ -629,7 +629,7 @@
   height: max-content;
   padding: 12px 16px 16px;
   border-radius: var(--r3);
-  background: #fff;
+  background: var(--blanc);
   box-shadow: var(--o3);
   pointer-events: auto;
 }
@@ -746,7 +746,7 @@
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--orange);
-  color: var(--noir);
+  color: var(--sur-orange);
 }
 @media (max-width: 700px) {
   .conseil-formation {
@@ -834,4 +834,382 @@
 }
 .alerte .btn {
   margin-left: auto;
+}
+
+/* ---------- Carrière du manager : emplois et espace professionnel ---------- */
+.postes-detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+}
+.fiche-poste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--bord);
+  border-radius: var(--r2);
+}
+.fiche-poste header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.fiche-poste header small {
+  color: var(--texte-2);
+}
+.fiche-poste .fiche > div {
+  padding: 5px 0;
+}
+.fiche-poste .pour-contre {
+  margin: 0;
+  font-size: var(--t-petit);
+}
+.postes-detail + .doux {
+  margin-top: 12px;
+}
+.fiche-poste footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.panneau > .carte + .carte,
+.page > .carte + .carte,
+.page > .carte + .grille,
+.page > .carte + details,
+.actions-libre {
+  margin-top: var(--e4);
+}
+.actions-libre {
+  margin-bottom: var(--e4);
+}
+.dossiers {
+  display: grid;
+}
+.dossiers a {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 1.4fr) auto 14px;
+  align-items: center;
+  gap: 6px 16px;
+  min-height: 56px;
+  padding: 8px;
+  border-radius: 10px;
+}
+.dossiers a:hover {
+  background: var(--pale-2);
+}
+.dossiers li + li {
+  border-top: 1px solid var(--bord);
+}
+.dossiers small {
+  display: block;
+  color: var(--texte-2);
+}
+.dossier-etat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.dossier-date {
+  text-align: right;
+}
+.dossier-tete {
+  display: block;
+}
+.dossier-tete p {
+  margin-top: 6px;
+}
+.tribunes small {
+  display: block;
+}
+.carte-corps > p + .btn {
+  margin-top: 10px;
+}
+.rappel-dossiers {
+  display: grid;
+  gap: 8px;
+  margin-bottom: var(--e4);
+}
+.rappel-dossiers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border: 1px solid var(--orange);
+  border-radius: var(--r2);
+  background: var(--orange-doux);
+}
+.rappel-dossiers .btn {
+  margin-left: auto;
+}
+.comparateur td small {
+  display: block;
+  color: var(--texte-2);
+}
+.comparateur .jauge {
+  min-width: 96px;
+}
+.replie {
+  margin-top: var(--e4);
+  padding: 14px 18px;
+}
+.replie summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.question {
+  margin: 0;
+  padding: 16px 18px;
+}
+.question legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 10px;
+  font-size: var(--t-titre);
+  font-weight: 700;
+}
+.dires {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+}
+.dire {
+  position: relative;
+  cursor: pointer;
+}
+.dire input {
+  position: absolute;
+  top: 16px;
+  left: 14px;
+}
+.dire > span {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  height: 100%;
+  padding: 12px 14px 12px 42px;
+  border: 1px solid var(--bord-fort);
+  border-radius: var(--r2);
+}
+.dire input:checked + span {
+  border-color: var(--orange);
+  box-shadow: inset 0 0 0 1px var(--orange);
+  background: var(--orange-doux);
+}
+.dire input:focus-visible + span {
+  box-shadow: var(--focus);
+}
+.dire small {
+  color: var(--texte-2);
+  line-height: 1.4;
+}
+.dire .accueil {
+  color: var(--noir);
+  font-weight: 600;
+}
+.dire.bloquee {
+  cursor: not-allowed;
+}
+.dire.bloquee > span {
+  border-style: dashed;
+  background: var(--pale-2);
+}
+.negociation {
+  display: grid;
+  gap: 16px;
+}
+.pouvoirs {
+  display: grid;
+  gap: 10px;
+}
+.pouvoirs legend {
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+:is(.pouvoirs, .fenetre) .case small {
+  display: block;
+  color: var(--texte-2);
+}
+.calcul th {
+  font-weight: 500;
+  text-align: left;
+}
+.calcul tr:last-child th {
+  border: 0;
+}
+.calcul .total :is(th, td) {
+  font-weight: 720;
+}
+.trains {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  margin-bottom: 10px;
+}
+.trains button {
+  text-align: left;
+}
+.trains small {
+  display: block;
+  color: var(--texte-2);
+  font-weight: 500;
+}
+.trains [aria-pressed='true'] b::before {
+  content: '✓ ';
+}
+.operations span small {
+  display: block;
+  color: var(--texte-2);
+}
+.jauge.mot {
+  grid-template-columns: minmax(110px, 1.1fr) minmax(40px, 1fr) minmax(128px, auto);
+}
+.jauge.mot strong {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.jauge.mot strong small {
+  min-width: 20px;
+  color: var(--texte-2);
+  font-weight: 500;
+}
+.faits-marquants li {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 6px 16px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--bord);
+}
+.faits-marquants li:last-child {
+  border: 0;
+}
+.faits-marquants time {
+  color: var(--texte-2);
+  font-size: var(--t-petit);
+}
+.effets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--t-petit);
+}
+.effet.plus {
+  color: var(--vert);
+}
+.effet.moins {
+  color: var(--rouge);
+}
+.competences {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 6px 32px;
+}
+.competences p {
+  margin-bottom: 8px;
+  color: var(--texte-2);
+  font-size: var(--t-petit);
+}
+.suivi-formation small {
+  color: var(--texte-2);
+}
+.clubs-diriges {
+  display: grid;
+  gap: var(--e4);
+}
+.mandat {
+  padding: 16px 18px;
+}
+.mandat header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+.mandat .chiffre strong {
+  font-size: 1.05rem;
+}
+.mandat header .puce {
+  margin-left: auto;
+}
+.trophees {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.avis-demande {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--r2);
+  background: var(--pale);
+}
+.avis-demande h3 {
+  margin: 8px 0 6px;
+}
+.departs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+.depart {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  text-align: left;
+}
+.depart .ic {
+  flex: none;
+  margin-top: 3px;
+  color: var(--orange);
+  font-size: 1.2rem;
+}
+.depart small {
+  display: block;
+  margin-top: 4px;
+}
+.carte-manager h4 {
+  margin: 14px 0 4px;
+}
+.carte-manager .fiche dt {
+  text-align: left;
+}
+.profils + .champ {
+  margin-top: 14px;
+}
+.ou-autrement {
+  margin: 18px 0 10px;
+}
+.langues {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+@media (max-width: 760px) {
+  .dossiers a {
+    grid-template-columns: 1fr auto;
+  }
+  .dossiers a > .ic {
+    display: none;
+  }
+  .dossier-date {
+    text-align: left;
+  }
+  .faits-marquants li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .jauge.mot {
+    grid-template-columns: 1fr auto;
+  }
+  .jauge.mot i {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
 }

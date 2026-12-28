@@ -3,7 +3,7 @@ import { postesOuverts, postuler } from '../composants/postes.js';
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
-import { date, ecartJours, euros, pluriel, signe, ordinal } from '../noyau/format.js';
+import { argent, date, ecartJours, euros, pluriel, signe, ordinal } from '../noyau/format.js';
 import { ecusson, avatar, trace, drapeau } from '../composants/dessins.js';
 import {
   bouton,
@@ -66,7 +66,7 @@ export function quartier(ctx) {
   return {
     titre: 'Quartier général',
     entete: bandeau,
-    corps: h`${s.defi && carteDefi(s.defi)}<div class="grille">
+    corps: h`${s.defi && carteDefi(s.defi)}${discussions(s)}<div class="grille">
       <div class="c8">${
         m
           ? affiche(s, m, {
@@ -164,14 +164,22 @@ const competitions = (s, c) => {
   })}</ul>`;
 };
 
+/** Une discussion ouverte passe avant le reste : elle a une date limite. */
+const discussions = (s) => {
+  const l = s.dossiers.filter((d) => d.etape !== 'clos');
+  return (
+    l.length > 0 &&
+    h`<ul class="rappel-dossiers">${l.map((d) => h`<li>${icone('faHandshake')}<span><b>${s.club(d.clubId).nom}</b> ${d.nomEtape.toLowerCase()}, ${d.etape === 'reflexion' ? 'réponse' : 'avant'} le ${date(d.echeance)}</span>${bouton('Ouvrir', { href: lien('emplois/' + d.id), genre: 'petit fort' })}</li>`)}</ul>`
+  );
+};
 function sansClub(ctx) {
   const { s } = ctx;
   return {
     titre: 'Quartier général',
     entete: h`<header class="bandeau-club">${trace()}${avatar(s.manager, 72)}<div><h1 tabindex="-1">${s.manager.nom}</h1><p>${puce('Sans club', 'accent')} Saison ${s.saison}</p></div></header>`,
-    corps: h`<div class="grille">
-      <div class="c8">${carte('Clubs à la recherche d’un entraîneur', postesOuverts(s), { ic: 'faBriefcase', action: lienCarte('Messagerie', lien('messagerie')) })}</div>
-      <div class="c4">${carte('Votre profil', h`<dl class="fiche"><div><dt>Nationalité</dt><dd>${drapeau(s.manager.nationalite)}</dd></div><div><dt>Âge</dt><dd>${s.manager.age} ans</dd></div><div><dt>Date</dt><dd>${date(s.date)}</dd></div></dl>`, { ic: 'faIdCard', action: lienCarte('Profil', lien('manager')) })}</div>
+    corps: h`${discussions(s)}<div class="grille">
+      <div class="c8">${carte('Clubs à la recherche d’un entraîneur', postesOuverts(s), { ic: 'faBriefcase', action: lienCarte(s.pro ? 'Emplois et discussions' : 'Messagerie', lien(s.pro ? 'emplois' : 'messagerie')) })}</div>
+      <div class="c4">${carte('Votre profil', h`<dl class="fiche"><div><dt>Nationalité</dt><dd>${drapeau(s.manager.nationalite)}</dd></div><div><dt>Âge</dt><dd>${s.manager.age} ans</dd></div><div><dt>Date</dt><dd>${date(s.date)}</dd></div>${s.pro && h`<div><dt>Solde personnel</dt><dd>${argent(s.pro.compte.solde)}</dd></div><div><dt>Autonomie</dt><dd>${s.pro.compte.autonomie === null ? 'Solde stable' : pluriel(s.pro.compte.autonomie, 'mois', 'mois')}</dd></div>`}</dl>`, { ic: 'faIdCard', action: lienCarte(s.pro ? 'Espace professionnel' : 'Profil', lien(s.pro ? 'professionnel' : 'manager')) })}</div>
       <div class="c8"><a class="carte amical-carte" href="${lien('amical')}"><span class="nations">${drapeau('FRA', 54)}${drapeau('BRE', 54)}</span><span><b>Match amical France – Brésil</b><small>Onze contre onze, en direct. Deux clubs peuvent aussi être choisis sur le terrain.</small></span>${icone('faArrowRight')}</a></div>
       <div class="c4">${carte('Préparer votre tactique', h`<p>Vous pouvez déjà choisir une formation et enregistrer vos consignes.</p>${bouton('Ouvrir la tactique', { href: lien('tactique'), icone: 'faChessBoard' })}`)}</div>
     </div>`,

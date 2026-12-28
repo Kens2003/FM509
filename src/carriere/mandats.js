@@ -7,6 +7,7 @@ import { ajouterJours } from '../donnees/services/calculAge.js';
 import { arrondirMontant } from '../donnees/services/calculValeur.js';
 import { statut } from './joueurs.js';
 import { prixDemande, salaireAttendu, statutPour } from './marche.js';
+import { refusAchat } from './manager/contrat.js';
 import * as N from './negociations.js';
 import * as vie from './vie.js';
 
@@ -33,6 +34,8 @@ export function refus(m, x) {
   if (x.montant === undefined) return null;
   if (![x.montant, x.maximum, x.salaire].every(entier)) return 'Un montant n’est pas valable.';
   if (x.maximum < x.montant) return 'Le montant avec bonus ne peut pas être plus bas que le montant garanti.';
+  const limite = refusAchat(m, x.montant);
+  if (limite) return limite;
   if (!Number.isInteger(x.ans) || x.ans < 1 || x.ans > 5) return 'La durée va de un à cinq ans.';
   return x.salaire < 1_000_000 ? 'Le salaire maximal est trop bas.' : null;
 }
@@ -89,7 +92,7 @@ function ouvrir(m, x, j) {
   const prix = j.clubId ? prixDemande(m, j) : 0,
     montant = Math.min(x.montant, arrondirMontant(prix * 0.86));
   try {
-    x.offre = N.offrir(m, { joueurId: j.id, type: 'Achat', montant });
+    x.offre = N.offrir(m, { joueurId: j.id, type: 'Achat', montant, delegue: true });
     noter(m, x, j.clubId ? `Première offre : ${vie.euros(montant)}` : 'Discussion ouverte avec le joueur');
   } catch (e) {
     /* une impossibilité passagère se retente ; les autres closent le dossier */

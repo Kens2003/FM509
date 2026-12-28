@@ -76,6 +76,9 @@ const ETATS = {
   accorde: ['Acceptée', 'bon'],
   partiel: ['Acceptée en partie', 'bon'],
   refuse: ['Refusée', 'mauvais'],
+  condition: ['Sous condition', 'moyen'],
+  report: ['Remise à plus tard', 'moyen'],
+  engage: ['Condition en cours', 'accent'],
 };
 const BILANS = { utile: 'Argent bien employé', decevant: 'Emploi jugé décevant' };
 /** Ce que pense la direction, et les moyens que l'on peut lui demander. */
@@ -89,28 +92,45 @@ const direction = (s) =>
     )
   }${carte(
     'Demander un budget supplémentaire',
-    h`<p>Dites pour quoi, combien, et le minimum qui vous serait utile. La direction répond en quelques jours, puis regarde ce que l’argent a permis.</p>${bouton('Préparer une demande', { action: 'demanderBudget', genre: 'fort', icone: 'faHandshake', raison: s.refus('demanderBudget') })}`,
+    h`<p>Dites pour quoi, combien, et le minimum qui vous serait utile. La direction répond en quelques jours : oui, en partie, sous condition, plus tard ou non. Elle regarde ensuite ce que l’argent a permis. La somme vient de la trésorerie du club.</p>${bouton('Préparer une demande', { action: 'demanderBudget', genre: 'fort', icone: 'faHandshake', raison: s.refus('demanderBudget') })}`,
   )}</div><div class="c7">${carte(
     'Vos demandes',
     s.demandes.length
-      ? h`<ul class="demandes">${s.demandes.map((d) => h`<li><header><time>${date(d.date, 'courte')}</time><b>${USAGES[d.usage]}</b>${puce(...ETATS[d.etat])}</header><p>${euros(d.montant)} demandés, pour : ${RAISONS[d.raison].toLowerCase()}.${d.accorde ? h` <b>${euros(d.accorde)} accordés.</b>` : ''}</p>${d.motif ? h`<p class="doux">${d.motif}</p>` : h`<p class="doux">Réponse vers le ${date(d.reponseLe)}.</p>`}${d.bilan ? puce(BILANS[d.bilan], d.bilan === 'utile' ? 'bon' : 'moyen') : ''}</li>`)}</ul>`
+      ? h`<ul class="demandes">${s.demandes.map((d) => h`<li><header><time>${date(d.date, 'courte')}</time><b>${USAGES[d.usage]}</b>${puce(...ETATS[d.etat])}</header><p>${euros(d.montant)} demandés, pour : ${RAISONS[d.raison].toLowerCase()}.${d.accorde ? h` <b>${euros(d.accorde)} accordés.</b>` : ''}</p>${d.condition && ['condition', 'engage'].includes(d.etat) ? h`<p>${icone('faBullseye')} ${d.condition.texte}, contre ${euros(d.condition.montant)}.${d.etat === 'condition' ? h` <a href="${lien('messagerie?etat=decision')}">Répondre dans la messagerie</a>` : ''}</p>` : ''}${d.motif ? h`<p class="doux">${d.motif}</p>` : h`<p class="doux">Réponse vers le ${date(d.reponseLe)}.</p>`}${d.bilan ? puce(BILANS[d.bilan], d.bilan === 'utile' ? 'bon' : 'moyen') : ''}</li>`)}</ul>`
       : vide('faHandshake', 'Aucune demande pour le moment.'),
   )}</div></div>`;
+const saisie = (d) => {
+  const v = (n) => d.querySelector(`[name=${n}]`).value;
+  return {
+    ...{ usage: v('usage'), raison: v('raison') },
+    ...{ montant: Math.round(Number(v('montant'))), minimum: Math.round(Number(v('minimum')) || 0) },
+  };
+};
+/** Avant l'envoi : ce qui aide, ce qui freine et les autres voies. Une tendance, jamais une réponse. */
+function avisDemande(s, x) {
+  const non = s.refus('demanderBudget', x),
+    a = non ? null : s.avisBudget(x);
+  if (!a) return h`<p class="erreur-bloc">${non ?? 'Complétez votre demande.'}</p>`;
+  const liste = (l, cls, ic) => l.map((t) => h`<li class="${cls}">${icone(ic)}<span>${t}</span></li>`);
+  return h`<p>Réponse probable : <b>${a.tendance.toLowerCase()}</b>.</p><ul class="pour-contre">${liste(a.pour, 'pour', 'faPlus')}${liste(a.contre, 'contre-un', 'faMinus')}</ul>${a.autres.length ? h`<h3>Autres voies</h3><ul class="pour-contre">${liste(a.autres, '', 'faArrowRight')}</ul>` : ''}<p class="doux">Une fois refusée, la même demande ne se représente pas avant six mois.</p>`;
+}
 async function demanderBudget(ctx) {
   const r = await ctx.fenetre({
     titre: 'Demander un budget supplémentaire',
-    corps: h`<div class="champs"><label class="champ"><span>Pour</span><select name="usage">${Object.entries(USAGES).map(([k, n]) => h`<option value="${k}">${n}</option>`)}</select></label><label class="champ"><span>Raison</span><select name="raison">${Object.entries(RAISONS).map(([k, n]) => h`<option value="${k}">${n}</option>`)}</select></label><label class="champ"><span>Montant demandé</span><span class="champ-ic apres"><input type="number" name="montant" min="100000" step="500000" value="10000000" inputmode="numeric" /><i>€</i></span></label><label class="champ"><span>Minimum utile</span><span class="champ-ic apres"><input type="number" name="minimum" min="0" step="500000" value="0" inputmode="numeric" /><i>€</i></span><small>En dessous, la direction préférera refuser</small></label></div><p class="doux">Une raison que les faits confirment pèse plus qu’un grand montant.</p>`,
+    corps: h`<div class="champs"><label class="champ"><span>Pour</span><select name="usage">${Object.entries(USAGES).map(([k, n]) => h`<option value="${k}">${n}</option>`)}</select></label><label class="champ"><span>Raison</span><select name="raison">${Object.entries(RAISONS).map(([k, n]) => h`<option value="${k}">${n}</option>`)}</select></label><label class="champ"><span>Montant demandé</span><span class="champ-ic apres"><input type="number" name="montant" min="100000" step="500000" value="10000000" inputmode="numeric" /><i>€</i></span></label><label class="champ"><span>Minimum utile</span><span class="champ-ic apres"><input type="number" name="minimum" min="0" step="500000" value="0" inputmode="numeric" /><i>€</i></span><small>En dessous, la direction préférera refuser</small></label></div><div class="avis-demande" role="status" aria-live="polite"></div>`,
+    monter: (d) => {
+      const maj = () => (d.querySelector('.avis-demande').innerHTML = avisDemande(ctx.s, saisie(d)));
+      d.addEventListener('input', maj);
+      maj();
+    },
+    large: true,
     boutons: [
       { id: 'non', nom: 'Annuler' },
       { id: 'oui', nom: 'Envoyer la demande', genre: 'fort' },
     ],
     surAction: async (id, d) => {
       if (id !== 'oui') return;
-      const v = (n) => d.querySelector(`[name=${n}]`).value;
-      await ctx.agir('demanderBudget', {
-        ...{ usage: v('usage'), raison: v('raison') },
-        ...{ montant: Math.round(Number(v('montant'))), minimum: Math.round(Number(v('minimum')) || 0) },
-      });
+      await ctx.agir('demanderBudget', saisie(d));
     },
   });
   if (r !== 'oui') return;

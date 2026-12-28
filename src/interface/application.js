@@ -38,6 +38,8 @@ export const MENU = [
   ['competitions', 'Compétitions', 'faTrophy'],
   ['monde', 'Monde du football', 'faEarthEurope'],
   ['chiffres', 'Les chiffres de la saison', 'faChartLine'],
+  ['emplois', 'Emplois', 'faBriefcase'],
+  ['professionnel', 'Espace professionnel', 'faIdCard'],
 ];
 /** Rubrique mise en avant pour chaque sous-écran. */
 const PARENT = {
@@ -58,7 +60,7 @@ const PARENT = {
   article: 'monde',
   palmares: 'monde',
   'ballon-dor': 'monde',
-  manager: 'quartier',
+  manager: 'professionnel',
   presse: 'messagerie',
   bilan: 'chiffres',
 };

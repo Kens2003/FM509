@@ -25,6 +25,7 @@ import { solliciter } from './mercato.js';
 import * as prets from './prets.js';
 import { RAISONS, controler, ouvert, peutPreSigner } from './regles.js';
 import * as rivalites from './rivalites.js';
+import { refusAchat, refusVente } from './manager/contrat.js';
 import * as vie from './vie.js';
 
 export const TYPES_OFFRE = ['Achat', 'Prêt', 'Prêt avec option', 'Prêt avec obligation'];
@@ -140,7 +141,7 @@ function programmer(m, o) {
   o.reponseA = h;
 }
 /** Ouvre un dossier. Un joueur libre, ou en fin de contrat, se négocie directement avec lui. */
-export function offrir(m, { joueurId, type = 'Achat', echangeId = null, ...x }) {
+export function offrir(m, { joueurId, type = 'Achat', echangeId = null, delegue = false, ...x }) {
   const non = refusOffre(m, joueurId);
   if (non) throw new Error(non);
   if (!TYPES_OFFRE.includes(type)) throw new Error('Type d’offre inconnu.');
@@ -159,7 +160,11 @@ export function offrir(m, { joueurId, type = 'Achat', echangeId = null, ...x }) 
       ...{ date: m.date, echeance: ajouterJours(m.date, 10), tour: 1, reserve: 0 },
       ...{ statut: direct ? 'acceptee' : 'attente', etape: direct ? 'joueur' : 'club', historique: [] },
       echangeId,
+      ...(delegue ? { delegue } : {}),
     };
+  /* un mandat du directeur sportif a déjà été contrôlé quand il a été confié */
+  const limite = type === 'Achat' && !delegue ? refusAchat(m, montant) : null;
+  if (limite) throw new Error(limite);
   if (!direct && !reserver(m.clubs.get(m.moi).fin, montant)) throw new Error(RAISONS.budget);
   o.reserve = direct ? 0 : montant;
   o.refuse = souvenir(m, o)?.refuse ?? 0;
@@ -521,6 +526,8 @@ export function repondre(m, { id, choix, ...x }) {
       return;
     }
     if (c.montant > disponible(f) + o.reserve) throw new Error(RAISONS.budget);
+    const limite = o.type === 'Achat' && !o.delegue ? refusAchat(m, c.montant) : null;
+    if (limite) throw new Error(limite);
     libererReserve(m, o);
     reserver(f, c.montant);
     /* une offre corrigée avant la réponse ne compte pas comme un nouveau tour */
@@ -537,6 +544,8 @@ export function repondre(m, { id, choix, ...x }) {
     if (recue) return vendre(m, o);
     if (o.statut !== 'contre') throw new Error('Le club n’a pas encore répondu.');
     if (o.contre > disponible(f) + o.reserve) throw new Error(RAISONS.budget);
+    const limite = o.type === 'Achat' && !o.delegue ? refusAchat(m, o.contre) : null;
+    if (limite) throw new Error(limite);
     libererReserve(m, o);
     reserver(f, o.contre);
     Object.assign(o, { montant: o.contre, reserve: o.contre, statut: 'acceptee', etape: 'joueur' });
@@ -553,7 +562,9 @@ function vendre(m, o) {
   if (o.statut !== 'attente') throw new Error('Le club n’a pas encore répondu.');
   if (o.type.startsWith('Prêt')) return laisserPartir(m, o);
   const j = m.joueurs.get(o.joueurId),
-    c = m.clubs.get(o.clubId),
+    limite = refusVente(m, j);
+  if (limite) throw new Error(limite);
+  const c = m.clubs.get(o.clubId),
     statut = statutPour(m, j, c.id),
     salaire = arrondirMontant(salaireAttendu(m, j, c.id) * 1.15),
     avis = avisDuJoueur(m, j, c.id, { statut, salaire }),

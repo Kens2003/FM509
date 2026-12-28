@@ -7,6 +7,7 @@ import { generateur } from '../donnees/services/hasard.js';
 import { PROTOTYPES_ATTAQUE, PROTOTYPES_DEFENSE } from '../tactique/styles.js';
 import { LISTE, TRAITS, compatibles, habitudesDe, naturels, niveauDe, refusTravail } from '../tactique/traits.js';
 import { ageDe } from './joueurs.js';
+import { ecart } from './manager/personne.js';
 import { effet } from './personnel.js';
 import * as vie from './vie.js';
 
@@ -71,6 +72,7 @@ export function rythme(m, j) {
     (age <= 21 ? 1.3 : age <= 25 ? 1.1 : age <= 30 ? 0.9 : 0.65) *
     (0.75 + (j.perso?.ambition ?? 50) / 200) *
     (1 + effet(m, 'adjoint') * 2) *
+    (age <= 21 ? 1 + ecart(m, 'jeunes') * 0.25 : 1) *
     (j.cond < 60 ? 0.6 : 1)
   );
 }

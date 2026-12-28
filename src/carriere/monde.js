@@ -47,6 +47,7 @@ import * as valeurs from './valeurs.js';
 import * as vie from './vie.js';
 import * as ballonOr from './recompenses/ballonOr.js';
 import { banc, posteNeuf, verifierContrat } from './banc.js';
+import * as carriere from './manager/index.js';
 import * as entrainement from './entrainement.js';
 import * as habitudes from './habitudes.js';
 import * as personnel from './personnel.js';
@@ -105,6 +106,7 @@ export class Monde {
   /**
    * `base` : base de données dont les dix championnats sont chargés. `contrats` : Map joueur → contrat de la base.
    * `ancienne` : saison d'une sauvegarde d'avant les coupes ; ses résultats sont gardés, voir `rattraper`.
+   * `personne` : fiche du manager remplie à la création, ou null ; voir manager/personne.js.
    * `profils` : catalogue des entraîneurs. `etat` : ce que donnait `enregistrer()`, ou null pour un monde neuf.
    */
   constructor({
@@ -115,6 +117,7 @@ export class Monde {
     date,
     moi = null,
     manager = 'Manager',
+    personne = null,
     etat = null,
     ancienne = null,
   }) {
@@ -149,6 +152,8 @@ export class Monde {
     this.presse = { ...presseNeuve(), ...structuredClone(etat?.presse ?? {}) };
     /* contrat, parcours et candidatures du manager : complétés tout seuls dans une ancienne sauvegarde */
     this.poste = { ...posteNeuf(), ...structuredClone(etat?.poste ?? {}) };
+    /* réputation, compétences, argent, emplois et parcours : ouverts une fois dans une ancienne sauvegarde */
+    this.carriere = carriere.lireCarriere(etat?.carriere);
     /* centre de formation, mandats du directeur sportif et demandes à la direction : ouverts à la première lecture */
     this.formation = structuredClone(etat?.formation ?? null);
     this.mandats = structuredClone(etat?.mandats ?? []);
@@ -171,10 +176,12 @@ export class Monde {
     personnel.equipe(this);
     if (etat) {
       verifierContrat(this);
+      carriere.ouvrir(this, personne, true);
       return formation.ouvrir(this);
     }
     this.attribuerStatuts();
     climat.ouvrir(this);
+    carriere.ouvrir(this, personne, false);
     if (this.moi) prendreClub(this, this.moi);
     fixerObjectifs(this);
     formation.ouvrir(this);
@@ -609,6 +616,7 @@ export class Monde {
       vie.serieRare(this);
       ambianceDuMatch(this, m);
       presse.apresMatch(this, m);
+      if (this.carriere) carriere.parcours.apresMatch(this, m, feuilles[m.dom === this.moi ? 0 : 1]);
     }
   }
   avertir(j, comp) {
@@ -677,6 +685,7 @@ export class Monde {
     direction.jour(this);
     if (new Date(`${this.date}T00:00:00Z`).getUTCDay() === 1) tempsDeJeu.semaine(this);
     banc(this);
+    carriere.jour(this);
     formation.jour(this);
     suites.jour(this);
     ballonOr.jour(this);
@@ -993,6 +1002,7 @@ export class Monde {
         recompenses: this.recompenses,
         presse: this.presse,
         poste: this.poste,
+        carriere: this.carriere,
         formation: this.formation,
         mandats: this.mandats,
         demandes: this.demandes,

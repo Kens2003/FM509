@@ -2,6 +2,7 @@
  * Ce que change une réponse. Les effets restent petits et plafonnés sur un entretien : aucune déclaration ne décide seule
  * d'un licenciement, d'un transfert ou d'un résultat. Aucun accès à la page.
  */
+import { ecart, gagner } from '../manager/personne.js';
 import { promettre } from '../tempsDeJeu.js';
 import { joursEntre } from '../../donnees/services/calculAge.js';
 import { mecontents } from './faits.js';
@@ -70,7 +71,10 @@ export function appliquer(m, effets, cumul, joueurId = null) {
     r[k] = k === 'joueur' && !joueurId ? 0 : apres - avant;
     cumul[k] = Math.round((avant + r[k]) * 100) / 100;
   }
-  for (const k of ['medias', 'image', 'supporters']) changer(m, k, r[k]);
+  /* un manager à l'aise devant les micros en tire un peu plus de bien et un peu moins de mal */
+  const aise = ecart(m, 'medias') * 0.25;
+  for (const k of ['medias', 'image', 'supporters']) changer(m, k, r[k] * (r[k] > 0 ? 1 + aise : 1 - aise));
+  gagner(m, 'medias', 0.08);
   const siege = m.clubs.get(m.moi)?.siege;
   if (siege) {
     siege.confiance = Math.max(0, Math.min(100, siege.confiance + r.direction));

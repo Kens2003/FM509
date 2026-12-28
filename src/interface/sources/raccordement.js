@@ -27,6 +27,13 @@ const POSTES = {
 /** Codes de pays de la base qui diffèrent de ceux de l'interface. */
 const PAYS = { ENG: 'ANG', GER: 'ALL', BRA: 'BRE', DEN: 'DAN', NED: 'PBS', JPN: 'JAP', SWE: 'SUE' };
 export const codePays = (c) => (c ? (PAYS[c] ?? c) : null);
+/** Chemin inverse : le code de la base pour un pays choisi à l'écran. */
+export const codeBase = (c) => Object.keys(PAYS).find((k) => PAYS[k] === c) ?? c ?? null;
+/** Le manager de la sauvegarde, avec les codes de pays de la base. */
+export const personne = (m) => ({
+  ...m,
+  ...{ nationalite: codeBase(m.nationalite), ...(m.pays ? { pays: codeBase(m.pays) } : {}) },
+});
 export const posteDe = (code) => POSTES[code]?.[0] ?? null;
 const PIEDS = { D: 'Droit', G: 'Gauche', B: 'Les deux' };
 const GROUPES = { technique: 'techniques', physique: 'physiques', mental: 'mentales', gardien: 'gardien' };

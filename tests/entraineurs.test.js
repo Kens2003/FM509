@@ -5,6 +5,7 @@ import { CLUB, passerUnJour, preparer } from '../outils/saisonControle.js';
 import { Monde } from '../src/carriere/monde.js';
 import * as B from '../src/carriere/banc.js';
 import * as C from '../src/carriere/confiance.js';
+import { decliner, ouverts } from '../src/carriere/manager/emplois.js';
 import { relever } from '../src/carriere/presse/faits.js';
 
 let commun, m;
@@ -154,6 +155,8 @@ test('candidater : trois au plus, une seule par club, réponse datée', () => {
   const libres = autres(w).slice(0, 4);
   for (const c of libres) B.separer(w, c, 'un essai');
   for (const c of libres) c.interim.jusque = '2026-12-20';
+  /* un club qui nous a déjà écrit n'attend pas de candidature : on décline d'abord */
+  for (const d of ouverts(w)) decliner(w, d.id);
   assert.ok(B.postesOuverts(w).length >= 4);
   for (const c of libres.slice(0, 3)) B.postuler(w, c.id);
   assert.throws(() => B.postuler(w, libres[0].id), /déjà envoyée/);

@@ -61,6 +61,7 @@ function montrerCarte(s, m) {
   }
   const c = document.createElement('article');
   c.className = `evenement ${m.evenement.genre}`;
+  if (m.lien) c.dataset.lien = lien(m.lien);
   c.innerHTML = h`${icone(ICONES[m.evenement.genre] ?? 'faCircleInfo')}<div><b>${m.objet}</b><p>${riche(s, m.corps[0])}</p><a class="lien-carte" href="${lien(`messagerie/${m.id}`)}">Lire la suite</a></div><button type="button" class="btn-ic" aria-label="Fermer">${icone('faXmark')}</button>`;
   c.querySelector('button').onclick = () => {
     c.remove();
@@ -130,6 +131,8 @@ let enCours = false;
 /** Montre ce qui attend. `ici` dit si l'écran est toujours le même : sinon la suite attendra le prochain. */
 export async function annoncer(ctx, ici) {
   const { s } = ctx;
+  /* la carte d'un écran que l'on vient d'ouvrir n'a plus rien à dire */
+  for (const c of pile?.children ?? []) if (c.dataset.lien === location.hash) c.remove();
   if (enCours || !s?.monde || document.querySelector('dialog[open]')) return;
   const { fenetres, lectures, cartes, vus } = aMontrer(s.messages, s.date, {
     decision: ['decision', 'offre', 'presse'].includes(s.arret?.type),
@@ -139,10 +142,12 @@ export async function annoncer(ctx, ici) {
   try {
     const attente = new Set(fenetres.map((m) => m.id));
     await ctx.agir('evenementVu', { ids: vus.filter((id) => !attente.has(id)) });
-    for (const m of cartes) montrerCarte(s, m);
+    for (const m of cartes) if (!m.lien || lien(m.lien) !== location.hash) montrerCarte(s, m);
     for (const m of fenetres) {
       if (!ici()) return;
       await ctx.agir('evenementVu', { ids: [m.id] });
+      /* l'écran montre déjà la proposition */
+      if (m.lien && lien(m.lien) === location.hash) continue;
       if ([':voir', 'lien'].includes(await ouvrir(ctx, m))) return;
     }
     /* jamais avant une décision : les nouvelles passent en dernier */

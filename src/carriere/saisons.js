@@ -24,7 +24,9 @@ import * as clauses from './clauses.js';
 import * as J from './joueurs.js';
 import { statutPour } from './marche.js';
 import { nouvelExercice, rejoindreDivision } from './finances.js';
-import { bilanEntraineurs } from './banc.js';
+import { bilanEntraineurs, sortirDuJeu } from './banc.js';
+import { bilanDeSaison } from './manager/parcours.js';
+import { lire } from './manager/reputation.js';
 import { fixerObjectifs } from './objectifs.js';
 import { ranger, renonce } from './menage.js';
 import * as vie from './vie.js';
@@ -363,6 +365,7 @@ export function changerDeSaison(m) {
     coupes = Object.fromEntries(COUPES.map((c) => [c.pays + (c.secondaire ? '2' : ''), m.epreuves[c.id].vainqueur])),
     finals = Object.fromEntries(Object.keys(m.divisions).map((l) => [l, classementDe(m, l).map((x) => x.clubId)]));
   bilanEntraineurs(m, finals);
+  bilanDeSaison(m, mv);
   archive.mouvements = mv;
   m.archives.push(archive);
   ballonOr.cloturer(m, { montent: mv.montent });
@@ -420,6 +423,7 @@ export function changerDeSaison(m) {
     },
     divisions = divisionsTriees(m, ordre);
   ouvrir(m, { europe: places, divisions, supercoupes: supercoupes(divisions, coupes, supers) });
+  sortirDuJeu(m);
   fixerObjectifs(m);
   etatDefi(m);
   vie.nouvelleSaison(m);
@@ -485,6 +489,8 @@ export function appelerJeune(m, c, poste, R) {
   m.jeunes.push({ id: j.id, date: m.date });
   return j;
 }
+/** Une réputation de formateur attire de meilleurs jeunes au centre : un point et demi au plus. */
+const attrait = (m, c) => (c.id === m.moi && m.carriere ? Math.max(0, (lire(m, 'formateur') - 50) / 33) : 0);
 /** Un jeune fictif du club, au niveau d'un remplaçant. `centre` : plus jeune, il rejoint l'équipe de formation. */
 export function formerJeune(m, c, poste, R, { centre = false } = {}) {
   const id = `P${PREMIER_JEUNE + m.compteur++}`,
@@ -494,7 +500,9 @@ export function formerJeune(m, c, poste, R, { centre = false } = {}) {
     taille = Math.round((poste === 'GK' || poste === 'CB' ? 187 : 178) + (R() - 0.5) * 12),
     moy = Math.max(
       centre ? 42 : 48,
-      Math.round(c.niveau - (centre ? 24 : 15) + R() * (centre ? 10 : 8) + effet(m, 'academie', c.id) * 12),
+      Math.round(
+        c.niveau - (centre ? 24 : 15) + R() * (centre ? 10 : 8) + effet(m, 'academie', c.id) * 12 + attrait(m, c),
+      ),
     ),
     { notes } = noter({ id, moy, poste, age, taille }),
     p = estimerPotentiel({ id, niveau: moy, age, poste }),

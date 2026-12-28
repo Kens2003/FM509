@@ -7,19 +7,22 @@ import { ouvrirCarriere, fermerCarriere, carriereOuverte } from '../noyau/sessio
 import { BASE } from '../sources/base.js';
 import { avatar, drapeau, ecusson, maillot, NATIONS, nomPays } from '../composants/dessins.js';
 import { bouton, vide, fiche, puce, choix, recherche } from '../composants/elements.js';
-import { cle, date, instant, duree, pluriel } from '../noyau/format.js';
+import { argent, cle, date, instant, duree, pluriel } from '../noyau/format.js';
+import { calculerAge } from '../../donnees/services/calculAge.js';
 import { cadre } from './entree.js';
+import { codePays } from '../sources/raccordement.js';
+import { motReputation } from '../sources/professionnel.js';
+import * as K from '../../carriere/manager/reglages.js';
+import { FORMATIONS } from '../../tactique/formations.js';
 
-export const PROFILS = {
-  debutant: ['Débutant', 'Premier poste. Réputation locale, tout reste à prouver.', 'faSeedling', 'Locale'],
-  joueur: ['Ancien joueur', 'Carrière de joueur reconnue. Le vestiaire vous connaît déjà.', 'faShirt', 'Régionale'],
-  confirme: [
-    'Entraîneur confirmé',
-    'Plusieurs saisons sur un banc. Les dirigeants vous suivent.',
-    'faMedal',
-    'Nationale',
-  ],
+const ICONES = {
+  ...{ legende: 'faStar', joueur: 'faShirt', confirme: 'faMedal' },
+  ...{ adjoint: 'faClipboardList', jeunes: 'faSeedling', debutant: 'faPersonWalking' },
 };
+/** Profils de départ : [nom, texte, icône, renommée]. Les valeurs viennent des réglages de la carrière. */
+export const PROFILS = Object.fromEntries(
+  Object.entries(K.ORIGINES).map(([k, o]) => [k, [o.nom, o.texte, ICONES[k], motReputation(o.reputation.mondiale)]]),
+);
 const ETAPES = [
   ['pays', 'Pays'],
   ['club', 'Club'],
@@ -39,6 +42,13 @@ const TENUES = [
   ['col', 'Col roulé'],
   ['chemise', 'Chemise'],
 ];
+const COULEURS = [
+  ['#ff4000', 'Orange'],
+  ['#1b4f9c', 'Bleu'],
+  ['#1a7f45', 'Vert'],
+  ['#c2212b', 'Rouge'],
+  ['#111111', 'Noir'],
+];
 const neuf = () => ({
   etape: 'pays',
   pays: null,
@@ -46,14 +56,48 @@ const neuf = () => ({
   sansClub: false,
   essai: false,
   manager: {
-    nom: '',
-    nationalite: 'FRA',
-    age: '',
-    profil: 'debutant',
+    ...{ nom: '', prenom: '', nomFamille: '', naissance: '', ville: '', pays: 'FRA', nationalite: 'FRA' },
+    ...{ langues: { fr: 4 }, profil: 'debutant', diplome: 'aucun' },
+    ...{ philosophie: 'equilibre', formation: '4-3-3', personnalite: 'calme' },
     avatar: { coupe: 'courte', tenue: 'costume', couleur: '#ff4000' },
   },
 });
 const brouillons = { reel: neuf(), apercu: neuf() };
+
+/** Ce que ces choix changent dans le jeu, dit avant de valider. */
+function consequences(m) {
+  const o = K.ORIGINES[m.profil],
+    r = o.reputation,
+    fort = Object.entries(o.competences)
+      .filter(([, v]) => v >= K.NEUTRE)
+      .map(([k]) => K.COMPETENCES[k][0].toLowerCase()),
+    dossier = 0.35 * r.sportive + 0.25 * r.dirigeants + 0.2 * r.nationale + 0.2 * r.mondiale,
+    parle = Object.entries(K.LANGUE_DU_PAYS)
+      .filter(([, l]) => (m.langues[l] ?? 0) >= 3)
+      .map(([p]) => nomPays(codePays(p))),
+    style = K.PHILOSOPHIES[m.philosophie][0].toLowerCase();
+  return [
+    [
+      'Clubs à portée',
+      dossier < 25
+        ? 'Clubs modestes, surtout en deuxième division'
+        : dossier < 45
+          ? 'Deuxième division et petits clubs de première division'
+          : 'Clubs de première division, sauf les plus grands',
+    ],
+    ['Épargne', `${argent(o.epargne / 100)}, soit ${Math.floor(o.epargne / K.TRAINS.courant[1])} mois sans salaire`],
+    ['Points forts', fort.length ? fort.join(', ') : 'Aucun pour l’instant : tout s’apprend'],
+    [
+      'Personnalité',
+      Object.keys(K.PERSONNALITES[m.personnalite][1])
+        .map((k) => K.COMPETENCES[k][0])
+        .join(' et '),
+    ],
+    ['Diplôme', m.diplome === 'aucun' ? 'Vos candidatures pèseront un peu moins' : 'Il rassure les dirigeants'],
+    ['Langues', parle.length ? `Intégration rapide : ${parle.join(', ')}` : 'Intégration plus lente partout'],
+    ['Idées de jeu', `Les clubs qui aiment ce style (${style}) vous écouteront mieux`],
+  ];
+}
 
 export function nouvelle(ctx) {
   const demo = Boolean(ctx.s),
@@ -71,15 +115,16 @@ export function nouvelle(ctx) {
   };
   const eligibles = (p) => base.clubs.filter((c) => c.eligible !== false && (!p || c.pays === p));
   const apercuManager = () => {
-    const m = b.manager;
-    return h`<aside class="carte carte-manager" aria-label="Aperçu du manager">${avatar(m, 132)}<h3>${m.nom.trim() || 'Votre nom'}</h3><p>${drapeau(m.nationalite)} ${nomPays(m.nationalite)}${m.age && h` · ${m.age} ans`}</p>${fiche(
+    const m = b.manager,
+      age = sauvegardes.erreursManager(m).naissance ? null : calculerAge(m.naissance, sauvegardes.DEBUT.date);
+    return h`<aside class="carte carte-manager" aria-label="Aperçu du manager">${avatar(m, 132)}<h3>${m.nom.trim() || 'Votre nom'}</h3><p>${drapeau(m.nationalite)} ${nomPays(m.nationalite)}${age === null ? '' : h` · ${age} ans`}</p>${fiche(
       [
         ['Profil', PROFILS[m.profil][0]],
-        ['Réputation', PROFILS[m.profil][3]],
+        ['Renommée mondiale', PROFILS[m.profil][3]],
         ['Club', club ? h`<span class="nom-club">${ecusson(club, 22)}${club.nom}</span>` : 'Sans club'],
         ['Début', date(sauvegardes.DEBUT.date)],
       ],
-    )}</aside>`;
+    )}<h4>Ce que cela change</h4>${fiche(consequences(m))}</aside>`;
   };
   const corps = {
     pays: () =>
@@ -87,7 +132,23 @@ export function nouvelle(ctx) {
         ? h`<div class="grille-pays">${base.pays.slice(0, 5).map((p) => {
             const l = base.competitions.filter((c) => c.pays === p.id && c.type === 'championnat');
             return h`<button type="button" class="choix-carte" data-a="pays" data-id="${p.id}" aria-pressed="${b.pays === p.id}">${drapeau(p.id, 54)}<b>${p.nom}</b><small>${l.map((c) => c.nom).join(' · ')}</small><small>${pluriel(eligibles(p.id).length, 'club ouvert', 'clubs ouverts')}</small></button>`;
-          })}</div><p class="ou">${bouton('Commencer sans club', { action: 'sansClub', icone: 'faPersonWalking', genre: 'discret' })}</p>`
+          })}</div><p class="ou-autrement">ou commencez autrement</p><div class="departs">${[
+            [
+              'modeste',
+              'faSeedling',
+              'Un club modeste',
+              'Tiré parmi les plus petits clubs de deuxième division. Peu de moyens, attentes mesurées.',
+            ],
+            [
+              'sansClub',
+              'faPersonWalking',
+              'Commencer sans club',
+              'Sans salaire. Vous candidatez, passez des entretiens et négociez votre premier contrat.',
+            ],
+          ].map(
+            ([a, ic, n, t]) =>
+              h`<button type="button" class="choix-carte depart" data-a="${a}">${icone(ic)}<span><b>${n}</b><small>${t}</small></span></button>`,
+          )}<a class="choix-carte depart" href="#/defis">${icone('faBullseye')}<span><b>Relever un défi</b><small>Une situation de départ imposée et un objectif daté.</small></span></a></div>`
         : vide(
             'faEarthEurope',
             'Aucun championnat n’est encore installé.',
@@ -121,24 +182,37 @@ export function nouvelle(ctx) {
       }`;
     },
     manager: () => {
-      const m = b.manager;
-      const erreur = (k) =>
-        err[k] && h`<span class="erreur" id="err-${k}" role="alert">${icone('faTriangleExclamation')}${err[k]}</span>`;
+      const m = b.manager,
+        erreur = (k) =>
+          err[k] &&
+          h`<span class="erreur" id="err-${k}" role="alert">${icone('faTriangleExclamation')}${err[k]}</span>`,
+        faute = (k) => (err[k] ? brut(` aria-invalid="true" aria-describedby="err-${k}"`) : ''),
+        texte = (nom, libelle, max = 40) =>
+          h`<label class="champ"><span>${libelle}</span><input type="text" name="${nom}" data-a-change="saisir" value="${m[nom]}" maxlength="${max}" autocomplete="off"${nom === 'nomFamille' ? faute('nom') : ''} />${nom === 'nomFamille' ? erreur('nom') : ''}</label>`,
+        liste = (nom, libelle, options, v = m[nom]) =>
+          h`<label class="champ"><span>${libelle}</span><select name="${nom}" data-a-change="saisir">${options.map(([k, n]) => h`<option value="${k}"${String(k) === String(v) ? brut(' selected') : ''}>${n}</option>`)}</select></label>`,
+        noms = (table) => Object.entries(table).map(([k, x]) => [k, Array.isArray(x) ? x[0] : (x.nom ?? x)]),
+        pays = noms(NATIONS).sort((x, y) => x[1].localeCompare(y[1]));
       return h`<div class="deux-colonnes"><div class="carte"><div class="carte-corps formulaire">
-        <label class="champ"><span>Nom du manager</span><input type="text" name="nom" data-a-change="saisir" value="${m.nom}" maxlength="40" autocomplete="off"${err.nom ? brut(' aria-invalid="true" aria-describedby="err-nom"') : ''} />${erreur('nom')}</label>
-        <div class="champs"><label class="champ"><span>Nationalité</span><select name="nationalite" data-a-change="saisir">${Object.entries(
-          NATIONS,
-        )
-          .sort((x, y) => x[1][0].localeCompare(y[1][0]))
-          .map(
-            ([k, [n]]) => h`<option value="${k}"${k === m.nationalite ? brut(' selected') : ''}>${n}</option>`,
-          )}</select>${erreur('nationalite')}</label>
-        <label class="champ"><span>Âge (18 ans minimum)</span><input type="number" name="age" inputmode="numeric" min="18" max="80" data-a-change="saisir" value="${m.age}"${err.age ? brut(' aria-invalid="true" aria-describedby="err-age"') : ''} />${erreur('age')}</label></div>
+        <fieldset><legend>Identité</legend><div class="champs">${texte('prenom', 'Prénom', 20)}${texte('nomFamille', 'Nom', 19)}<label class="champ"><span>Date de naissance</span><input type="date" name="naissance" min="1946-07-02" max="2008-07-01" data-a-change="saisir" value="${m.naissance}"${faute('naissance')} />${erreur('naissance')}</label>${texte('ville', 'Ville de naissance')}${liste('pays', 'Pays de naissance', pays)}${liste('nationalite', 'Nationalité', pays)}</div></fieldset>
         <fieldset><legend>Parcours</legend><div class="profils">${Object.entries(PROFILS).map(
           ([k, [n, d, ic]]) =>
             h`<label class="profil"><input type="radio" name="profil" value="${k}" data-a-change="saisir"${m.profil === k ? brut(' checked') : ''} /><span>${icone(ic)}<b>${n}</b><small>${d}</small></span></label>`,
+        )}</div><div class="champs">${liste('diplome', 'Diplôme d’entraîneur', [['aucun', 'Aucun'], ...noms(K.DIPLOMES)])}</div></fieldset>
+        <fieldset><legend>Langues</legend><div class="champs langues">${noms(K.LANGUES).map(([k, n]) =>
+          liste(
+            `langue:${k}`,
+            n,
+            K.MAITRISES.map((x, i) => [i, x]),
+            m.langues[k] ?? 0,
+          ),
         )}</div></fieldset>
-        <fieldset><legend>Apparence</legend><div class="champs"><label class="champ"><span>Coiffure</span><select name="coupe" data-a-change="saisir">${COUPES.map(([k, n]) => h`<option value="${k}"${k === m.avatar.coupe ? brut(' selected') : ''}>${n}</option>`)}</select></label><label class="champ"><span>Tenue</span><select name="tenue" data-a-change="saisir">${TENUES.map(([k, n]) => h`<option value="${k}"${k === m.avatar.tenue ? brut(' selected') : ''}>${n}</option>`)}</select></label></div></fieldset>
+        <fieldset><legend>Idées et caractère</legend><div class="champs">${liste('philosophie', 'Philosophie', noms(K.PHILOSOPHIES))}${liste(
+          'formation',
+          'Formation favorite',
+          Object.keys(FORMATIONS).map((k) => [k, k]),
+        )}${liste('personnalite', 'Personnalité', noms(K.PERSONNALITES))}</div></fieldset>
+        <fieldset><legend>Apparence</legend><div class="champs">${liste('coupe', 'Coiffure', COUPES, m.avatar.coupe)}${liste('tenue', 'Tenue', TENUES, m.avatar.tenue)}${liste('couleur', 'Couleur', COULEURS, m.avatar.couleur)}</div></fieldset>
       </div></div>${apercuManager()}</div>`;
     },
     resume: () =>
@@ -185,6 +259,17 @@ export function nouvelle(ctx) {
           .querySelector('.choix-carte[aria-pressed=true]')
           ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       },
+      modeste: () => {
+        const deux = new Set(base.competitions.filter((c) => c.niveau === 2).flatMap((c) => c.clubs)),
+          l = eligibles(null)
+            .filter((c) => deux.has(c.id))
+            .sort((x, y) => (x.stade?.capacite ?? 1e6) - (y.stade?.capacite ?? 1e6)),
+          petits = l.slice(0, Math.max(1, Math.round(l.length / 3))),
+          c = petits[Math.floor(Math.random() * petits.length)];
+        Object.assign(b, { sansClub: false, pays: c.pays, clubId: c.id });
+        aller('manager');
+        ctx.avis(`${c.nom} vous attend. « Retour » permet d’en choisir un autre.`);
+      },
       sansClub: () => {
         Object.assign(b, { sansClub: true, clubId: null });
         aller('manager');
@@ -203,8 +288,10 @@ export function nouvelle(ctx) {
       },
       saisir: (c) => {
         const m = b.manager;
-        if (c.name === 'coupe' || c.name === 'tenue') m.avatar[c.name] = c.value;
+        if (['coupe', 'tenue', 'couleur'].includes(c.name)) m.avatar[c.name] = c.value;
+        else if (c.name.startsWith('langue:')) m.langues = { ...m.langues, [c.name.slice(7)]: Number(c.value) };
         else m[c.name] = c.value;
+        m.nom = `${m.prenom.trim()} ${m.nomFamille.trim()}`.trim();
         const v = document.querySelector('.carte-manager');
         if (v) v.outerHTML = String(apercuManager());
       },

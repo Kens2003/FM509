@@ -10,7 +10,8 @@ import * as affinites from './affinites.js';
 import * as climat from './climat.js';
 import * as confiance from './confiance.js';
 import { travailNeuf } from './entrainement.js';
-import { mouvement } from './finances.js';
+import * as carriere from './manager/index.js';
+import { DELAIS_EMPLOI, NOTE_SECOURS } from './manager/reglages.js';
 import { fixerObjectifs } from './objectifs.js';
 import * as vie from './vie.js';
 
@@ -24,14 +25,16 @@ const evoluerGrade = (g, n) => GRADES[Math.max(0, Math.min(GRADES.length - 1, in
 const lundi = (d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 1;
 const place = (n) => (n === 1 ? '1re' : `${n}e`);
 /** Le manager humain ne peut pas être écarté pendant un défi : l'épreuve se juge sur sa durée. */
-const protege = (m) => m.defi?.statut === 'encours';
+export const protege = (m) => m.defi?.statut === 'encours';
 
 /* ---------- Le poste du manager humain ---------- */
 export const posteNeuf = () => ({ coach: null, contrat: null, historique: [], candidatures: [], libreDepuis: null });
 /** Salaire annuel d'un entraîneur, en centimes : le grade et les moyens du club. */
 export const salaireDe = (c, grade) =>
   Math.round((Math.max(9_000_000, c.fin.revenus * 0.0022 * 1.22 ** (indice(grade) - 4)) * 1) / 1e6) * 1e6;
-function signerManager(m, c, ans = 2) {
+export const gradeDe = (m) => m.clubs.get(m.moi)?.coach?.grade ?? m.poste.coach?.grade ?? 'C';
+/** `offre` : conditions négociées au dossier, ou null. */
+function signerManager(m, c, ans = 2, offre = null, entree = 'Signature') {
   const s = (c.siege = confiance.siegeNeuf(m.date)),
     an = +m.date.slice(0, 4) + (m.date.slice(5) >= '05-01' ? 1 : 0);
   s.confiance = 66;
@@ -40,13 +43,14 @@ function signerManager(m, c, ans = 2) {
   };
   m.poste.libreDepuis = null;
   m.presse.arrivee = m.date;
+  carriere.signer(m, c, { offre, entree });
 }
 /** Un manager en poste a toujours un contrat, y compris dans une ancienne sauvegarde. */
 export function verifierContrat(m, arrive = false) {
   const c = m.clubs.get(m.moi);
   if (!c || m.poste.contrat?.clubId === c.id) return;
   const { arrivee } = m.presse;
-  signerManager(m, c);
+  signerManager(m, c, 2, null, 'Club choisi au départ');
   if (!arrive) m.presse.arrivee = arrivee;
 }
 function quitter(m, c, motif) {
@@ -55,8 +59,11 @@ function quitter(m, c, motif) {
     ...{ clubId: c.id, debut: m.poste.contrat?.debut ?? s.depuis, fin: m.date, motif, v: s.v, n: s.n, d: s.d },
   });
 }
-/** Ce qu'un club peut penser du manager : son grade, son image, ses titres et son dernier départ. */
-export function reputation(m) {
+/** Ce qu'un club peut penser du manager, sur l'échelle des niveaux de clubs. `pays` : là où son nom est jugé. */
+export const reputation = (m, pays = m.clubs.get(m.moi)?.pays ?? null) =>
+  m.carriere ? Math.round(62 + carriere.reputation.pertinente(m, 'emploi', pays) / 4) : reputationDeDepart(m);
+/** Même note lue sur une sauvegarde d'avant les huit dimensions : grade, image, titres et derniers renvois. */
+export function reputationDeDepart(m) {
   const coach = m.clubs.get(m.moi)?.coach ?? m.poste.coach,
     titres = m.archives.reduce(
       (s, a) =>
@@ -74,7 +81,9 @@ export function reputation(m) {
 }
 /** Plus de club : le savoir-faire du manager est gardé, son ancien club cherche quelqu'un. */
 function liberer(m, motif, raison) {
-  const c = m.clubs.get(m.moi);
+  const c = m.clubs.get(m.moi),
+    /* comptes, bilan et promesses d'abord : ensuite, le contrat n'existe plus */
+    indemnite = carriere.partir(m, motif);
   quitter(m, c, motif);
   m.poste.coach = { ...c.coach };
   Object.assign(m.poste, { contrat: null, candidatures: [], libreDepuis: m.date });
@@ -82,6 +91,7 @@ function liberer(m, motif, raison) {
   m.moi = null;
   m.objectifs = null;
   separer(m, c, raison);
+  return indemnite;
 }
 function retirerDossiers(m) {
   for (const o of m.dossiers)
@@ -99,12 +109,14 @@ export function demissionner(m) {
 }
 function licencier(m, c, raison, motif = 'licencie') {
   /* il reste à payer une partie du contrat, comme pour n'importe quel entraîneur */
-  const k = m.poste.contrat,
-    reste = Math.max(0, joursEntre(m.date, k?.fin ?? m.date)),
-    indemnite = motif === 'licencie' ? Math.round(((k?.salaire ?? 0) * Math.min(365, reste)) / 365) : 0;
-  if (indemnite) mouvement(c.fin, -indemnite, 'Départs du staff');
-  liberer(m, motif, raison);
-  vie.finDePoste(m, c, motif, indemnite, raison);
+  vie.finDePoste(m, c, motif, liberer(m, motif, raison), raison);
+}
+/** Le club est sorti des divisions jouées : le contrat s'arrête, la carrière continue ailleurs. */
+export function sortirDuJeu(m) {
+  const c = m.clubs.get(m.moi);
+  if (!c || c.ligue) return;
+  if (protege(m)) Object.assign(m.defi, { statut: 'manque', fin: m.date });
+  licencier(m, c, 'le club quitte les divisions professionnelles', 'retrait');
 }
 
 /* ---------- La direction face au manager humain ---------- */
@@ -128,8 +140,12 @@ export function repondreReunion(m, choix) {
   if (!s) return null;
   const type = confiance.caractere(m, c),
     clement = ['patiente', 'fidele', 'jeunes'].includes(type),
-    excuses = confiance.elements(m, c).l.some((x) => ['blessures', 'nouveau'].includes(x.cle));
+    excuses = confiance.elements(m, c).l.some((x) => ['blessures', 'nouveau'].includes(x.cle)),
+    { ecart, gagner } = carriere.personne;
   let sursis = null;
+  /* garder son calme aide un peu à convaincre, jamais à effacer les résultats */
+  s.confiance += ecart(m, 'pression') * 3;
+  gagner(m, 'pression', 0.4);
   if (choix === 'plan') {
     s.confiance += 7;
     sursis = ultimatum(m, c, 5);
@@ -143,7 +159,7 @@ export function repondreReunion(m, choix) {
   } else {
     /* contester ne passe que si les circonstances donnent raison au manager */
     s.confiance += excuses ? 6 : -4;
-    s.conflit = Math.min(20, s.conflit + (excuses ? 2 : 6));
+    s.conflit = Math.min(20, s.conflit + (excuses ? 2 : 6) * (1 - ecart(m, 'conflits') * 0.4));
     if (!excuses) sursis = ultimatum(m, c, 4, 1);
   }
   s.confiance = Math.min(100, Math.max(0, s.confiance));
@@ -206,11 +222,18 @@ function jugerSursis(m, c, s) {
 function semaineDuManager(m, c, p) {
   const { s, d, x, joues } = p,
     reproches = confiance.raisons(x.l, -1);
+  /* un nom plus grand que le club obtient un peu de temps ; un salaire au-dessus du tarif en retire */
+  const k = m.poste.contrat,
+    seuil =
+      d.seuil -
+      Math.max(-2, Math.min(3, (carriere.reputation.pertinente(m, 'direction') - (c.niveau - 62) * 4) / 25)) +
+      (k.salaire > (k.reference ?? k.salaire) * 1.2 ? 2 : 0),
+    fragile = s.confiance < seuil + 10;
   if (joues < 5 || s.sursis) return;
   if (p.grave && !protege(m) && s.alerte && joues >= d.matchs && joursEntre(s.alerte, m.date) >= 14)
     return licencier(m, c, `${x.perdus} défaites de suite et une confiance perdue`);
   const attente = s.reunion ? joursEntre(s.reunion, m.date) : 999;
-  if (s.confiance < d.seuil && attente > REUNIONS && x.reste > 3 && s.alerte && joursEntre(s.alerte, m.date) >= 7) {
+  if (s.confiance < seuil && attente > REUNIONS && x.reste > 3 && s.alerte && joursEntre(s.alerte, m.date) >= 7) {
     s.reunion = m.date;
     return void vie.poster(m, {
       ...{ type: 'club', de: 'Direction', objet: 'La direction vous convoque', lien: 'manager?onglet=direction' },
@@ -219,14 +242,14 @@ function semaineDuManager(m, c, p) {
       decision: { ...{ reunion: true, bloquante: true, reponse: null }, options: OPTIONS_REUNION },
     });
   }
-  if (p.fragile && (!s.alerte || joursEntre(s.alerte, m.date) > 60)) {
+  if (fragile && (!s.alerte || joursEntre(s.alerte, m.date) > 60)) {
     s.alerte = m.date;
     vie.poster(m, {
       ...{ type: 'club', de: 'Direction', objet: 'La direction s’inquiète', lien: 'manager?onglet=direction' },
       ...{ important: true, evenement: { genre: 'licenciement', niveau: 'info' } },
       corps: ['Les dirigeants attendent une réaction. Rien n’est décidé à ce jour.', ...reproches],
     });
-  } else if (!p.fragile && s.alerte && s.confiance > d.seuil + 22) {
+  } else if (!fragile && s.alerte && s.confiance > seuil + 22) {
     s.alerte = null;
     vie.poster(m, {
       ...{ type: 'club', de: 'Direction', objet: 'La direction retrouve confiance', lien: 'manager?onglet=direction' },
@@ -246,7 +269,9 @@ function contratDuManager(m, c) {
         ...{ important: true, evenement: { genre: 'contrat', niveau: 'choix' } },
         corps: [
           `La direction propose deux saisons de plus, pour ${vie.euros(salaire)} par an.`,
-          'Sans réponse avant le 30 juin, votre contrat sera prolongé d’un an aux conditions actuelles.',
+          k.prolongation === false
+            ? 'Sans réponse avant le 30 juin, votre contrat s’arrêtera à son terme.'
+            : 'Sans réponse avant le 30 juin, votre contrat sera prolongé d’un an aux conditions actuelles.',
         ],
         decision: {
           ...{ prolongation: { salaire, ans: 2 }, bloquante: false, reponse: null, echeance: k.fin },
@@ -263,7 +288,7 @@ function contratDuManager(m, c) {
       });
   }
   if (m.date <= k.fin) return;
-  const refuse = k.refus && !protege(m);
+  const refuse = (k.refus || k.prolongation === false) && !protege(m);
   if (refuse) return licencier(m, c, 'le contrat du manager est arrivé à son terme', 'terme');
   if (s.confiance < 32 && !protege(m)) return licencier(m, c, 'le contrat du manager n’a pas été renouvelé', 'terme');
   k.fin = `${+k.fin.slice(0, 4) + 1}-06-30`;
@@ -273,24 +298,25 @@ export function repondreProlongation(m, x, choix) {
   if (!k) return;
   if (choix === 'accepter') {
     k.fin = `${+k.fin.slice(0, 4) + x.decision.prolongation.ans}-06-30`;
-    k.salaire = x.decision.prolongation.salaire;
+    const { salaire } = x.decision.prolongation;
+    carriere.contrat.changerSalaire(m, salaire, Math.max(k.reference ?? 0, salaire));
     delete k.refus;
   } else k.refus = true;
 }
 
 /* ---------- Trouver un nouveau club ---------- */
 /** Un club quitté depuis moins d'un an et demi ne rappelle pas le même manager. */
-const quitteRecemment = (m, id) => m.poste.historique.some((h) => h.clubId === id && joursEntre(h.fin, m.date) < 500);
+export const quitteRecemment = (m, id) =>
+  m.poste.historique.some((h) => h.clubId === id && joursEntre(h.fin, m.date) < 500);
 /** Clubs qui cherchent un entraîneur et regarderaient le dossier du manager. */
 export function postesOuverts(m) {
-  const r = reputation(m);
   return [...m.clubs.values()]
     .filter((c) => c.ligue && c.interim && c.id !== m.moi && !quitteRecemment(m, c.id))
     .map((c) => ({
       clubId: c.id,
       motif: c.interim.motif,
       jusque: c.interim.jusque,
-      chances: c.niveau <= r - 4 ? 'Bonnes' : c.niveau <= r + 1 ? 'Moyennes' : 'Faibles',
+      ...carriere.emplois.regarder(m, c),
       candidature: m.poste.candidatures.find((x) => x.clubId === c.id) ?? null,
     }))
     .sort((a, b) => m.clubs.get(b.clubId).niveau - m.clubs.get(a.clubId).niveau);
@@ -300,42 +326,55 @@ export function refusCandidature(m, clubId) {
   if (!c?.interim || !c.ligue || clubId === m.moi || quitteRecemment(m, clubId))
     return 'Ce poste n’est plus disponible.';
   if (protege(m)) return 'Un défi en cours ne permet pas de changer de club.';
+  if (m.carriere.pause) return 'Vous êtes en pause. Mettez-y fin pour candidater.';
   if (m.poste.candidatures.some((x) => x.clubId === clubId)) return 'Votre candidature est déjà envoyée.';
+  if (carriere.emplois.dossierDuClub(m, clubId)) return 'Vous êtes déjà en discussion avec ce club.';
   if (joursEntre(m.date, c.interim.jusque) < 1) return 'Le club est sur le point d’annoncer son choix.';
   return m.poste.candidatures.filter((x) => !x.reponse).length >= 3 ? 'Trois candidatures sont déjà en attente.' : null;
 }
-export function postuler(m, clubId) {
+/** `baisse` : accepter de gagner moins qu'avant. `publique` : le dire à la presse, avec ce que cela coûte. */
+export function postuler(m, clubId, { baisse = false, publique = false } = {}) {
   const non = refusCandidature(m, clubId);
   if (non) throw new Error(non);
   const c = m.clubs.get(clubId);
   m.poste.candidatures.push({
     ...{ clubId, date: m.date, reponse: null },
+    ...(baisse ? { baisse } : {}),
+    ...(publique ? { publique } : {}),
     le: [ajouterJours(m.date, 3), c.interim.jusque].sort()[0],
   });
+  carriere.emplois.annoncer(m, c, publique);
 }
 function candidatures(m) {
-  const r = reputation(m);
   for (const x of m.poste.candidatures) {
     if (x.reponse || x.le > m.date) continue;
     const c = m.clubs.get(x.clubId),
       R = generateur(m.graine, x.clubId, x.date, 'candidature'),
-      chance = c.niveau <= r - 4 ? 0.85 : c.niveau <= r + 1 ? 0.45 : 0.08;
+      plus = x.publique ? 6 : 0,
+      juge = carriere.emplois.evaluer(m, c, { baisse: x.baisse, plus }),
+      /* un entretien s'obtient plus facilement qu'un contrat */
+      chance = carriere.emplois.probabilite(juge.note + 8);
     x.reponse = !c.interim ? 'pourvu' : R() < chance ? 'oui' : 'non';
     if (x.reponse === 'oui') {
-      /* le club attend un peu la réponse du manager */
-      c.interim.jusque = [c.interim.jusque, ajouterJours(m.date, 6)].sort().at(-1);
-      vie.offrirPoste(m, c, 'Votre candidature a retenu l’attention des dirigeants.');
-    } else
+      carriere.emplois.inviter(m, c, 'candidature', { baisse: x.baisse, public: x.publique, plus });
+    } else {
+      const frein = juge.raisons.find((y) => y.v < -3);
+      if (x.publique && x.reponse === 'non') carriere.emplois.echecPublic(m, c, x.date);
       vie.poster(m, {
         ...{ type: 'club', de: c.nom, objet: `${c.nom} ne retient pas votre candidature` },
-        corps: [x.reponse === 'non' ? 'Les dirigeants ont préféré un autre profil.' : 'Le poste vient d’être pourvu.'],
+        corps: [
+          x.reponse === 'pourvu'
+            ? 'Le poste vient d’être pourvu.'
+            : (frein?.texte ?? 'Les dirigeants ont préféré un autre profil.'),
+        ],
       });
+    }
   }
   m.poste.candidatures = m.poste.candidatures.filter((x) => joursEntre(x.date, m.date) < 40);
 }
 /** Un club qui vient de se séparer de son entraîneur peut s'intéresser au manager humain. */
 function proposer(m, c) {
-  if (protege(m)) return;
+  if (!m.carriere || protege(m) || m.carriere.pause) return;
   const moi = m.clubs.get(m.moi),
     r = reputation(m),
     R = generateur(m.graine, c.id, m.date, 'poste');
@@ -343,25 +382,39 @@ function proposer(m, c) {
   if (moi ? Math.abs(c.niveau - moi.niveau) > 6 || c.niveau > r + 2 || R() > 0.1 : c.niveau > r + 1 || R() > 0.6)
     return;
   if (m.messages.some((x) => x.decision?.poste && !x.decision.reponse && joursEntre(x.date, m.date) < 12)) return;
-  c.interim.jusque = [c.interim.jusque, ajouterJours(m.date, 7)].sort().at(-1);
-  vie.offrirPoste(m, c);
+  carriere.emplois.offrir(m, c, 'Le club cherche un manager et pense à vous.', 'approche');
 }
 /** Une carrière ne s'arrête jamais : après six semaines sans club ni offre, une équipe modeste se manifeste. */
 function relancerCarriere(m) {
   const { libreDepuis } = m.poste;
-  if (m.moi || !libreDepuis || joursEntre(libreDepuis, m.date) < 42) return;
+  if (m.moi || !libreDepuis || !m.carriere || m.carriere.pause || joursEntre(libreDepuis, m.date) < 42) return;
   if (m.messages.some((x) => x.decision?.poste && joursEntre(x.date, m.date) < 30)) return;
+  /* une discussion déjà ouverte vaut une proposition */
+  if (carriere.emplois.ouverts(m).length) return;
+  const passes = m.carriere.emplois.filter((x) => x.origine === 'secours' && x.date >= libreDepuis);
+  if (passes.some((x) => joursEntre(x.date, m.date) < 30)) return;
   const r = reputation(m),
     dernier = m.poste.historique.at(-1)?.clubId,
-    [c] = [...m.clubs.values()]
-      .filter((x) => x.ligue && x.id !== dernier && x.niveau <= r)
+    possibles = [...m.clubs.values()].filter((x) => x.ligue && x.id !== dernier),
+    /* un inconnu ne trouve personne à sa portée : restent les clubs les plus modestes */
+    portee = Math.max(r, possibles.map((x) => x.niveau).sort((a, b) => a - b)[7]),
+    [c] = possibles
+      .filter((x) => x.niveau <= portee)
       .sort(
         (a, b) =>
           (b.interim ? 1 : 0) - (a.interim ? 1 : 0) ||
           (a.siege?.confiance ?? 60) - (b.siege?.confiance ?? 60) ||
           (a.id < b.id ? -1 : 1),
       );
-  if (c) vie.offrirPoste(m, c, 'Le club veut changer d’entraîneur et pense à vous.');
+  if (!c) return;
+  /* un premier entretien, bien engagé ; s'il ne donne rien, la fois suivante est une proposition ferme */
+  if (!passes.length) {
+    const { note } = carriere.emplois.evaluer(m, c);
+    return carriere.emplois.inviter(m, c, 'secours', { plus: Math.max(0, NOTE_SECOURS - note) });
+  }
+  carriere.emplois.offrir(m, c, 'Le club veut changer d’entraîneur et pense à vous.', 'secours', {
+    jours: DELAIS_EMPLOI.entretien,
+  });
 }
 
 /* ---------- Les clubs du jeu ---------- */
@@ -373,7 +426,14 @@ function libres(m) {
 /** Une proposition de poste ne reste pas ouverte après la nomination d'un autre entraîneur. */
 function expirer(m) {
   for (const x of m.messages)
-    if (x.decision?.poste && !x.decision.reponse && x.decision.echeance && x.decision.echeance <= m.date)
+    /* une proposition suivie par un dossier se ferme avec lui */
+    if (
+      x.decision?.poste &&
+      !x.decision.dossier &&
+      !x.decision.reponse &&
+      x.decision.echeance &&
+      x.decision.echeance <= m.date
+    )
       x.decision.reponse = 'expire';
 }
 /** Le suivi quotidien : nominations prêtes, jugement du lundi, poste du manager. */
@@ -385,7 +445,7 @@ export function banc(m) {
     contratDuManager(m, moi);
     if (m.moi) jugerSursis(m, moi, confiance.siegeDe(m, moi));
   }
-  candidatures(m);
+  if (m.carriere) candidatures(m);
   expirer(m);
   if (!lundi(m.date)) return;
   relancerCarriere(m);
@@ -631,7 +691,12 @@ export function changerDeClub(m, vers) {
     ancien = m.moi ? m.clubs.get(m.moi) : null,
     moi = ancien?.coach ?? m.poste.coach;
   if (!nouveau?.ligue || vers === m.moi) throw new Error('Ce poste n’est plus disponible.');
-  if (ancien) quitter(m, ancien, 'parti');
+  const dossier = carriere.emplois.dossierDuClub(m, vers),
+    offre = dossier?.etape === 'offre' ? dossier.offre : null;
+  if (ancien) {
+    carriere.partir(m, 'parti');
+    quitter(m, ancien, 'parti');
+  }
   if (nouveau.coach.id[0] !== 'I') {
     const s = confiance.siegeDe(m, nouveau);
     inscrire(nouveau, {
@@ -646,7 +711,10 @@ export function changerDeClub(m, vers) {
   m.travail = travailNeuf();
   m.poste.coach = null;
   m.poste.candidatures = [];
-  signerManager(m, nouveau);
+  signerManager(m, nouveau, 2, offre, dossier ? carriere.emplois.nomOrigine(dossier) : 'Signature');
+  carriere.prendreFonction(m);
+  if (offre) carriere.emplois.installer(m, dossier);
+  carriere.emplois.toutFermer(m, 'Vous avez signé ailleurs.');
   fixerObjectifs(m);
   if (ancien) {
     inscrire(ancien, { id: 'moi', nom: m.manager, ...m.poste.historique.at(-1), motif: 'parti dans un autre club' });

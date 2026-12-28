@@ -244,16 +244,19 @@ export function bancMenace(m, c, qui, formation) {
     ],
   });
 }
-export function offrirPoste(m, c, raison = 'Le club cherche un manager et pense à vous.') {
+/** `d` : dossier du manager, avec l'offre écrite et sa date limite. La négociation se fait dans l'écran Emplois. */
+export function offrirPoste(m, c, raison, d) {
+  const { offre } = d;
   poster(m, {
-    ...{ type: 'club', de: c.nom, objet: `${c.nom} vous propose son banc` },
+    ...{ type: 'club', de: c.nom, objet: `${c.nom} vous propose son banc`, lien: `emplois/${d.id}` },
     ...{ important: true, evenement: { genre: 'offreClub', niveau: 'choix' } },
     corps: [
       `[[c:${c.id}]] vous contacte. ${raison}`,
+      `Contrat de ${offre.ans} saison${offre.ans > 1 ? 's' : ''}, ${euros(offre.salaire)} brut par an. Vous pouvez signer, ou négocier d’abord.`,
       m.moi ? 'Accepter vous fait quitter votre club immédiatement.' : 'Vous pouvez commencer dès aujourd’hui.',
     ],
     decision: {
-      ...{ poste: c.id, bloquante: false, reponse: null, echeance: c.interim?.jusque ?? ajouterJours(m.date, 14) },
+      ...{ poste: c.id, dossier: d.id, bloquante: false, reponse: null, echeance: d.echeance },
       options: [
         {
           id: 'accepter',
@@ -271,6 +274,7 @@ export function finDePoste(m, c, motif, indemnite, raison = null) {
     ...{ type: 'club', de: c.nom, lien: 'quartier' },
     ...(motif === 'licencie' ? { important: true, evenement: { genre: 'licenciement', niveau: 'info' } } : {}),
     objet: {
+      retrait: `Votre aventure à ${c.nom} s’arrête là`,
       licencie: `${c.nom} met fin à votre contrat`,
       terme: `Votre contrat à ${c.nom} est terminé`,
       demission: `Vous avez quitté ${c.nom}`,

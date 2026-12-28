@@ -6,6 +6,8 @@
 import { inventer } from '../competitions/externes.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { mouvement } from './finances.js';
+import { peut } from './manager/contrat.js';
+import { pertinente } from './manager/reputation.js';
 import * as vie from './vie.js';
 
 /** `cout` : salaire du métier par rapport aux autres. `role` : ce que le poste change dans le jeu. */
@@ -102,7 +104,7 @@ export function equipe(m) {
 }
 /** Coût annuel du staff. */
 export const cout = (m) => (m.staff?.membres ?? []).reduce((s, p) => s + p.contrat.salaire, 0);
-export const plafondStaff = (m) => Math.round(equipe(m).reference * MARGE_BUDGET);
+export const plafondStaff = (m) => Math.round(equipe(m).reference * (peut(m, 'staff') ? MARGE_BUDGET : 1.1));
 export const places = (m, metier) =>
   (METIERS[metier].places ?? 1) - equipe(m).membres.filter((p) => p.metier === metier).length;
 /** Écart avec le staff trouvé en arrivant, de -0,25 à +0,25 ; 0 pour un club dirigé par le jeu. */
@@ -120,11 +122,13 @@ export function candidats(m, metier) {
   if (!s || !METIERS[metier]) return [];
   const mois = m.date.slice(0, 7),
     R = generateur(m.graine, m.moi, metier, mois, 'candidats'),
+    /* un nom respecté attire un peu mieux */
+    renom = m.carriere ? Math.max(0, (pertinente(m, 'staff') - 50) / 12) : 0,
     pris = new Set(s.membres.map((p) => p.nom));
   return Array.from({ length: CANDIDATS }, (_, k) =>
     personne(
       ...[m, R, `S-${m.moi}-${mois}-${metier}-${k + 1}`, metier],
-      ...[borner(s.reperes[metier] - 10 + R() * 22, 35, 93), pris],
+      ...[borner(s.reperes[metier] - 10 + renom + R() * 22, 35, 93), pris],
     ),
   )
     .filter((p) => !s.pris.includes(p.id))

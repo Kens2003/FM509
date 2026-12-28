@@ -37,6 +37,7 @@ import { ageDe, ficheDe } from '../../carriere/joueurs.js';
 import * as formation from '../../carriere/formation.js';
 import * as mandats from '../../carriere/mandats.js';
 import * as budget from '../../carriere/direction.js';
+import { texteDe } from '../../carriere/manager/engagements.js';
 import * as courrier from '../../carriere/courrier.js';
 import * as europe from '../../carriere/europe.js';
 import * as contrats from '../../carriere/contrats.js';
@@ -51,6 +52,7 @@ import { notesRecentes } from '../../carriere/presse/faits.js';
 import * as presse from '../../carriere/presse/entretien.js';
 import { motDe } from '../../carriere/presse/relations.js';
 import { repondrePresse } from '../../carriere/vie.js';
+import * as pro from './professionnel.js';
 
 const CENT = 100;
 const enCentimes = (x) => Object.fromEntries(Object.entries(x ?? {}).map(([k, v]) => [k, v * CENT]));
@@ -70,7 +72,8 @@ const LEGERES = ['compo', 'planMatch', 'tactique', 'guide'];
 const PAUSE = () => new Promise((ok) => setTimeout(ok));
 /** Au-delà, « Continuer » rend la main même s'il ne s'est rien passé. */
 const JOURS_MAX = 10,
-  JOURS_CALMES = 24;
+  JOURS_CALMES = 24,
+  JOURS_LIBRES = 90;
 
 export class SourceCarriere extends SourceBase {
   /** `raccord` : { base, catalogue, profils }, voir base.js. Sans lui, la carrière s'ouvre sans clubs ni joueurs. */
@@ -118,7 +121,7 @@ export class SourceCarriere extends SourceBase {
     );
     const stades = await base.lire('stades.json');
     this.stades = new Map(stades.map((x) => [x.id, x]));
-    const commun = { base, contrats, profils, manager: this.manager.nom },
+    const commun = { base, contrats, profils, manager: this.manager.nom, personne: R.personne(this.manager) },
       connu = base.club(this.clubId)?.championnatActuelId ? this.clubId : null,
       jouee = d.saison && Object.values(d.saison.championnats ?? {}).some((c) => c.resultats?.some(Boolean));
     try {
@@ -219,11 +222,16 @@ export class SourceCarriere extends SourceBase {
     this.demandes = m.demandes.map((d) => ({
       ...d,
       ...{ montant: R.enEuros(d.montant), minimum: R.enEuros(d.minimum), accorde: R.enEuros(d.accorde ?? 0) },
+      condition: d.condition && {
+        ...d.condition,
+        montant: R.enEuros(d.condition.montant),
+        texte: texteDe(d.condition),
+      },
     }));
     this.arriveesPrevues = m.futurs
       .filter((f) => f.vers === m.moi)
       .map((f) => ({ joueurId: f.joueurId, date: f.arrivee, salaire: R.enEuros(f.salaire ?? 0) }));
-    this.opportunites = bancs.postesOuverts(m);
+    this.opportunites = pro.opportunites(m, bancs.postesOuverts(m));
     this.lireParcours();
     /* un club quitté en cours de route : sa composition ne sert plus */
     if (!m.moi) Object.assign(this, { compo: null, planMatch: null });
@@ -257,8 +265,12 @@ export class SourceCarriere extends SourceBase {
         ),
       }));
     if (this.compo) this.compo = normaliser(this.compo, this.effectif());
-    this.manager.carriere = m.archives
-      .filter((a) => a.moi)
+    this.manager.age = this.pro.personne.age ?? this.manager.age;
+    const { miennes, debut } = pro.saisonsDirigees(m);
+    this.manager.saisonEnCours = miennes.find((x) => x.enCours) ?? null;
+    /* les saisons d'avant cette version ne sont connues que par le classement final du club */
+    const anciennes = m.archives
+      .filter((a) => a.moi && +a.saison.slice(0, 4) < debut)
       .map((a) => {
         const l = Object.values(a.classements).find((x) => x.some((y) => y[0] === a.moi)),
           i = l.findIndex((y) => y[0] === a.moi);
@@ -272,6 +284,7 @@ export class SourceCarriere extends SourceBase {
         };
       })
       .reverse();
+    this.manager.carriere = [...miennes.filter((x) => !x.enCours), ...anciennes];
     const comp = this.monClub && this.competition(this.monClub.comp);
     this.evenements = [
       ...(comp ? R.evenements(comp) : []),
@@ -632,17 +645,27 @@ export class SourceCarriere extends SourceBase {
       demission: bancs.refusDemission(m),
     };
   }
+  /** Espace professionnel : argent, réputation, compétences, agent, formations et parcours. */
+  get pro() {
+    return this.monde ? this.memo('pro', () => pro.lirePro(this.monde)) : null;
+  }
+  /** Dossiers d'emploi, du plus récent au plus ancien. */
+  get dossiers() {
+    return this.monde ? this.memo('dossiers', () => pro.lireEmplois(this.monde)) : [];
+  }
+  get comparaison() {
+    return this.monde ? this.memo('comparaison', () => pro.comparer(this.monde)) : [];
+  }
+  /** Ce que la direction pourrait penser d'une demande, avant de l'envoyer. Montants en euros. */
+  avisBudget(x) {
+    const r = budget.avis(this.monde, { ...x, ...enCentimes({ montant: x.montant, minimum: x.minimum ?? 0 }) });
+    return r && { ...r, limite: R.enEuros(r.limite) };
+  }
   lireParcours() {
     const { poste } = this.monde,
-      k = poste.contrat,
-      MOTIFS = {
-        licencie: 'Fin de contrat décidée par le club',
-        demission: 'Démission',
-        parti: 'Départ vers un autre club',
-        terme: 'Contrat arrivé à son terme',
-      };
+      k = poste.contrat;
     this.manager.contrats = k ? [{ ...k, salaire: R.enEuros(k.salaire) }] : [];
-    this.manager.postes = [...poste.historique].reverse().map((h) => ({ ...h, motif: MOTIFS[h.motif] }));
+    this.manager.postes = [...poste.historique].reverse().map((h) => ({ ...h, motif: pro.SORTIES[h.motif] }));
   }
   /** Entraîneurs passés par un club, intérim en cours et profils étudiés. */
   bancsDuClub(id) {
@@ -701,17 +724,22 @@ export class SourceCarriere extends SourceBase {
     return this.bilanSaison && this.date >= `${this.monde.annee + 1}-07-01` && this.monClub ? { type: 'saison' } : null;
   }
   /** Avance jusqu'au prochain événement utile : match, message important, date du calendrier ou journée terminée. */
-  async avancer(heure = true) {
+  async avancer(heure = true, longtemps = false) {
     const m = this.monde,
-      dates = new Set(this.evenements.map((e) => e.date)),
-      message = m.messages[0]?.id;
+      /* sans club, on peut filer jusqu'à la prochaine nouvelle ou la prochaine échéance */
+      loin = longtemps && !m.moi,
+      dates = new Set([
+        ...this.evenements.map((e) => e.date),
+        ...(this.pro?.echeances ?? []).filter((e) => e.date > m.date).map((e) => e.date),
+      ]),
+      connus = new Set(m.messages.map((x) => x.id));
     let matchs = 0;
     try {
       /* dernier jour du marché : une heure, puis une demi-heure à la fois */
       if (heure && !attentes(m).length && !m.matchDuJour && N.avancerHeure(m)) return { matchs, heure: m.heure };
       const h = m.moi ? m.horizon(m.moi) : null,
         /* les trois derniers jours du marché se jouent un par un ; marché fermé, on file au prochain fait utile */
-        max = h?.ouvert && h.jours <= 3 ? 1 : h && !h.ouvert ? JOURS_CALMES : JOURS_MAX;
+        max = loin ? JOURS_LIBRES : h?.ouvert && h.jours <= 3 ? 1 : h && !h.ouvert ? JOURS_CALMES : JOURS_MAX;
       for (let k = 0; k < max; k++) {
         const joues = m.jour();
         matchs += joues.length;
@@ -725,15 +753,8 @@ export class SourceCarriere extends SourceBase {
           break;
         }
         if (m.matchDuJour || dates.has(m.date)) break;
-        const nouveaux = m.messages.slice(
-          0,
-          Math.max(
-            0,
-            m.messages.findIndex((x) => x.id === message),
-          ),
-        );
-        if (nouveaux.some((x) => ['offre', 'blessure', 'club'].includes(x.type))) break;
-        if (!m.moi ? joues.length && jourSemaine(m.date) === 0 : this.journeeFinie(joues)) break;
+        if (m.messages.some((x) => !connus.has(x.id) && ['offre', 'blessure', 'club'].includes(x.type))) break;
+        if (!m.moi ? !loin && joues.length && jourSemaine(m.date) === 0 : this.journeeFinie(joues)) break;
         await PAUSE();
       }
     } finally {
@@ -756,6 +777,7 @@ export class SourceCarriere extends SourceBase {
     if (!this.monde) return NON_INTEGRE;
     const m = this.monde,
       j = m.joueurs.get(x.joueurId);
+    if (pro.connait(action)) return pro.refus(m, action, x);
     switch (action) {
       case 'tactique':
       case 'compo':
@@ -860,11 +882,18 @@ export class SourceCarriere extends SourceBase {
     const m = this.monde;
     if (action === 'avancer') {
       /* un second appel pendant l'avance attend le premier, sans avancer deux fois */
-      this.avance ??= this.avancer(!x.journee).finally(() => {
+      this.avance ??= this.avancer(!x.journee, Boolean(x.longtemps)).finally(() => {
         this.avance = null;
         this.garder();
       });
       return this.avance;
+    }
+    if (pro.connait(action)) {
+      const r = pro.agir(m, action, x);
+      if (action === 'signerPoste') this.changerDeBanc();
+      this.synchroniser();
+      this.garder();
+      return r;
     }
     let retour = null;
     switch (action) {
@@ -982,7 +1011,7 @@ export class SourceCarriere extends SourceBase {
         H.travailler(m, m.joueurs.get(x.joueurId), x);
         break;
       case 'postuler':
-        bancs.postuler(m, x.clubId);
+        bancs.postuler(m, x.clubId, { baisse: Boolean(x.baisse), publique: Boolean(x.publique) });
         break;
       case 'demissionner':
         bancs.demissionner(m);
@@ -1018,16 +1047,23 @@ export class SourceCarriere extends SourceBase {
     if (!x?.decision || x.decision.reponse) return;
     if (!x.decision.options.some((o) => o.id === reponse)) throw new Error('Cette réponse n’existe pas.');
     if (x.decision.poste && reponse === 'accepter') {
+      const non = x.decision.dossier && pro.refus(this.monde, 'signerPoste', { id: x.decision.dossier });
+      if (non) throw new Error(non);
       bancs.changerDeClub(this.monde, x.decision.poste);
-      Object.assign(this, { compo: null, planMatch: null });
-      this.installer();
+      this.changerDeBanc();
     }
+    if (x.decision.dossier && reponse === 'refuser') pro.agir(this.monde, 'declinerPoste', { id: x.decision.dossier });
     if (x.decision.presse) repondrePresse(this.monde, x, reponse);
     if (x.decision.suite) suites.repondre(this.monde, x.decision.suite, reponse);
     if (x.decision.reunion) bancs.repondreReunion(this.monde, reponse);
     if (x.decision.prolongation) bancs.repondreProlongation(this.monde, x, reponse);
     Object.assign(x, { lu: true });
     x.decision.reponse = reponse;
+  }
+  /** Nouveau club : rien de l'ancienne équipe ne reste ouvert. */
+  changerDeBanc() {
+    Object.assign(this, { compo: null, planMatch: null });
+    this.installer();
   }
   noterResultat({ id, cr }) {
     const m = this.match(id);

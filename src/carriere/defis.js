@@ -88,6 +88,10 @@ export function prendreClub(m, clubId) {
 export function lancerDefi(m, id, jour = () => m.jour()) {
   const d = defiDe(id);
   if (!d) throw new Error('Défi inconnu.');
+  /* l'histoire du manager commence avec le défi : rien ne se paie ni ne se propose avant */
+  const { carriere } = m;
+  m.carriere = null;
+  m.poste.libreDepuis = null;
   if (d.apres) {
     const l = m.saison.matchs.filter(
       (x) => x.comp[0] === 'L' && [x.dom, x.ext].includes(d.clubId) && [x.dom, x.ext].includes(d.apres),
@@ -97,6 +101,10 @@ export function lancerDefi(m, id, jour = () => m.jour()) {
       ecart = (x) => Math.abs(Date.parse(x.date) - Date.parse(milieu)),
       vise = l.sort((a, b) => ecart(a) - ecart(b))[0];
     while (!vise.score) jour();
+  }
+  if (carriere) {
+    carriere.compte.depuis = m.date;
+    m.carriere = carriere;
   }
   prendreClub(m, d.clubId);
   m.defi = { id, debut: m.date, annee: m.annee, statut: 'encours' };

@@ -2,6 +2,7 @@
  * Sauvegardes des carrières. Une carrière = une entrée. L'aperçu n'utilise jamais ce fichier.
  * Une sauvegarde illisible ou trop récente n'est ni modifiée ni effacée : elle est signalée.
  */
+import { calculerAge, lireDate } from '../../donnees/services/calculAge.js';
 import { stockage } from './stockage.js';
 
 export const FORMAT = 'fm509-carriere';
@@ -28,6 +29,14 @@ export function erreursManager(m) {
   if (nom.length < 2) e.nom = 'Indiquez un nom d’au moins 2 caractères.';
   else if (nom.length > 40) e.nom = 'Le nom ne peut pas dépasser 40 caractères.';
   if (!m?.nationalite) e.nationalite = 'Choisissez une nationalité.';
+  /* une date de naissance remplace l'âge déclaré ; les carrières d'avant n'en ont pas */
+  if (m?.naissance !== undefined) {
+    const age = lireDate(m.naissance)?.j ? calculerAge(m.naissance, DEBUT.date) : null;
+    if (age === null) e.naissance = 'Indiquez une date de naissance complète.';
+    else if (age < AGE_MIN) e.naissance = `Le manager doit avoir au moins ${AGE_MIN} ans au 1er juillet 2026.`;
+    else if (age > AGE_MAX) e.naissance = `L’âge ne peut pas dépasser ${AGE_MAX} ans.`;
+    return e;
+  }
   const age = Number(m?.age);
   if (!Number.isInteger(age)) e.age = 'Indiquez un âge en années entières.';
   else if (age < AGE_MIN) e.age = `Le manager doit avoir au moins ${AGE_MIN} ans.`;
@@ -72,7 +81,11 @@ export function creer({ manager, clubId = null, clubNom = null, defi = null }) {
     version: VERSION,
     id: nouvelId(),
     nom: `Carrière de ${manager.nom.trim()}`,
-    manager: { ...manager, nom: manager.nom.trim(), age: Number(manager.age) },
+    manager: {
+      ...manager,
+      nom: manager.nom.trim(),
+      age: manager.naissance ? calculerAge(manager.naissance, DEBUT.date) : Number(manager.age),
+    },
     clubId,
     clubNom,
     ...DEBUT,

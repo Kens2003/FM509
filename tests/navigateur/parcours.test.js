@@ -51,8 +51,30 @@ const aller = async (p, h) => {
   await p.evaluate((x) => (location.hash = x), h);
   await p.waitForFunction((x) => location.hash === x, h);
 };
+const identite = async (p, naissance = '1986-05-10') => {
+  await p.getByLabel('Prénom').fill('Alex');
+  await p.getByLabel('Nom', { exact: true }).fill('Test');
+  await p.getByLabel('Date de naissance').fill(naissance);
+};
+/** Sans club, avance de nouvelle en nouvelle jusqu'à voir cet élément sur la page Emplois. */
+async function jusqua(p, cible) {
+  for (let k = 0; k < 6 && !(await cible.count()); k++) {
+    const jour = await p.locator('.barre-date').getAttribute('datetime');
+    await p.getByRole('button', { name: /Avancer jusqu/ }).click();
+    await p.waitForFunction((x) => document.querySelector('.barre-date').getAttribute('datetime') !== x, jour);
+    await p.waitForTimeout(400);
+    const tard = p.locator('dialog[open]').getByRole('button', { name: 'Plus tard' });
+    if (await tard.count()) await tard.click();
+    await aller(p, '#/carriere/emplois');
+  }
+  await cible.waitFor();
+}
+/** Préférences posées avant l'ouverture du jeu. */
+const preferer = (x) => ({
+  content: `localStorage.setItem('fm509.preferences', ${JSON.stringify(JSON.stringify(x))})`,
+});
 const RUBRIQUES =
-  'quartier calendrier messagerie effectif formation tactique preparation transferts finances personnel competitions monde chiffres'.split(
+  'quartier calendrier messagerie effectif formation tactique preparation transferts finances personnel competitions monde chiffres emplois professionnel'.split(
     ' ',
   );
 
@@ -99,12 +121,11 @@ describe('parcours', { concurrency: 4 }, () => {
 
   test('carrière : âge refusé, création, renommage, export, import, suppression', () =>
     ouvrir('#/nouvelle', {}, async (p) => {
-      await p.getByRole('button', { name: 'Commencer sans club' }).click();
-      await p.getByLabel('Nom du manager').fill('Alex Test');
-      await p.getByLabel('Âge').fill('17');
+      await p.getByRole('button', { name: /Commencer sans club/ }).click();
+      await identite(p, '2009-07-02');
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByText('au moins 18 ans').waitFor();
-      await p.getByLabel('Âge').fill('18');
+      await p.getByLabel('Date de naissance').fill('2008-07-01');
       await p.getByRole('button', { name: 'Suivant' }).click();
       const creer = p.getByRole('button', { name: 'Commencer la carrière' });
       await creer.dblclick().catch(() => {});
@@ -147,11 +168,11 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.waitForFunction(() => document.querySelectorAll('.sauvegarde').length === 1);
     }));
 
-  test('aperçu : les treize rubriques, isolées des carrières', () =>
+  test('aperçu : les quinze rubriques, isolées des carrières', () =>
     ouvrir('#/apercu', {}, async (p) => {
       const liens = p.locator('.lateral nav a');
       await liens.first().waitFor();
-      assert.equal(await liens.count(), 13);
+      assert.equal(await liens.count(), 15);
       for (const [i, r] of RUBRIQUES.entries()) {
         await liens.nth(i).click();
         await p.waitForFunction((x) => location.hash === `#/apercu/${x}`, r);
@@ -369,8 +390,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
       await p.getByRole('button', { name: /^Continuer avec/ }).click();
-      await p.getByLabel('Nom du manager').fill('Alex Test');
-      await p.getByLabel('Âge').fill('40');
+      await identite(p);
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: 'Commencer la carrière' }).click();
       await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
@@ -402,8 +422,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
       await p.getByRole('button', { name: /^Continuer avec/ }).click();
-      await p.getByLabel('Nom du manager').fill('Alex Test');
-      await p.getByLabel('Âge').fill('40');
+      await identite(p);
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: 'Commencer la carrière' }).click();
       await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
@@ -456,8 +475,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
       await p.getByRole('button', { name: /^Continuer avec/ }).click();
-      await p.getByLabel('Nom du manager').fill('Alex Test');
-      await p.getByLabel('Âge').fill('40');
+      await identite(p);
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: 'Commencer la carrière' }).click();
       await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
@@ -617,6 +635,123 @@ describe('parcours', { concurrency: 4 }, () => {
       assert.equal(await p.locator('.sauvegarde').count(), 1);
     }));
 
+  test(
+    'carrière du manager : création complète, entretien, négociation, signature, rechargement',
+    { timeout: 120000 },
+    () =>
+      ouvrir('#/nouvelle', { viewport: { width: 1366, height: 768 } }, async (p) => {
+        p.setDefaultTimeout(20000);
+        await p.getByRole('button', { name: /Commencer sans club/ }).click();
+        await p.getByLabel('Prénom').fill('Jerry');
+        await p.getByLabel('Nom', { exact: true }).fill('Compère');
+        await p.getByLabel('Date de naissance').fill('1990-03-12');
+        await p.getByLabel('Ville de naissance').fill('Jacmel');
+        await p.getByLabel('Pays de naissance').selectOption({ label: 'Haïti' });
+        await p.getByLabel('Nationalité').selectOption({ label: 'Haïti' });
+        await p.getByLabel('Anglais').selectOption({ label: 'Courant' });
+        await p.getByLabel('Créole haïtien').selectOption({ label: 'Maternelle' });
+        await p.getByLabel('Philosophie').selectOption('offensive');
+        await p.locator('.carte-manager', { hasText: 'Intégration rapide : France, Angleterre' }).waitFor();
+        await p.getByRole('button', { name: 'Suivant' }).click();
+        await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+        await p.getByRole('heading', { level: 1, name: 'Jerry Compère' }).waitFor();
+        await aller(p, '#/carriere/professionnel?onglet=parcours');
+        await p.locator('.fiche', { hasText: '12 mars 1990, Jacmel' }).waitFor();
+
+        /* six semaines au plus avant un premier rendez-vous */
+        await aller(p, '#/carriere/emplois');
+        const dossier = p.locator('.dossiers a').first();
+        await jusqua(p, dossier);
+        await dossier.click();
+        await p.getByText('Entretien à passer').waitFor();
+        const terminer = p.getByRole('button', { name: /^Terminer l’entretien/ });
+        assert.equal(await terminer.isDisabled(), true, 'il reste des questions');
+        for (const v of ['maintien', 'un', 'effectif', 'equilibre', 'culture'])
+          await p.locator(`.dire input[value=${v}]`).check();
+        /* recharger au milieu ne perd aucune réponse */
+        await p.waitForTimeout(400);
+        await p.reload();
+        await p.locator('.dire input[value=garder]').check();
+        assert.equal(await p.locator('.dire input:checked').count(), 6);
+        await terminer.click();
+        await p.getByRole('heading', { name: 'Le club réfléchit' }).waitFor();
+
+        await aller(p, '#/carriere/emplois');
+        const offre = p.locator('.dossiers a', { hasText: 'Proposition reçue' }).first();
+        await jusqua(p, offre);
+        await offre.click();
+        const salaire = p.locator('[name=salaire]'),
+          avant = Number(await salaire.inputValue());
+        await salaire.fill(String(avant + 1000));
+        await p.getByRole('button', { name: 'Proposer ces conditions' }).click();
+        await p.locator('.carte', { hasText: 'Discussions' }).locator('.puce').first().waitFor();
+        await p.getByRole('button', { name: 'Signer', exact: true }).click();
+        await p.locator('dialog').getByRole('button', { name: 'Signer' }).click();
+        await p.waitForFunction(() => location.hash === '#/carriere/quartier');
+        await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
+        await p.reload();
+        await aller(p, '#/carriere/professionnel?onglet=parcours');
+        await p.locator('.clubs-diriges .puce', { hasText: 'En poste' }).waitFor();
+        assert.equal(await p.locator('.clubs-diriges > li').count(), 1);
+        await aller(p, '#/carriere/professionnel');
+        const texte = await p.locator('#page').innerText();
+        assert.match(texte, /Prélèvements \(30 %/);
+        assert.doesNotMatch(texte, /undefined|NaN|\[object/);
+      }),
+  );
+
+  test('carrière du manager : formation payée une fois, demande de moyens, démission', { timeout: 120000 }, () =>
+    ouvrir('#/nouvelle', {}, async (p) => {
+      p.setDefaultTimeout(20000);
+      await p.getByRole('button', { name: /Un club modeste/ }).click();
+      const continuer = p.getByRole('button', { name: /^Continuer avec|^Suivant/ });
+      if (!(await p.getByLabel('Prénom').isVisible())) await continuer.click();
+      await identite(p);
+      await p.locator('.profil', { hasText: 'Manager confirmé' }).click();
+      await p.getByRole('button', { name: 'Suivant' }).click();
+      await p.getByRole('button', { name: 'Commencer la carrière' }).click();
+      await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
+      await p.locator('dialog[open]').waitFor({ state: 'detached' });
+
+      await aller(p, '#/carriere/professionnel?onglet=situation');
+      const solde = async () => {
+        await aller(p, '#/carriere/professionnel?onglet=situation');
+        const t = await p.locator('.chiffre', { hasText: 'Solde personnel' }).locator('strong').innerText();
+        return Number(t.replace(/[^\d,-]/g, '').replace(',', '.'));
+      };
+      const depart = await solde();
+      await aller(p, '#/carriere/professionnel?onglet=formations');
+      await p.getByRole('button', { name: 'Payer : Module tactique' }).dblclick();
+      const oui = p.locator('dialog[open]').getByRole('button').last();
+      if (await oui.isVisible().catch(() => false)) await oui.dblclick().catch(() => {});
+      await p.waitForTimeout(400);
+      assert.equal(await solde(), depart - 5000, 'un double clic ne paie qu’une fois');
+
+      await aller(p, '#/carriere/finances?onglet=direction');
+      await p.getByRole('button', { name: 'Préparer une demande' }).click();
+      const d = p.locator('dialog[open]');
+      await d.getByLabel('Montant demandé').fill('300000000');
+      await d.getByText('hors de portée').waitFor();
+      await d.getByLabel('Montant demandé').fill('300000');
+      await d.getByText('hors de portée').waitFor({ state: 'detached' });
+      await d.getByRole('button', { name: 'Envoyer la demande' }).click();
+      await d.waitFor({ state: 'detached' });
+
+      await aller(p, '#/carriere/emplois');
+      assert.equal(await p.getByRole('button', { name: /Avancer jusqu/ }).count(), 0, 'réservé au manager libre');
+
+      /* démissionner : le mandat reste dans le parcours, la vie sans club commence */
+      await aller(p, '#/carriere/manager?onglet=direction');
+      await p.getByRole('button', { name: 'Démissionner' }).click();
+      await p.locator('dialog[open]').getByRole('button', { name: 'Démissionner' }).click();
+      await p.waitForFunction(() => location.hash === '#/carriere/quartier');
+      await aller(p, '#/carriere/emplois');
+      await p.getByRole('button', { name: /Avancer jusqu/ }).waitFor();
+      await aller(p, '#/carriere/professionnel?onglet=parcours');
+      await p.locator('.clubs-diriges .puce', { hasText: 'Démission' }).waitFor();
+    }),
+  );
+
   test('premier jour : club choisi, briefing, tutoriel repris après rechargement, tactique rendue', () =>
     ouvrir('#/nouvelle', {}, async (p) => {
       p.setDefaultTimeout(20000);
@@ -627,8 +762,7 @@ describe('parcours', { concurrency: 4 }, () => {
       assert.equal(await club.getAttribute('aria-pressed'), 'true');
       await p.getByText('Club sélectionné').first().waitFor();
       await p.getByRole('button', { name: /^Continuer avec Paris/ }).click();
-      await p.getByLabel('Nom du manager').fill('Alex Test');
-      await p.getByLabel('Âge').fill('40');
+      await identite(p);
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: 'Commencer la carrière' }).click();
       const d = p.locator('dialog[open]');
@@ -677,8 +811,7 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: /Paris Saint-Germain/ }).click();
       await p.getByRole('button', { name: /^Continuer avec/ }).click();
-      await p.getByLabel('Nom du manager').fill('Alex Test');
-      await p.getByLabel('Âge').fill('40');
+      await identite(p);
       await p.getByRole('button', { name: 'Suivant' }).click();
       await p.getByRole('button', { name: 'Commencer la carrière' }).click();
       await p.getByRole('button', { name: 'Sauter le tutoriel' }).click();
@@ -1069,14 +1202,23 @@ describe('parcours', { concurrency: 4 }, () => {
       await p.getByRole('heading', { name: 'Continuer une carrière' }).waitFor();
     }));
 
-  test('contraste, noms accessibles et débordements, en ordinateur et en mobile', async () => {
-    for (const mobile of [false, true])
-      await ouvrir('#/menu', { mobile }, async (p) => {
+  test('contraste, noms accessibles et débordements, en ordinateur, en mobile et en thème sombre', async () => {
+    for (const [mobile, theme] of [
+      [false, 'clair'],
+      [true, 'clair'],
+      [false, 'sombre'],
+    ])
+      await ouvrir('#/menu', { mobile, prefs: preferer({ theme }) }, async (p) => {
+        assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), theme);
         for (const r of ['menu', 'nouvelle', 'parametres', ...RUBRIQUES.map((x) => `apercu/${x}`), 'apercu/etats']) {
           await aller(p, `#/${r}`);
           await p.locator('h1').first().waitFor();
           const x = await p.evaluate(controler);
-          assert.deepEqual(x, { contraste: [], sansNom: [], largeur: 0 }, `${r}${mobile ? ' (mobile)' : ''}`);
+          assert.deepEqual(
+            x,
+            { contraste: [], sansNom: [], largeur: 0 },
+            `${r}${mobile ? ' (mobile)' : ''} (${theme})`,
+          );
         }
       });
   });

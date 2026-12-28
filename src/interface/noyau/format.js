@@ -17,7 +17,20 @@ export const MOIS = [
   'décembre',
 ];
 /** Abréviations d'usage, trop irrégulières pour être coupées au même endroit. */
-const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+export const MOIS_COURTS = [
+  'janv.',
+  'févr.',
+  'mars',
+  'avr.',
+  'mai',
+  'juin',
+  'juil.',
+  'août',
+  'sept.',
+  'oct.',
+  'nov.',
+  'déc.',
+];
 export const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 export const ABSENT = 'Non disponible';
 
@@ -88,3 +101,6 @@ export const cle = (t) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
+/** Argent personnel : au centime près, jamais arrondi au millier. */
+export const argent = (v) =>
+  v === null || v === undefined ? ABSENT : `${nombre(v, Number.isInteger(v) ? 0 : 2)}\u00a0€`;

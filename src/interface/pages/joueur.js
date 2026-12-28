@@ -60,7 +60,7 @@ export function joueur(ctx) {
     offre = s.refus('offre', { joueurId: j.id }),
     vu = s.observation?.(j.id),
     enPretAilleurs = Boolean(j.enPret && j.proprietaireId === s.clubId && s.clubId);
-  const actions = h`${bouton('Comparer', { href: lien('comparer/' + j.id), icone: 'faCodeCompare' })}${mien ? (j.jeune ? '' : bouton(j.surListe ? 'Retirer de la liste' : 'Liste des transferts', { action: 'listeTransferts', id: j.id, icone: 'faTag', raison: s.refus('liste', { joueurId: j.id }) })) : bouton('Faire une offre', { href: lien('proposer/' + j.id), icone: 'faHandshake', genre: 'fort', raison: offre })}${!mien && s.mandats ? bouton('Confier au directeur sportif', { action: 'confier', icone: 'faBriefcase', raison: s.refus('mandat', { joueurId: j.id }) }) : ''}${mien && s.formation ? (j.jeune ? bouton(j.ecarte ? 'Le réintégrer' : 'L’appeler dans le groupe', { action: 'reintegrer', icone: 'faRotateLeft', genre: 'fort', raison: s.refus('revenirPro', { joueurId: j.id }) }) : bouton('Envoyer avec les jeunes', { action: 'ecarter', icone: 'faSeedling', raison: s.refus('envoyerJeunes', { joueurId: j.id }) })) : ''}${vu ? bouton(vu.suivi ? 'Ne plus suivre' : 'Suivre', { action: 'suivre', id: j.id, icone: 'faBinoculars', raison: vu.suivi ? null : s.refus('suivre', { joueurId: j.id }) }) : ''}${mien && !j.jeune && s.destinations ? bouton('Prêter', { action: 'preter', id: j.id, icone: 'faPlane', raison: s.refus('pret', { joueurId: j.id }) }) : ''}${enPretAilleurs ? bouton('Rappeler de prêt', { action: 'rappeler', id: j.id, icone: 'faRotateLeft', raison: s.refus('rappel', { joueurId: j.id }) }) : ''}${menuJoueur(j)}`;
+  const actions = h`${bouton('Comparer', { href: lien('comparer/' + j.id), icone: 'faCodeCompare' })}${mien ? (j.jeune ? '' : bouton(j.surListe ? 'Retirer de la liste' : 'Liste des transferts', { action: 'listeTransferts', id: j.id, icone: 'faTag', raison: s.refus('liste', { joueurId: j.id }) })) : bouton('Faire une offre', { href: lien('proposer/' + j.id), icone: 'faHandshake', genre: 'fort', raison: offre })}${!mien && s.mandats ? bouton('Confier au directeur sportif', { action: 'confier', icone: 'faBriefcase', raison: s.refus('mandat', { joueurId: j.id }) }) : ''}${mien && s.formation ? (j.jeune ? bouton(j.ecarte ? 'Le réintégrer' : 'L’appeler dans le groupe', { action: 'reintegrer', icone: 'faRotateLeft', genre: 'fort', raison: s.refus('revenirPro', { joueurId: j.id }) }) : bouton('Envoyer avec les jeunes', { action: 'ecarter', icone: 'faSeedling', raison: s.refus('envoyerJeunes', { joueurId: j.id }) })) : ''}${vu ? bouton(vu.suivi ? 'Ne plus suivre' : 'Suivre', { action: 'suivre', id: j.id, icone: 'faBinoculars', raison: vu.suivi ? null : s.refus('suivre', { joueurId: j.id }) }) : ''}${s.pro && !s.monClub ? bouton(s.pro.libre.carnet.some((x) => x.id === j.id) ? 'Retirer du carnet' : 'Noter dans mon carnet', { action: 'carnet', icone: 'faClipboardList', raison: s.refus('carnet', { joueurId: j.id }) }) : ''}${mien && !j.jeune && s.destinations ? bouton('Prêter', { action: 'preter', id: j.id, icone: 'faPlane', raison: s.refus('pret', { joueurId: j.id }) }) : ''}${enPretAilleurs ? bouton('Rappeler de prêt', { action: 'rappeler', id: j.id, icone: 'faRotateLeft', raison: s.refus('rappel', { joueurId: j.id }) }) : ''}${menuJoueur(j)}`;
   return {
     titre: j.nom,
     fil: mien
@@ -76,6 +76,10 @@ export function joueur(ctx) {
     }</header>`,
     corps: h`${onglets(ONGLETS, o)}${panneau(VUES[o](ctx, s, j, c, mien), o)}`,
     actions: {
+      carnet: async () => {
+        await ctx.agir('carnet', { joueurId: j.id });
+        ctx.redessiner();
+      },
       suivre: async () => {
         await ctx.agir('suivre', { joueurId: j.id });
         ctx.avis(s.observation(j.id).suivi ? 'Nos recruteurs vont observer ses matchs' : 'Suivi arrêté');

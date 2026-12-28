@@ -65,6 +65,19 @@ export class Source {
   match(id) {
     return this.chercher('matchs', id);
   }
+  /** Espace professionnel du manager et dossiers d'emploi : absents tant que la source ne les fournit pas. */
+  get pro() {
+    return null;
+  }
+  get dossiers() {
+    return [];
+  }
+  get comparaison() {
+    return [];
+  }
+  avisBudget() {
+    return null;
+  }
   get monClub() {
     return this.club(this.clubId);
   }

@@ -9,6 +9,7 @@ import { joursEntre } from '../donnees/services/calculAge.js';
 import { plafondAutorise } from './budgets.js';
 import { disponible } from './finances.js';
 import { ageDe } from './joueurs.js';
+import { ecart } from './manager/personne.js';
 import { effet } from './personnel.js';
 import { avisDuJoueur, besoins, prixDemande, salaireAttendu, statutPour } from './marche.js';
 
@@ -47,7 +48,7 @@ export function renseignement(m, j) {
   /* un joueur libre ou à vendre fait connaître sa position */
   if (!vus && (!j.clubId || j.liste)) vus = 1;
   /* de meilleurs recruteurs complètent un dossier en moins de matchs */
-  const vitesse = 1 + (effet(m, 'recrutement') + effet(m, 'recruteur')) * 1.5;
+  const vitesse = 1 + (effet(m, 'recrutement') + effet(m, 'recruteur')) * 1.5 + ecart(m, 'recrutement') * 0.3;
   return { suivi: Boolean(debut), vus, niveau: PALIERS.filter((n) => (n === 1 ? vus : vus * vitesse) >= n).length };
 }
 /** Estimation du prix demandé, [bas, haut] en centimes. Les intervalles s'emboîtent quand le suivi avance. */
