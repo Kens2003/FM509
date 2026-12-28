@@ -1,0 +1,11 @@
+# Deux blocages du calendrier en fin de saison
+
+- Date et heure UTC — 28 décembre 2026 à 19 h 56 min 8 s (heure du commit). Rapport rédigé après coup le 28 décembre 2026, car la règle n’existait pas encore.
+- Responsable humain — Jerry.
+- Contributions et outils — Jerry a commandé la V1 et choisi l’envoi direct sur `main`. Claude Code a écrit le code, les tests et le bilan.
+- Mission ou version — Carrière du manager V1, commit `4bc18bb`. Premier de cinq commits ; suite : [thème sombre](20261228-195609Z-jerry-theme-sombre.md), [contrôle de vingt saisons](20261228-195609Z-jerry-controle-vingt-saisons.md), [carrière du manager](20261228-195609Z-jerry-carriere-manager-v1.md), [documentation](20261228-195609Z-jerry-carriere-manager-documentation.md).
+- Objectif et résultat — Deux situations arrêtaient la partie pour de bon. Le tirage européen échouait quand un pays avait trop de clubs ; il accepte maintenant, en dernier recours, deux clubs du même pays. Une finale de notre club, seul match du jour, ne désignait aucun vainqueur ; elle en donne un. Le joueur peut finir sa saison.
+- Fichiers touchés — `src/competitions/tirage.js` (400 essais de secours sans la règle du pays), `src/carriere/monde.js` (les tirages se font aussi quand notre match était le seul du jour), `tests/realisme.test.js` (vingt clubs d’un même pays). Aucun fichier partagé.
+- Vérifications — Les cinq commits de la V1 ont été contrôlés et envoyés ensemble, pas un par un : [vérification GitHub](https://github.com/Kens2003/FM509/actions/runs/52373677054) réussie sur le dernier (format, 294 tests sur 294, build). Les deux tests ont été rejoués le 28 décembre 2026 en remettant l’ancien code : ils échouent bien sans la correction. Vingt saisons ont été jouées sans blocage, avec une seule graine.
+- À tester — `node --test --test-name-pattern="Europe : tirage|notre finale" tests/realisme.test.js tests/manager-emplois.test.js` : aucun échec.
+- Pour l’autre membre — Le test de la finale se trouve dans `tests/manager-emplois.test.js`, ajouté par le commit de la [carrière du manager](20261228-195609Z-jerry-carriere-manager-v1.md). Le format des sauvegardes ne change pas. La règle « jamais deux clubs du même pays » a donc une exception, notée dans [saison.md](../saison.md).
