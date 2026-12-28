@@ -642,9 +642,10 @@ export class Monde {
     if (this.matchDuJour) throw new Error('Un match vous attend aujourd’hui.');
     const joues = this.saison.aJouer(this.date);
     for (const m of joues) this.simuler(m);
-    if (joues.length || !this.saison.autres.length) this.tirages();
-    ouvrirPhase(this);
+    /* notre propre match est déjà joué et n'est pas dans `joues` : une finale seule ce jour-là doit donner un vainqueur */
     const duJour = this.saison.parDate.get(this.date) ?? [];
+    if (duJour.length || !this.saison.autres.length) this.tirages();
+    ouvrirPhase(this);
     this.date = ajouterJours(this.date, 1);
     if (this.desordre) this.reindexer();
     for (const j of this.joueurs.values()) J.repos(j, this.date);

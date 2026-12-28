@@ -227,6 +227,14 @@ test('Europe : tirage possible même avec un pays très représenté, et primes 
     for (const x of ch) assert.ok(ch.filter((y) => y.pays === x.pays).length <= 3);
   }
   for (let g = 0; g < 4; g++) assert.ok(tirerPhase(chapeaux, 2, generateur(g)));
+  /* vingt clubs d'un pays : aucun tirage sans derby national, la saison continue quand même */
+  const trop = composerChapeaux(
+      clubs.map((c, i) => ({ ...c, pays: i < 20 ? 'ENG' : c.pays })),
+      9,
+    ),
+    paires = tirerPhase(trop, 2, generateur(1));
+  assert.equal(new Set(paires.map(([a, b]) => [a.id, b.id].sort().join())).size, 144);
+  for (const c of clubs) assert.equal(paires.filter((p) => p.some((x) => x.id === c.id)).length, 8);
   assert.ok(primeDuRang('UCL', 1) > primeDuRang('UCL', 20));
   assert.ok(PRIMES_UEFA.UCL.titre > PRIMES_UEFA.UECL.titre);
 });

@@ -4,11 +4,13 @@
  * Phase de ligue, règlement UEFA 2026/27 : 36 clubs. Avec quatre chapeaux de neuf (Ligue des champions, Ligue Europa),
  * chacun rencontre deux clubs de chaque chapeau, un chez lui et un à l'extérieur : 8 matchs, 144 au total. Avec six
  * chapeaux de six (Ligue Conférence), un club par chapeau : 6 matchs, 108 au total, dont trois à domicile. Jamais deux
- * clubs du même pays, et au plus deux adversaires d'un même pays.
+ * clubs du même pays, et au plus deux adversaires d'un même pays, sauf si aucun tirage ne le permet.
  */
 import { melanger } from '../saison/calendrier.js';
 
-const ESSAIS = 4000;
+const ESSAIS = 4000,
+  /* derniers essais : deux clubs d'un même pays peuvent se rencontrer, plutôt que de bloquer la saison */
+  SECOURS = 400;
 
 /** Permutation au hasard de b, sans paire interdite : p[i] = rang dans b de l'adversaire de a[i]. */
 function apparier(a, b, permis, R) {
@@ -57,7 +59,7 @@ export function composerChapeaux(clubs, taille) {
 /** `chapeaux` : listes de { id, pays }. `parChapeau` : 2 (aller chez l'un, réception de l'autre) ou 1. */
 export function tirerPhase(chapeaux, parChapeau, R) {
   const clubs = chapeaux.flat();
-  for (let essai = 0; essai < ESSAIS; essai++) {
+  for (let essai = 0; essai < ESSAIS + SECOURS; essai++) {
     const adversaires = new Map(clubs.map((c) => [c.id, new Set()])),
       parPays = new Map(clubs.map((c) => [c.id, {}])),
       paires = [],
@@ -65,7 +67,7 @@ export function tirerPhase(chapeaux, parChapeau, R) {
       max = essai < ESSAIS * 0.75 ? 2 : essai < ESSAIS * 0.9 ? 3 : 8;
     const permis = (x, y) =>
       x.id !== y.id &&
-      x.pays !== y.pays &&
+      (essai >= ESSAIS || x.pays !== y.pays) &&
       !adversaires.get(x.id).has(y.id) &&
       (parPays.get(x.id)[y.pays] ?? 0) < max &&
       (parPays.get(y.id)[x.pays] ?? 0) < max;
