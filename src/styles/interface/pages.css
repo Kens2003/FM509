@@ -90,7 +90,7 @@
   padding: 6px 12px;
   border: 1px solid var(--bord);
   border-radius: 8px;
-  background: #fff;
+  background: var(--blanc);
   font-size: 0.8rem;
 }
 .tj-moyennes abbr {
@@ -444,6 +444,7 @@
   height: 26px;
   border-radius: 8px;
   background: var(--orange);
+  color: var(--sur-orange);
   font-weight: 780;
 }
 .cal-match {
@@ -566,7 +567,7 @@ a.evt:hover {
   padding: 5px 0;
   border: 1px solid var(--bord);
   border-radius: var(--r2);
-  background: #fff;
+  background: var(--blanc);
   text-align: center;
   font-size: 0.72rem;
   line-height: 1.15;
@@ -577,6 +578,7 @@ a.evt:hover {
 }
 .chrono .auj time {
   background: var(--orange);
+  color: var(--sur-orange);
   border-color: transparent;
 }
 .chrono .evt {
@@ -597,7 +599,7 @@ a.evt:hover {
   padding: 8px 14px;
   border: 1px solid var(--bord);
   border-radius: var(--r2);
-  background: #fff;
+  background: var(--blanc);
   transition: box-shadow var(--vite);
 }
 .chrono-match:hover {
@@ -843,7 +845,7 @@ a.evt:hover {
 .cmp-ligne u {
   width: var(--v);
   border-radius: 4px;
-  background: #4a4640;
+  background: var(--encre);
 }
 .cmp-ligne i.g u {
   background: var(--orange);
@@ -900,7 +902,7 @@ a.evt:hover {
   width: 12px;
   height: 5px;
   border-radius: 2px;
-  background: #ddd9d3;
+  background: var(--rail);
 }
 .intensite .plein {
   background: var(--orange);
@@ -920,7 +922,7 @@ a.evt:hover {
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--c) 20%, #fff);
+  background: color-mix(in srgb, var(--c) 20%, var(--blanc));
 }
 .groupes-court b {
   margin-left: auto;
@@ -1039,7 +1041,7 @@ a.evt:hover {
   margin-bottom: var(--e4);
   padding: 22px;
   border-radius: 18px;
-  background: linear-gradient(180deg, var(--orange-doux), #fff);
+  background: linear-gradient(180deg, var(--orange-doux), var(--blanc));
   border: 1px solid var(--bord);
   overflow: hidden;
   text-align: center;
@@ -1244,7 +1246,7 @@ a.evt:hover {
   margin: 5px 0;
   border: 1px solid var(--bord);
   border-radius: var(--r2);
-  background: #fff;
+  background: var(--blanc);
 }
 a.affrontement:hover {
   box-shadow: var(--o2);
@@ -1332,7 +1334,7 @@ a.affrontement:hover {
   text-align: center;
 }
 .titre-gagne.nous {
-  background: linear-gradient(180deg, var(--orange-doux), #fff);
+  background: linear-gradient(180deg, var(--orange-doux), var(--blanc));
   border-color: var(--orange);
 }
 .titre-gagne:hover .trophee {
@@ -1482,7 +1484,7 @@ a.affrontement:hover {
   flex: 1 0 170px;
 }
 .vedettes {
-  background: linear-gradient(100deg, #fff 40%, var(--orange-doux));
+  background: linear-gradient(100deg, var(--blanc) 40%, var(--orange-doux));
 }
 .vedettes .chiffre {
   padding: 20px 24px;
@@ -1601,10 +1603,10 @@ a.affrontement:hover {
 }
 .jour-match .btn.fort:not(:disabled) {
   background: var(--noir);
-  color: #fff;
+  color: var(--blanc);
 }
 .jour-match .btn.discret:not(:disabled) {
-  background: rgb(255 255 255 / 90%);
+  background: rgb(var(--blanc-rvb) / 90%);
 }
 .entree .jm-dom {
   animation: arrive-g 420ms var(--elan);
@@ -1754,7 +1756,7 @@ a.affrontement:hover {
   margin-bottom: 20px;
   padding: 26px 24px;
   border-radius: 22px;
-  background: linear-gradient(180deg, var(--orange-doux), #fff 75%);
+  background: linear-gradient(180deg, var(--orange-doux), var(--blanc) 75%);
   border: 1px solid var(--bord);
   overflow: hidden;
 }
@@ -1891,7 +1893,7 @@ a.affrontement:hover {
   gap: 4px;
   margin-bottom: 4px;
   padding: 8px 0;
-  background: #fff;
+  background: var(--blanc);
   overflow-x: auto;
 }
 .ancres button {
@@ -1925,7 +1927,7 @@ section[id] {
   overflow: hidden;
 }
 .fete {
-  background: radial-gradient(circle at 50% 35%, var(--orange-moyen), #fff 62%);
+  background: radial-gradient(circle at 50% 35%, var(--orange-moyen), var(--blanc) 62%);
 }
 .sobre {
   background: var(--pale);
@@ -1975,7 +1977,7 @@ section[id] {
   }
 }
 .nouvelle-saison {
-  background: linear-gradient(180deg, var(--orange-doux), #fff);
+  background: linear-gradient(180deg, var(--orange-doux), var(--blanc));
 }
 .nouvelle-saison > * {
   position: relative;
@@ -2419,7 +2421,7 @@ section[id] {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--trait, #d9d9d9);
+  background: var(--trait, var(--rail));
 }
 .trait-force i.plein {
   background: var(--orange);

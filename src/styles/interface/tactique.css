@@ -72,7 +72,7 @@
   white-space: nowrap;
   padding: 1px 7px;
   border-radius: 6px;
-  background: #fff;
+  background: var(--blanc);
   color: var(--noir);
   font-size: var(--t-petit);
   font-weight: 680;
@@ -89,6 +89,7 @@
 }
 .pion.choisi b {
   background: var(--orange);
+  color: var(--sur-orange);
 }
 .pion.choisi .maillot {
   scale: 1.12;
@@ -101,6 +102,7 @@
 }
 .pion.visee b {
   background: var(--orange);
+  color: var(--sur-orange);
 }
 .pion.origine {
   opacity: 0.35;
@@ -132,11 +134,11 @@
   height: 21px;
   border-radius: 7px;
   background: var(--orange);
-  color: var(--noir);
+  color: var(--sur-orange);
   font-size: 0.7rem;
 }
 .signal.grave {
-  background: var(--rouge);
+  background: var(--rouge-plein);
   color: #fff;
 }
 .place {
@@ -158,7 +160,7 @@
 }
 .place.libre:is(:hover, .visee) {
   background: var(--orange);
-  color: var(--noir);
+  color: var(--sur-orange);
   scale: 1.08;
 }
 .selection {
@@ -199,7 +201,7 @@
   padding: 3px 10px;
   border-radius: 8px;
   background: var(--noir);
-  color: #fff;
+  color: var(--blanc);
   font-size: var(--t-petit);
   white-space: nowrap;
 }
@@ -305,12 +307,12 @@ input[type='range'] {
 input[type='range']::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--orange) var(--v), #ddd9d3 var(--v));
+  background: linear-gradient(90deg, var(--orange) var(--v), var(--rail) var(--v));
 }
 input[type='range']::-moz-range-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--orange) var(--v), #ddd9d3 var(--v));
+  background: linear-gradient(90deg, var(--orange) var(--v), var(--rail) var(--v));
 }
 input[type='range']::-webkit-slider-thumb {
   appearance: none;
@@ -318,14 +320,14 @@ input[type='range']::-webkit-slider-thumb {
   height: 24px;
   margin-top: -9px;
   border-radius: 8px;
-  background: #fff;
+  background: var(--blanc);
   border: 2px solid var(--noir);
 }
 input[type='range']::-moz-range-thumb {
   width: 20px;
   height: 20px;
   border-radius: 8px;
-  background: #fff;
+  background: var(--blanc);
   border: 2px solid var(--noir);
 }
 .tireurs {
@@ -512,7 +514,7 @@ input[type='range']::-moz-range-thumb {
   white-space: nowrap;
 }
 .energie.moyenne {
-  color: #8a5a00;
+  color: var(--ambre-texte);
 }
 .energie.basse {
   color: var(--rouge);
@@ -572,7 +574,7 @@ input[type='range']::-moz-range-thumb {
   translate: -50% -50%;
   border: 3px solid var(--noir);
   border-radius: 50%;
-  background: #fff;
+  background: var(--blanc);
   cursor: grab;
   touch-action: none;
 }
@@ -727,7 +729,7 @@ input[type='range']::-moz-range-thumb {
 }
 .phases [aria-pressed='true'] i {
   background: var(--orange);
-  color: var(--noir);
+  color: var(--sur-orange);
 }
 .mesures {
   display: grid;

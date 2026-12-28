@@ -2,6 +2,8 @@
 :root {
   color-scheme: light;
   --blanc: #ffffff;
+  --blanc-rvb: 255 255 255;
+  --pale-rvb: 248 247 245;
   --pale: #f8f7f5;
   --pale-2: #f1efec;
   --bord: #e5e2dd;
@@ -12,12 +14,25 @@
   --orange-texte: #c23000;
   --orange-doux: #fff1eb;
   --orange-moyen: #ffd2c2;
+  --orange-voile: #fff8f5;
+  /* texte posé sur un aplat orange : le même dans les deux thèmes */
+  --sur-orange: #111111;
+  --texte-3: #6f6a63;
+  --eteint: #b9b4ac;
+  --rail: #d5d0c9;
+  --voile: #e9e6e1;
+  --encre: #4a4640;
   /* Données fonctionnelles seulement */
   --vert: #1a7f45;
+  --vert-plein: #1a7f45;
+  --vert-texte: #12613a;
   --vert-doux: #e6f4ec;
   --rouge: #c2212b;
+  --rouge-plein: #c2212b;
+  --rouge-texte: #9d1620;
   --rouge-doux: #fcebec;
   --ambre: #945600;
+  --ambre-texte: #7a4700;
   --ambre-doux: #fdf1dd;
   --n1: #d3222a;
   --n2: #ee6a1f;
@@ -45,7 +60,7 @@
   --vite: 150ms;
   --moyen: 240ms;
   --elan: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --focus: 0 0 0 2px #fff, 0 0 0 4px #111;
+  --focus: 0 0 0 2px var(--blanc), 0 0 0 4px var(--noir);
   --lateral: 244px;
   --ligne: 10px;
   font-size: 100%;
@@ -61,12 +76,54 @@
   --e4: 12px;
   --e5: 16px;
 }
+/* Thème sombre : mêmes jetons, autres valeurs. Le terrain, les maillots et les écussons gardent leurs couleurs. */
+[data-theme='sombre'] {
+  color-scheme: dark;
+  --blanc: #171614;
+  --blanc-rvb: 23 22 20;
+  --pale-rvb: 32 31 28;
+  --pale: #201f1c;
+  --pale-2: #2a2825;
+  --bord: #37342f;
+  --bord-fort: #57524a;
+  --noir: #f5f3ef;
+  --texte-2: #b8b2a8;
+  --texte-3: #a29c92;
+  --eteint: #6b665d;
+  --rail: #45413b;
+  --voile: #2a2825;
+  --encre: #c9c3b9;
+  --orange: #ff5a22;
+  --orange-texte: #ff9068;
+  --orange-doux: #3a1f14;
+  --orange-moyen: #5c2b18;
+  --orange-voile: #2a1b14;
+  --vert: #3fb573;
+  --vert-texte: #7fd8a6;
+  --vert-doux: #15301f;
+  --rouge: #ff7b80;
+  --rouge-texte: #ffa3a6;
+  --rouge-doux: #3d191b;
+  --ambre: #e0a040;
+  --ambre-texte: #f2c078;
+  --ambre-doux: #36270f;
+  --o1: 0 1px 2px rgb(0 0 0 / 40%);
+  --o2: 0 2px 4px rgb(0 0 0 / 40%), 0 12px 28px rgb(0 0 0 / 45%);
+  --o3: 0 8px 20px rgb(0 0 0 / 50%), 0 28px 70px rgb(0 0 0 / 60%);
+}
 [data-contraste='renforce'] {
   --texte-2: #33302c;
   --bord: #8d877e;
   --bord-fort: #55504a;
   --orange-texte: #9c2600;
-  --focus: 0 0 0 3px #fff, 0 0 0 7px #111;
+  --focus: 0 0 0 3px var(--blanc), 0 0 0 7px var(--noir);
+}
+[data-theme='sombre'][data-contraste='renforce'] {
+  --texte-2: #e6e1d8;
+  --texte-3: #d6d0c6;
+  --bord: #8d877e;
+  --bord-fort: #b9b3a9;
+  --orange-texte: #ffb79c;
 }
 [data-effets='legers'] {
   --o1: none;

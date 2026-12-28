@@ -2,6 +2,7 @@
 import { stockage } from './stockage.js';
 
 export const DEFAUT = {
+  theme: 'clair',
   intro: true,
   densite: 'normale',
   texte: 'normal',
@@ -23,6 +24,7 @@ export const DEFAUT = {
 };
 /** Valeurs acceptées ; une valeur inconnue revient au réglage par défaut. */
 const CHOIX = {
+  theme: ['clair', 'sombre', 'auto'],
   densite: ['normale', 'compacte'],
   texte: ['normal', 'grand', 'tres-grand'],
   animations: ['completes', 'reduites'],
@@ -49,8 +51,17 @@ function charger() {
 }
 export const preferences = charger();
 
+const nuit = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+/** Le thème affiché : celui choisi, ou celui de l'appareil. */
+export const themeActif = () =>
+  preferences.theme === 'auto' ? (nuit?.matches ? 'sombre' : 'clair') : preferences.theme;
+nuit?.addEventListener?.('change', () => preferences.theme === 'auto' && appliquer());
 export function appliquer() {
   const d = document.documentElement.dataset;
+  d.theme = themeActif();
+  document
+    .querySelector('meta[name=theme-color]')
+    ?.setAttribute('content', d.theme === 'sombre' ? '#171614' : '#ffffff');
   d.densite = preferences.densite;
   d.texte = preferences.texte;
   d.animations = preferences.animations;

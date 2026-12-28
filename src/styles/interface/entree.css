@@ -116,7 +116,7 @@
   padding: 18px;
   border: 1px solid var(--bord);
   border-radius: var(--r3);
-  background: rgb(255 255 255 / 92%);
+  background: rgb(var(--blanc-rvb) / 92%);
   box-shadow: var(--o1);
   transition:
     transform var(--vite) var(--elan),
@@ -170,11 +170,12 @@
 }
 .entree-menu.principale {
   background: linear-gradient(120deg, #ff5a22, var(--orange) 70%);
+  color: var(--sur-orange);
   border-color: transparent;
 }
 .entree-menu.principale small,
 .entree-menu.principale > .ic {
-  color: var(--noir);
+  color: var(--sur-orange);
 }
 .principale .em-ic {
   background: #fff;
@@ -289,6 +290,7 @@
 }
 .etapes [aria-current] i {
   background: var(--orange);
+  color: var(--sur-orange);
 }
 .etape > h2 {
   margin-bottom: 16px;
@@ -305,7 +307,7 @@
   margin-top: 28px;
   padding-block: 12px;
   border-top: 1px solid var(--bord);
-  background: #fff;
+  background: var(--blanc);
 }
 .ou {
   margin-top: 16px;
@@ -342,7 +344,7 @@
 .choix-carte.nous {
   border-color: var(--orange);
   box-shadow: inset 0 0 0 1px var(--orange);
-  background: linear-gradient(160deg, var(--orange-doux), #fff 65%);
+  background: linear-gradient(160deg, var(--orange-doux), var(--blanc) 65%);
 }
 .grille-clubs {
   display: grid;
@@ -419,6 +421,7 @@
 .styles label > span {
   display: grid;
   gap: 4px;
+  align-content: start;
   height: 100%;
   padding: 14px;
   border: 1px solid var(--bord-fort);
@@ -545,7 +548,7 @@ label.reglage {
   width: 48px;
   height: 28px;
   border-radius: 14px;
-  background: #a9a39a;
+  background: var(--eteint);
   cursor: pointer;
   transition: background var(--vite);
 }
@@ -557,7 +560,7 @@ label.reglage {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--blanc);
   transition: translate var(--vite) var(--elan);
 }
 [role='switch']:checked {
@@ -589,7 +592,7 @@ label.reglage {
 }
 .segments input:checked + span,
 .segments [aria-pressed='true'] {
-  background: #fff;
+  background: var(--blanc);
   box-shadow: 0 1px 4px rgb(17 17 17 / 16%);
 }
 .indispo li {
@@ -653,7 +656,7 @@ label.reglage {
     bottom: 0;
     margin-inline: -16px;
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-    background: #fff;
+    background: var(--blanc);
     border-top: 1px solid var(--bord);
   }
   .resume-club .maillot {

@@ -38,6 +38,16 @@ const actions = (ctx) => ({
   },
 });
 const TENUE = { principale: '#0c4a8a', seconde: '#ffffff', motif: 'bande' };
+const THEME = [
+  'theme',
+  'Thème',
+  [
+    ['clair', 'Clair'],
+    ['sombre', 'Sombre'],
+    ['auto', 'Comme l’appareil'],
+  ],
+  'Couleurs de l’interface. Le terrain et les maillots ne changent pas.',
+];
 const DENSITE = [
   'densite',
   'Densité',
@@ -61,7 +71,7 @@ export const personnaliser = (ctx) => ({
       ])}${segments('avatar', 'Managers et staff', [
         ['silhouette', 'Silhouette'],
         ['initiales', 'Initiales'],
-      ])}${segments(...DENSITE)}${bascule('apercusSurvol', 'Fiche rapide au survol', 'Affiche l’essentiel d’un joueur quand la souris s’arrête sur son nom.')}${bascule('intro', 'Introduction au lancement')}`,
+      ])}${segments(...THEME)}${segments(...DENSITE)}${bascule('apercusSurvol', 'Fiche rapide au survol', 'Affiche l’essentiel d’un joueur quand la souris s’arrête sur son nom.')}${bascule('intro', 'Introduction au lancement')}`,
       { ic: 'faPalette' },
     )}${carte('Non disponible', h`<ul class="indispo"><li>${icone('faLock')}<span><b>Modifier les clubs et les joueurs</b><small>La base de données se gère en dehors du jeu.</small></span></li><li>${icone('faLock')}<span><b>Changer les couleurs de FM509</b><small>Le blanc, le noir et l’orange font partie du jeu.</small></span></li></ul>`)}</div>
     <aside class="carte apercu-perso" aria-label="Résultat"><div>${maillot(TENUE, 10, { taille: 116 })}${avatar({ nom: 'Camille Dorval' }, 104)}</div><table class="tableau"><tbody>${[
@@ -114,7 +124,7 @@ export function parametres(ctx) {
           ['normal', 'Normale'],
           ['grand', 'Grande'],
           ['tres-grand', 'Très grande'],
-        ])}${segments(...DENSITE)}${mouvements}${bascule('intro', 'Introduction au lancement')}`,
+        ])}${segments(...THEME)}${segments(...DENSITE)}${mouvements}${bascule('intro', 'Introduction au lancement')}`,
       ),
     navigation: () =>
       h`${carte('Navigation', h`${bascule('sidebarReduite', 'Barre latérale réduite', 'Garde seulement les icônes, avec leur nom au survol.')}${bascule('raccourcis', 'Raccourcis clavier')}${bascule('apercusSurvol', 'Fiche rapide au survol')}`)}${carte('Raccourcis', h`<dl class="raccourcis">${RACCOURCIS.map(([k, n]) => h`<div><dt><kbd>${k}</kbd></dt><dd>${n}</dd></div>`)}</dl>`)}`,

@@ -7,7 +7,7 @@
   top: -60px;
   z-index: 90;
   background: var(--noir);
-  color: #fff;
+  color: var(--blanc);
   padding: 10px 16px;
   border-radius: var(--r1);
 }
@@ -87,6 +87,17 @@
   border-radius: 0 4px 4px 0;
   background: var(--orange);
 }
+/* quinze rubriques : sur un écran peu haut, elles se resserrent pour rester toutes visibles */
+@media (max-height: 860px) and (min-width: 761px) {
+  .lateral-logo {
+    min-height: 60px;
+  }
+  .lateral nav a,
+  .lateral-bas a,
+  .lateral-bas button {
+    min-height: 34px;
+  }
+}
 .lateral-bas {
   margin-top: auto;
   padding-top: 12px;
@@ -115,6 +126,16 @@
   font-size: 0.72rem;
   white-space: nowrap;
   opacity: 0.75;
+}
+/* sur un téléphone étroit, l'état normal se tait à l'œil mais reste lu ; un échec s'affiche toujours */
+@media (max-width: 430px) {
+  .barre-sauvegarde:not([data-etat='echec']) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .barre-sauvegarde[data-etat='echec'] {
   color: var(--orange-texte);
@@ -148,7 +169,7 @@
   padding: 0 6px;
   border-radius: 10px;
   background: var(--orange);
-  color: var(--noir);
+  color: var(--sur-orange);
   font-size: 0.75rem;
   font-weight: 750;
   line-height: 20px;
@@ -168,13 +189,13 @@
   gap: 16px;
   min-height: 68px;
   padding: 0 var(--e6);
-  background: rgb(255 255 255 / 94%);
+  background: rgb(var(--blanc-rvb) / 94%);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--bord);
 }
 [data-effets='legers'] .barre {
   backdrop-filter: none;
-  background: #fff;
+  background: var(--blanc);
 }
 .barre-g,
 .barre-d {
@@ -215,7 +236,7 @@
   transition: background var(--vite);
 }
 .barre-recherche:hover {
-  background: #e9e6e1;
+  background: var(--voile);
 }
 .barre-recherche span {
   flex: 1;
@@ -231,7 +252,7 @@ kbd {
   border: 1px solid var(--bord-fort);
   border-bottom-width: 2px;
   border-radius: 6px;
-  background: #fff;
+  background: var(--blanc);
   color: var(--noir);
 }
 .barre-date {
@@ -328,7 +349,7 @@ kbd {
   align-items: center;
   gap: 4px 12px;
   padding: 7px var(--e6);
-  background: repeating-linear-gradient(-45deg, var(--orange-doux) 0 14px, #fff8f5 14px 28px);
+  background: repeating-linear-gradient(-45deg, var(--orange-doux) 0 14px, var(--orange-voile) 14px 28px);
   border-bottom: 1px solid var(--orange-moyen);
   font-size: var(--t-petit);
 }
@@ -339,7 +360,7 @@ kbd {
   min-height: 30px;
   border: 1px solid var(--bord-fort);
   border-radius: 8px;
-  background: #fff;
+  background: var(--blanc);
   padding: 0 6px;
 }
 .ruban a {

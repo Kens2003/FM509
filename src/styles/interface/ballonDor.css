@@ -18,7 +18,7 @@
   padding: 26px 30px;
   border: 1px solid var(--or-bord);
   border-radius: 20px;
-  background: linear-gradient(105deg, #fff 30%, var(--or-doux));
+  background: linear-gradient(105deg, var(--blanc) 30%, var(--or-doux));
 }
 .bo-tete > svg {
   flex: none;
@@ -57,7 +57,7 @@
   padding: 5px 11px;
   border: 1px solid var(--or-bord, #e6d2a0);
   border-radius: 99px;
-  background: #fff;
+  background: var(--blanc);
   font-size: var(--t-petit);
 }
 .bo-nommes {
@@ -115,7 +115,7 @@
   padding: 10px 14px;
   border: 1px solid var(--bord);
   border-radius: var(--r2);
-  background: #fff;
+  background: var(--blanc);
   text-align: left;
 }
 .bo-rang > i {
@@ -162,7 +162,7 @@
   padding: 32px clamp(14px, 4vw, 44px) 0;
   border: 1px solid var(--or-bord);
   border-radius: 22px;
-  background: radial-gradient(circle at 50% 0, var(--or-doux), #fff 58%);
+  background: radial-gradient(circle at 50% 0, var(--or-doux), var(--blanc) 58%);
   text-align: center;
 }
 .bo-corps {
@@ -202,7 +202,7 @@
   padding: 20px;
   border: 1px solid var(--or-bord);
   border-radius: var(--r3);
-  background: #fff;
+  background: var(--blanc);
 }
 .bo-criteres svg {
   color: var(--or);
@@ -221,7 +221,7 @@
   padding: 24px 18px;
   border: 1px solid var(--or-bord);
   border-radius: var(--r3);
-  background: #fff;
+  background: var(--blanc);
   overflow-wrap: anywhere;
 }
 .bo-finaliste > i {
@@ -269,7 +269,7 @@
   padding: 14px;
   border-top: 1px solid var(--or-bord);
   border-radius: 0 0 22px 22px;
-  background: rgb(255 255 255 / 96%);
+  background: rgb(var(--blanc-rvb) / 96%);
 }
 .bo-commandes progress {
   flex-basis: 100%;
@@ -297,7 +297,7 @@
   padding: 12px 18px;
   border: 1px solid var(--or-bord);
   border-radius: var(--r3);
-  background: linear-gradient(100deg, #fff, var(--or-doux));
+  background: linear-gradient(100deg, var(--blanc), var(--or-doux));
 }
 .bo-bandeau > svg {
   flex: none;
