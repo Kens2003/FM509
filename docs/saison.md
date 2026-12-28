@@ -20,7 +20,7 @@ Tout ce qui suit tourne sans page, donc sous Node. `SourceCarriere` le relie aux
 
 ## Les compétitions
 
-Les affiches ne sont pas celles du vrai calendrier : elles sont tirées avec la graine. Les championnats gardent leurs dates, leurs trêves et leurs critères de classement. La dernière journée d'un championnat se joue partout à la même heure.
+Les affiches ne sont pas celles du vrai calendrier : elles sont tirées avec la graine. D'une saison à l'autre, chaque date sportive garde son jour de semaine, à trois jours au plus de l'anniversaire ; contrats et échéances suivent le calendrier civil. Les championnats gardent leurs dates, leurs trêves et leurs critères de classement. La dernière journée d'un championnat se joue partout à la même heure.
 
 - **Europe** : 36 clubs par compétition, phase de ligue, barrages, puis tableau. Les clubs qui ne viennent pas des cinq pays du jeu ont un effectif simplifié et ne participent pas au marché.
 - **Élimination directe** : prolongation puis tirs au but. Les tirs au but ne comptent ni dans le score ni dans les buteurs.
@@ -109,7 +109,7 @@ Le directeur sportif peut négocier seul dans des limites fixées d'avance (mand
 
 `src/carriere/mercato.js` fait vivre le marché. Un club agit s'il a un besoin sportif, compare des cibles, puis bute ou non sur le prix, le salaire, l'intérêt du joueur ou le règlement. Sans argent, il cherche un prêt ou attend une vente. Un joueur important qui s'en va doit être remplacé : solution interne, achat, puis prêt. Ces suites se lisent dans Transferts, onglet Mouvements. Aucun quota de transferts n'existe dans le code.
 
-`reglement.js` limite les prêts (six dans chaque sens, trois entre deux clubs, sans compter les moins de 22 ans), protège les mineurs, verse les indemnités de formation et prive d'achats payants un club dont la caisse reste négative quatre mois.
+Les valeurs sont dans `reglements.js`, avec des surcharges par pays, association, championnat et saison. `reglement.js` limite les prêts (six dans chaque sens, trois entre deux clubs, sans compter les moins de 22 ans), protège les mineurs, verse les indemnités de formation et prive d'achats payants un club dont la caisse reste négative quatre mois.
 
 `npm run marche -- 509` joue un été et un hiver, puis compte achats, prêts, libres et montants par championnat et par sens. Au 27 décembre 2026, graine 509 : 348 achats, 166 prêts, 5,1 milliards d'euros, 188 clubs actifs sur 198. Avant la refonte : environ 79 achats et 600 M€.
 
@@ -164,7 +164,7 @@ Chaque lundi, la direction de chaque club revoit sa confiance (`src/carriere/con
 
 - Le match du joueur passe par le vrai moteur, avec sa composition et ses consignes.
 - Les autres passent par un calcul rapide : le niveau des onze alignés, la fatigue, le style, le terrain et le hasard, avec la même formule pour tous. Une saison entière se joue en une quinzaine de secondes.
-- Les confrontations directes comptent une fois toutes jouées. Fair-play, tirage au sort et match d'appui ne sont pas simulés ; l'ordre alphabétique départage alors.
+- Chaque championnat suit ses propres critères. Les confrontations directes comptent une fois toutes jouées ; le fair-play compte les cartons (jaune 1, rouge 3). Tirage au sort et match d'appui ne tranchent qu'en fin de championnat, par un sort reproductible : le match d'appui n'est pas joué sur le terrain.
 
 ## Pronostics
 

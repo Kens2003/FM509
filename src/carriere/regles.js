@@ -27,9 +27,9 @@ export const RAISONS = {
   contrat: 'Le contrat actuel court encore.',
   pretsRecus: 'Le club accueille déjà le nombre maximal de joueurs prêtés.',
   pretsDonnes: 'Le club prête déjà le nombre maximal de joueurs.',
-  pretsClub: 'Trois joueurs sont déjà prêtés entre ces deux clubs.',
+  pretsClub: 'Le nombre maximal de prêts entre ces deux clubs est atteint.',
   mineur: 'Un joueur mineur ne peut pas changer de pays dans ces conditions.',
-  maillots: 'Il a déjà joué pour trois clubs cette saison.',
+  maillots: 'Il a déjà joué pour le nombre maximal de clubs cette saison.',
   interdit: 'Les achats payants sont suspendus tant que la trésorerie est négative.',
   forfait: 'Il ne resterait pas assez de joueurs disponibles pour la prochaine rencontre.',
 };

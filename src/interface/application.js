@@ -2,7 +2,7 @@
 import { h, brut } from './noyau/html.js';
 import { icone } from './noyau/icones.js';
 import { appliquer, preferences, regler, mouvementReduit } from './noyau/preferences.js';
-import { preparerStockage, signalerEchec } from './noyau/stockage.js';
+import { etatEcriture, preparerStockage, signalerEchec, suivreEtat } from './noyau/stockage.js';
 import { creerRouteur, lien } from './noyau/routeur.js';
 import * as f from './noyau/fenetres.js';
 import { date, nombre, cle, euros, ans, pluriel } from './noyau/format.js';
@@ -75,6 +75,7 @@ export async function demarrer(el) {
   racine = el;
   appliquer();
   signalerEchec(() => f.avis('Sauvegarde impossible : exportez votre carrière avant de fermer la page.', 'mauvais'));
+  suivreEtat(majEtatSauvegarde);
   await preparerStockage();
   routeur = creerRouteur(afficher);
   brancher();
@@ -357,6 +358,21 @@ const coquille = (espace) => h`<div class="coquille" data-espace="${espace}">
   <div class="principal"><header class="barre" id="barre"></header><div id="ruban"></div><main id="page" tabindex="-1"></main></div>
 </div>`;
 
+const ETATS_SAUVEGARDE = {
+  modifie: 'Non enregistrée',
+  cours: 'Sauvegarde en cours',
+  ok: 'Enregistrée',
+  echec: 'Échec de sauvegarde',
+};
+/** Libellé court près de la date ; il suit l'écriture durable, pas seulement la copie en mémoire. */
+function majEtatSauvegarde() {
+  const z = racine.querySelector('.barre-sauvegarde');
+  if (!z) return;
+  const e = etatEcriture(),
+    etat = e === 'ok' && carriereOuverte()?.modifie ? 'modifie' : e;
+  z.dataset.etat = etat;
+  z.textContent = ETATS_SAUVEGARDE[etat];
+}
 function majCoquille() {
   if (!s || !racine.querySelector('.coquille')) return;
   const actif = PARENT[route.page] || route.page,
@@ -379,10 +395,12 @@ function majCoquille() {
     ${c ? h`<a class="barre-club" href="${lien('club/' + c.id)}">${ecusson(c, 32)}<span>${c.nom}</span></a>` : h`<span class="barre-club">${ecusson(null, 32)}<span>Sans club</span></span>`}</div>
     <button type="button" class="barre-recherche" data-a="rechercher" aria-label="Rechercher">${icone('faMagnifyingGlass')}<span>Rechercher un joueur, un club…</span>${preferences.raccourcis && h`<kbd>/</kbd>`}</button>
     <div class="barre-d"><time class="barre-date" datetime="${s.date}">${icone('faCalendarDay')}<span class="bureau">${date(s.date, s.heure ? 'courte' : 'longue')}</span><span class="mobile">${date(s.date, 'courte')}</span>${s.heure ? h`<b class="barre-heure">${s.heure.replace(':', ' h ')}</b>` : ''}</time>
+    ${s.mode === 'carriere' && h`<span class="barre-sauvegarde" role="status"></span>`}
     <button type="button" class="btn-ic cloche" data-a="notifications" aria-label="Notifications${n ? `, ${n} non lues` : ''}" aria-expanded="false">${icone('faBell')}${n && preferences.notifications ? h`<b class="pastille">${n}</b>` : ''}</button>
     <a class="barre-manager" href="${lien('manager')}" aria-label="Profil du manager" title="${s.manager?.nom}">${avatar(s.manager, 34)}</a>
     ${bouton(texte, { action: 'continuer', icone: a?.type === 'match' ? 'faFutbol' : 'faForward', genre: 'fort continuer', raison: a?.type === 'indisponible' ? a.raison : null, attrs: { 'aria-keyshortcuts': 'Space C', title: `Espace — ${texte}` } })}<small class="barre-raison ${raison ? 'attend' : ''}">${raison ? h`${icone('faHourglassHalf')}${raison}` : preferences.raccourcis ? 'Appuyer sur Espace pour continuer' : ''}</small></div>`;
   racine.querySelector('#ruban').innerHTML = s.mode === 'apercu' ? rubanApercu() : '';
+  majEtatSauvegarde();
 }
 const rubanApercu = () =>
   h`<div class="ruban">${icone('faFlask')}<b>Aperçu</b><span>Vrais clubs et vrais joueurs. Résultats, blessures, offres et personnel simulés. Aucune carrière n’est touchée.</span><label>Situation <select data-a-change="scenario">${[
@@ -808,6 +826,6 @@ function brancher() {
   });
   addEventListener('popstate', () => libere?.());
   addEventListener('beforeunload', (e) => {
-    if (carriereOuverte()?.modifie) e.preventDefault();
+    if (carriereOuverte()?.modifie || etatEcriture() !== 'ok') e.preventDefault();
   });
 }

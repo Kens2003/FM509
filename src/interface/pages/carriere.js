@@ -2,6 +2,7 @@
 import { h, brut } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import * as sauvegardes from '../noyau/sauvegardes.js';
+import { ecrituresFinies } from '../noyau/stockage.js';
 import { ouvrirCarriere, fermerCarriere, carriereOuverte } from '../noyau/session.js';
 import { BASE } from '../sources/base.js';
 import { avatar, drapeau, ecusson, maillot, NATIONS, nomPays } from '../composants/dessins.js';
@@ -287,7 +288,9 @@ export const actionsSauvegardes = (ctx) => {
       ctx.avis(`« ${s.nom} » créée`);
       ctx.redessiner();
     },
-    exporter: (b) => {
+    exporter: async (b) => {
+      /* la copie exportée vient de la mémoire ; on laisse d'abord finir les écritures en cours */
+      await ecrituresFinies();
       const x = trouver(b.dataset.id);
       telecharger(
         `fm509-${(x.sauvegarde?.nom || 'sauvegarde').replace(/[^\p{L}\d]+/gu, '-').toLowerCase()}.json`,

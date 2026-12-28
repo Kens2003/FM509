@@ -296,9 +296,20 @@ export const FINITION_REFERENCE = {
   P00005730: 90, // Deniz Undav
   P00000093: 87, // Eli Junior Kroupi
   P00000476: 88, // Hugo Ekitike
-  P00003870: 77, // Nico Paz : un créateur, pas un finisseur
+  P00003870: 70, // Nico Paz : un créateur, pas un finisseur
   P00004053: 76, // Randal Kolo Muani
 };
+
+/** Penaltys sur 100 : attribut fixé. Sous la barre, le joueur n'est plus le tireur désigné d'office. */
+export const PENALTYS_REFERENCE = {
+  P00003870: 74, // Nico Paz : 6 de ses 15 buts simulés venaient de là
+};
+
+/**
+ * Corrections reprises une fois par les carrières déjà commencées, dont les notes sont enregistrées dans la sauvegarde :
+ * la note ne peut pas y dépasser le plafond au moment de la reprise ; la progression reprend ensuite normalement.
+ */
+export const RETOUCHES = [{ id: 'paz-finition', joueur: 'P00003870', plafonds: { finition: 70, penaltys: 74 } }];
 
 /** Dribble fixé pour les profils que leur finition ne doit pas résumer. */
 export const DRIBBLE_REFERENCE = {

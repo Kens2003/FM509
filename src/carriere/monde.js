@@ -4,6 +4,8 @@
  * même suite. Aucun accès à la page.
  */
 import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
+import { CLES_ATTRIBUTS } from '../donnees/configuration/attributs.js';
+import { RETOUCHES } from '../donnees/configuration/references.js';
 import { VERSION_CALIBRAGE } from '../donnees/configuration/calibrage.js';
 import { moyennes } from '../donnees/services/calculMoyenne.js';
 import { generateur } from '../donnees/services/hasard.js';
@@ -25,6 +27,8 @@ import {
   payer,
   recetteDuMatch,
   reserver,
+  anniversaire,
+  verifierFinances,
 } from './finances.js';
 import { plafondAutorise } from './budgets.js';
 import * as clauses from './clauses.js';
@@ -84,9 +88,18 @@ const flair = (m, j) => {
   FLAIRS.set(j, { annee: m.annee, v });
   return v;
 };
-/** Décale une date de l'édition 2026-2027 ; une date connue au mois près le reste. */
-export const deplacerAnnee = (d, n) =>
-  !d || !n ? d : /^\d{4}-\d{2}$/.test(d) ? `${+d.slice(0, 4) + n}${d.slice(4)}` : ajouterJours(d, 364 * n);
+const jourSemaine = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
+/**
+ * Date d'un calendrier sportif `n` ans plus tard : le même jour de semaine, au plus près de la date anniversaire
+ * (jamais à plus de trois jours, quel que soit `n`). Les contrats et échéances civiles utilisent `anniversaire`.
+ * Une date connue au mois près le reste.
+ */
+export function deplacerAnnee(d, n) {
+  if (!d || !n) return d;
+  if (/^\d{4}-\d{2}$/.test(d)) return `${+d.slice(0, 4) + n}${d.slice(4)}`;
+  const c = anniversaire(d, n);
+  return ajouterJours(c, ((jourSemaine(d) - jourSemaine(c) + 10) % 7) - 3);
+}
 
 export class Monde {
   /**
@@ -198,7 +211,22 @@ export class Monde {
     }
     for (const [id, r] of Object.entries(etat?.joueurs ?? {}))
       if (!this.depart.has(id)) this.joueurs.set(id, J.lire(id, r, null));
+    this.retoucher(etat);
     this.reindexer();
+  }
+  retoucher(etat) {
+    this.retouches = RETOUCHES.map((r) => r.id);
+    if (!etat) return;
+    for (const { id, joueur, plafonds } of RETOUCHES) {
+      const j = this.joueurs.get(joueur);
+      if (!j || etat.retouches?.includes(id)) continue;
+      const notes = [...j.notes];
+      for (const [cle, max] of Object.entries(plafonds)) {
+        const i = CLES_ATTRIBUTS.indexOf(cle);
+        notes[i] = Math.min(notes[i], max);
+      }
+      j.notes = notes;
+    }
   }
   chargerExterne(club, annee) {
     this.externes.set(club, annee);
@@ -277,6 +305,7 @@ export class Monde {
     };
     /* une formation retirée du jeu laisse sa place à sa voisine */
     for (const k of ['formation', 'variante']) c.coach[k] = formationActuelle(c.coach[k]) ?? '4-2-3-1';
+    if (sauve?.fin) verifierFinances(sauve.fin, f.identite.nomCourt);
     c.fin ??= creerFinances(id, f.financesSimulees, this.masse(id), EXTERNES.get(id)?.niveau);
     c.culture ??= { attaque: c.coach.attaque, defense: c.coach.defense, attache: 60 };
     this.clubs.set(id, c);
@@ -943,6 +972,7 @@ export class Monde {
         compteur: this.compteur,
         debutMonde: this.debutMonde,
         calibrage: this.calibrage,
+        retouches: this.retouches,
         operations: [...this.operations],
       },
       ...{ dossiers: this.dossiers, transferts: this.transferts, futurs: this.futurs, messages: this.messages },

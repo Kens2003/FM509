@@ -4,38 +4,39 @@
  * centimes. Aucun accès à la page.
  */
 import { joursEntre } from '../donnees/services/calculAge.js';
+import { DEFAUT, reglementDe } from './reglements.js';
 import { payer } from './finances.js';
 import { ageDe } from './joueurs.js';
 import * as vie from './vie.js';
 
-/** Prêts en cours par club, dans chaque sens ; les moins de 22 ans ne comptent pas. Trois au plus entre deux clubs. */
-export const PRETS = { sens: 6, entreDeux: 3, ageLibre: 21 };
-/** Mois de trésorerie négative avant l'alerte, puis avant l'interdiction d'acheter. */
-const ALERTE = 2,
-  INTERDICTION = 4;
-/** Indemnité de formation, par année passée au club, selon la division de celui qui recrute. */
-const FORMATION = { 1: 9_000_000, 2: 6_000_000, 3: 3_000_000 };
+export const PRETS = DEFAUT.prets;
+/** Le règlement qui s'applique à un club, pour la saison en cours. */
+export const regleDuClub = (m, club) =>
+  reglementDe({ pays: m.paysDuClub(club), competition: m.clubs.get(club)?.ligue, saison: m.annee }, m.surcharges);
 
 /** Raisons d'un refus, en clés de `RAISONS`. */
 export function refusReglement(m, op, j) {
   const r = [],
-    age = ageDe(j, m.date);
+    age = ageDe(j, m.date),
+    regle = regleDuClub(m, op.vers);
   if (op.type === 'pret') {
-    const compte = (x) => ageDe(x, m.date) > PRETS.ageLibre,
+    const { prets } = regle,
+      compte = (x) => ageDe(x, m.date) > prets.ageLibre,
       sortis = m.pretes(op.de);
     if (compte(j)) {
-      if (m.effectif(op.vers).filter((x) => x.pret && compte(x)).length >= PRETS.sens) r.push('pretsRecus');
-      if (sortis.filter(compte).length >= PRETS.sens) r.push('pretsDonnes');
+      if (m.effectif(op.vers).filter((x) => x.pret && compte(x)).length >= prets.sens) r.push('pretsRecus');
+      if (sortis.filter(compte).length >= regleDuClub(m, op.de).prets.sens) r.push('pretsDonnes');
     }
-    if (sortis.filter((x) => x.clubId === op.vers).length >= PRETS.entreDeux) r.push('pretsClub');
+    if (sortis.filter((x) => x.clubId === op.vers).length >= prets.entreDeux) r.push('pretsClub');
   }
-  /* un mineur ne change pas de pays ; de 16 à 18 ans, seulement entre deux clubs du continent, hors Angleterre */
-  if (age < 18 && op.de) {
+  /* un mineur ne change pas de pays ; entre `ageMin` et la majorité, seulement hors des pays sans dérogation */
+  const { majorite, ageMin, sansDerogation } = regle.mineurs;
+  if (age < majorite && op.de) {
     const [de, vers] = [m.paysDuClub(op.de), m.paysDuClub(op.vers)];
-    if (de !== vers && (age < 16 || de === 'ENG' || vers === 'ENG')) r.push('mineur');
+    if (de !== vers && (age < ageMin || sansDerogation.includes(de) || sansDerogation.includes(vers))) r.push('mineur');
   }
-  /* un joueur ne porte pas plus de trois maillots dans la même saison */
-  if (op.de && !op.fin && maillots(m, j) >= 3) r.push('maillots');
+  /* nombre limité de maillots dans la même saison */
+  if (op.de && !op.fin && maillots(m, j) >= regle.maillots) r.push('maillots');
   if ((op.montant ?? 0) > 0 && !op.fin && m.clubs.get(op.vers)?.surveillance?.interdit) r.push('interdit');
   return r;
 }
@@ -59,8 +60,9 @@ export function jour(m) {
       continue;
     }
     c.surveillance = { depuis: s?.depuis ?? m.date, mois: (s?.mois ?? 0) + 1, interdit: false };
-    c.surveillance.interdit = c.surveillance.mois >= INTERDICTION;
-    if (c.id === m.moi && [ALERTE, INTERDICTION].includes(c.surveillance.mois))
+    const { alerte, interdiction } = regleDuClub(m, c.id).tresorerie;
+    c.surveillance.interdit = c.surveillance.mois >= interdiction;
+    if (c.id === m.moi && [alerte, interdiction].includes(c.surveillance.mois))
       prevenir(m, c, c.surveillance.interdit ? 'interdit' : 'alerte');
   }
 }
@@ -91,7 +93,7 @@ export function indemniteFormation(m, j, op) {
   if (!club || !s.offre || age > 23 || s.clubId === op.vers || joursEntre(s.date, m.date) > 730) return 0;
   if (m.paysDuClub(s.clubId) === m.paysDuClub(op.vers)) return 0;
   const a = m.clubs.get(op.vers),
-    montant = FORMATION[a.division] * Math.max(1, Math.min(5, Math.min(21, age) - 15));
+    montant = regleDuClub(m, op.vers).formation[a.division] * Math.max(1, Math.min(5, Math.min(21, age) - 15));
   payer(a.fin, club.fin, montant, m.date);
   if ([op.vers, s.clubId].includes(m.moi))
     vie.poster(m, {

@@ -9,6 +9,23 @@ export const entier = (v) => {
   if (!Number.isSafeInteger(n)) throw new TypeError(`Montant invalide : ${v}`);
   return n;
 };
+/** Un prix, une réserve ou un versement ne sont jamais négatifs. */
+const positif = (v) => {
+  const n = entier(v);
+  if (n < 0) throw new RangeError(`Montant négatif : ${v}`);
+  return n;
+};
+/** Refuse des finances altérées avant qu'elles ne contaminent les budgets. */
+export function verifierFinances(f, club) {
+  const nombres = ['caisse', 'budget', 'plafond', 'revenus', 'charges', 'engage'];
+  if (
+    nombres.some((k) => !Number.isFinite(f?.[k])) ||
+    f.engage < 0 ||
+    !Array.isArray(f.echeances) ||
+    f.echeances.some((x) => !Number.isFinite(x?.[1]))
+  )
+    throw new Error(`Sauvegarde endommagée : les finances de ${club} sont illisibles.`);
+}
 /** `f` : finances simulées de la base, ou null pour un club hors championnat. */
 export function creerFinances(id, f, masse, niveau = 65) {
   const revenus = entier(f?.revenus ?? 100 * Math.exp((niveau - 55) / 7) * 6_000_000),
@@ -45,12 +62,13 @@ export function recetteDuMatch(f, n) {
 export const disponible = (f) => f.budget - f.engage;
 /** Réserve une somme pour une offre ou une arrivée future ; la même somme ne sert jamais deux fois. */
 export function reserver(f, montant) {
-  if (montant > disponible(f)) return false;
-  f.engage += entier(montant);
+  const n = positif(montant);
+  if (n > disponible(f)) return false;
+  f.engage += n;
   return true;
 }
 export function liberer(f, montant) {
-  f.engage = Math.max(0, f.engage - entier(montant));
+  f.engage = Math.max(0, f.engage - positif(montant));
 }
 /** Même jour, `n` années plus tard ; un 29 février devient un 28. */
 export const anniversaire = (date, n) =>
@@ -60,12 +78,14 @@ export const anniversaire = (date, n) =>
  * toujours exactement le prix convenu.
  */
 export function echeancier(montant, versements = 1, tranches = null) {
-  const m = entier(montant);
+  const m = positif(montant);
   if (tranches?.length) {
     if (tranches.some((v) => !Number.isSafeInteger(v) || v < 0) || tranches.reduce((s, v) => s + v, 0) !== m)
       throw new Error('La somme des échéances doit être égale au prix convenu.');
     return [...tranches];
   }
+  if (!Number.isInteger(versements) || versements < 1 || versements > 120)
+    throw new RangeError(`Nombre de versements invalide : ${versements}`);
   const part = Math.floor(m / versements);
   return Array.from({ length: versements }, (_, k) => (k ? part : m - part * (versements - 1)));
 }
@@ -76,12 +96,14 @@ const REINVESTI = 0.75;
  * son budget ; le vendeur ne réinvestit que ce qu'il a vraiment reçu, donc une recette ne compte jamais deux fois.
  */
 export function payer(acheteur, vendeur, montant, date, versements = 1, tranches = null) {
-  const m = entier(montant);
+  const m = positif(montant);
   if (!m) return;
+  /* l'échéancier est vérifié avant tout mouvement : une demande invalide ne débite rien */
+  const parts = echeancier(m, versements, tranches);
   acheteur.budget -= m;
   acheteur.depense += m;
   if (vendeur) vendeur.encaisse += m;
-  for (const [k, x] of echeancier(m, versements, tranches).entries()) {
+  for (const [k, x] of parts.entries()) {
     if (!x) continue;
     if (!k) {
       mouvement(acheteur, -x, 'Achats de joueurs');

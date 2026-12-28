@@ -1,8 +1,12 @@
 /**
  * Classement d'un championnat, avec les points et les critères de départage du règlement. Les confrontations directes
- * ne comptent qu'une fois toutes jouées. Fair-play, tirage au sort et match d'appui ne sont pas simulés : à égalité
- * complète, l'ordre de la liste `clubs` est gardé.
+ * ne comptent qu'une fois toutes jouées. Le fair-play compte les cartons. Tirage au sort et match d'appui ne tranchent
+ * qu'une fois le championnat terminé, par un sort reproductible (le match d'appui n'est pas joué sur le terrain). Avant
+ * cela, à égalité complète, l'ordre de la liste `clubs` est gardé.
  */
+import { empreinte } from '../donnees/services/hasard.js';
+import { lireMatch } from './codage.js';
+
 const POINTS = { victoire: 3, nul: 1, defaite: 0 };
 const USUEL = ['points', 'différence de buts', 'buts marqués'];
 
@@ -46,11 +50,34 @@ const DIRECTS = {
   'différence de buts': (x) => x.bp - x.bc,
   "buts à l'extérieur": (x) => x.bExt,
 };
+/** Points de discipline de chaque club : un jaune retire 1, un rouge 3. */
+function fairPlay(ids, matchs) {
+  const r = new Map(ids.map((id) => [id, 0]));
+  for (const m of matchs) {
+    if (!m.brut) continue;
+    for (const f of (typeof m.brut === 'string' ? lireMatch(m.brut) : m.brut).faits ?? []) {
+      const id = [m.dom, m.ext][f.camp];
+      if (r.has(id)) r.set(id, r.get(id) - (f.type === 'red' ? 3 : f.type === 'yellow' ? 1 : 0));
+    }
+  }
+  return r;
+}
+const SORT = ['tirage au sort', "match d'appui"];
 export function classer(clubs, matchs, { points = POINTS, departage = USUEL, lieu } = {}) {
   const joues = matchs.filter((m) => m.score).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
     lignes = cumuler(clubs, joues, points, lieu);
   const valeurs = (critere, groupe) => {
     const [nom, detail] = critere.split(' : ');
+    if (nom === 'fair-play' || nom === 'points de pénalité') {
+      const f = fairPlay(clubs, joues);
+      return (x) => f.get(x.clubId);
+    }
+    if (SORT.some((s) => nom.startsWith(s))) {
+      /* seulement quand tout est joué : un titre ne se tire pas au sort en cours de saison */
+      if (lieu || joues.length !== matchs.length) return null;
+      const cle = joues.map((m) => `${m.dom}${m.ext}${m.score.join('-')}`).join();
+      return (x) => empreinte(`${cle}|${x.clubId}`);
+    }
     if (nom !== 'confrontations directes') return SEULS[nom] ?? null;
     const f = DIRECTS[detail ?? 'points'],
       ids = new Set(groupe.map((x) => x.clubId)),

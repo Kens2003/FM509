@@ -111,6 +111,16 @@
   color: var(--texte-2);
   white-space: nowrap;
 }
+.barre-sauvegarde {
+  font-size: 0.72rem;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+.barre-sauvegarde[data-etat='echec'] {
+  color: var(--orange-texte);
+  font-weight: 650;
+  opacity: 1;
+}
 .barre-raison {
   position: absolute;
   top: 100%;

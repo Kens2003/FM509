@@ -85,16 +85,31 @@ export async function preparerStockage() {
     }
   }
 }
+let attente = 0,
+  surEtat = null;
+const rates = new Set();
+/** 'cours' : écriture pas encore confirmée ; 'echec' : au moins une carrière n'a pas pu être écrite ; 'ok'. */
+export const etatEcriture = () => (attente ? 'cours' : rates.size ? 'echec' : 'ok');
+/** `f` est appelée à chaque changement d'état. */
+export const suivreEtat = (f) => (surEtat = f);
 /** `f` est appelée si une écriture en arrière-plan échoue. */
 export const signalerEchec = (f) => (surEchec = f);
 /** Attend la fin des écritures en cours. */
 export const ecrituresFinies = () => suite;
-const enFond = (faire) => {
+const enFond = (cle, faire) => {
+  attente++;
+  surEtat?.(etatEcriture());
   suite = suite
     .then(() => transaction('readwrite', faire))
+    .then(() => void rates.delete(cle))
     .catch((e) => {
       console.error(e);
+      rates.add(cle);
       surEchec?.();
+    })
+    .finally(() => {
+      attente--;
+      surEtat?.(etatEcriture());
     });
 };
 const grande = (c) => base && c.startsWith(GRANDES);
@@ -103,12 +118,12 @@ export const stockage = {
   ecrire(c, v) {
     if (!grande(c)) return petit.ecrire(c, v);
     grandes.set(c, v);
-    enFond((t) => t.put(v, c));
+    enFond(c, (t) => t.put(v, c));
   },
   effacer(c) {
     if (!grande(c)) return petit.effacer(c);
     grandes.delete(c);
-    enFond((t) => t.delete(c));
+    enFond(c, (t) => t.delete(c));
   },
   cles: () => [...new Set([...petit.cles(), ...grandes.keys()])],
 };

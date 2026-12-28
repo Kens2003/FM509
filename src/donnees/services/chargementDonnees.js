@@ -27,6 +27,7 @@ import {
 } from '../configuration/calibrage.js';
 import {
   FINITION_REFERENCE,
+  PENALTYS_REFERENCE,
   RESSERRER,
   SALAIRE_REFERENCE,
   VALEUR_REFERENCE,
@@ -78,6 +79,7 @@ function notesDeDepart(id, notes, poste) {
   r[FINITION] = resserrer(r[FINITION], RESSERRER.finition);
   r[VITESSE] = resserrer(r[VITESSE], RESSERRER.vitesse);
   if (id in FINITION_REFERENCE) fixes.finition = FINITION_REFERENCE[id];
+  if (id in PENALTYS_REFERENCE) fixes.penaltys = PENALTYS_REFERENCE[id];
   if (id in DRIBBLE_REFERENCE) fixes.dribble = DRIBBLE_REFERENCE[id];
   if (id in VITESSE_REFERENCE) fixes.vitesse = VITESSE_REFERENCE[id];
   if (!cible && !Object.keys(fixes).length) return r;
