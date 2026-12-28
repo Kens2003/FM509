@@ -96,6 +96,19 @@ export function solder(m) {
 
 /* ---------- Le mois ---------- */
 export const coutDeVie = (m) => K.TRAINS[m.carriere.compte.train][1];
+/** Part des frais de vie due pour le mois `AAAA-MM`, d'un compte ouvert le `depuis`. */
+export function fraisDuMois(cout, mois, depuis) {
+  const total = joursDansMois(+mois.slice(0, 4), +mois.slice(5)),
+    jours = joursEntre([`${mois}-01`, depuis].sort()[1], moisSuivant(`${mois}-01`));
+  return Math.round((cout * jours) / total);
+}
+/** Frais de vie prélevés après `date` et jusqu'à `jusque` compris : un prélèvement chaque 1er du mois. */
+export function fraisAVenir(cout, depuis, date, jusque) {
+  const l = [];
+  for (let d = moisSuivant(date); d <= jusque; d = moisSuivant(d))
+    l.push({ date: d, montant: fraisDuMois(cout, ajouterJours(d, -1).slice(0, 7), depuis) });
+  return l;
+}
 /** Ce que rapporte et coûte un mois ordinaire, ligne par ligne. */
 export function previsions(m) {
   const brut = m.poste.contrat ? Math.round(m.poste.contrat.salaire / 12) : 0,
@@ -132,7 +145,7 @@ export function cloturer(m, payerAgent) {
   const total = joursDansMois(+mois.slice(0, 4), +mois.slice(5)),
     debut = [`${mois}-01`, c.depuis].sort()[1],
     jours = joursEntre(debut, m.date),
-    du = Math.round((coutDeVie(m) * jours) / total),
+    du = fraisDuMois(coutDeVie(m), mois, c.depuis),
     id = `vie|${mois}`,
     paye = payerAuMieux(m, { id, type: 'vie', montant: du, motif: 'Frais de vie', contrepartie: 'Vie courante' });
   payerAgent(mois, jours / total);

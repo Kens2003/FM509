@@ -8,7 +8,8 @@ import * as C from '../../carriere/competitions.js';
 import { codePays } from './raccordement.js';
 import { joursEntre } from '../../donnees/services/calculAge.js';
 
-const { agent, compte, contrat, emplois, engagements, etudes, libre, parcours, personne, reputation } = carriere;
+const { agent, compte, contrat, emplois, engagements, etudes, libre, parcours, patrimoine, personne, reputation } =
+  carriere;
 const CENT = 100,
   /* au centime : un compte personnel ne s'arrondit pas */
   eur = (v) => (v === null || v === undefined ? null : v / CENT),
@@ -99,7 +100,7 @@ function formations(m) {
       ...{ faite: e.finies.filter((y) => y.id === id).length, acquis: p.diplome === id },
       /* le choix de la langue vient ensuite : on contrôle le reste avec une langue encore à apprendre */
       refus: Object.fromEntries(
-        ['moi', 'club'].map((payeur) => [
+        ['moi', 'club', 'bourse'].map((payeur) => [
           payeur,
           etudes.refus(m, {
             ...{ id, payeur },
@@ -111,7 +112,7 @@ function formations(m) {
     suivi = (x) => ({
       ...x,
       nom: etudes.catalogue[x.id].nom + (x.langue ? ` : ${K.LANGUES[x.langue].toLowerCase()}` : ''),
-      payeur: x.clubId ? (m.clubs.get(x.clubId)?.nom ?? 'Club') : 'Vous',
+      payeur: x.clubId ? (m.clubs.get(x.clubId)?.nom ?? 'Club') : x.parts?.bourse ? 'Vous et une bourse' : 'Vous',
       part: Math.min(100, Math.round((100 * joursEntre(x.debut, m.date)) / joursEntre(x.debut, x.fin))),
     });
   return {
@@ -123,7 +124,17 @@ function formations(m) {
       .filter(([k]) => (p.langues[k] ?? 0) < 3)
       .map(([id, nom]) => ({ id, nom })),
     rembourser: eur(m.moi ? etudes.aRembourser(m) : 0),
+    bourse: eur(etudes.bourseDuJour(m)),
   };
+}
+/** Ce que coûterait le prochain diplôme en s'inscrivant aujourd'hui, au rythme actuel. En centimes : une estimation. */
+function estimer(m) {
+  const { personne: p, compte: c, bourse } = m.carriere,
+    v = compte.previsions(m);
+  return patrimoine.estimer(m.date, {
+    ...{ solde: c.solde, train: c.train, depuis: c.depuis, recu: v.net - v.agent },
+    ...{ diplome: p.diplome, origine: p.origine, enPoste: Boolean(m.moi), deja: Boolean(bourse) },
+  });
 }
 /** Tout ce que l'espace professionnel affiche. */
 export function lirePro(m) {
@@ -174,6 +185,7 @@ export function lirePro(m) {
     },
     depart: d && { preavis: eur(d.preavis), formation: eur(d.formation) },
     compte: {
+      depart: m.carriere.patrimoine ? eur(m.carriere.patrimoine.montant) : null,
       ...{ solde: eur(c.solde), train: c.train, taux: K.TAUX_PRELEVEMENT, autonomie: compte.autonomie(m) },
       trains: Object.entries(K.TRAINS).map(([id, [nom, cout]]) => ({ id, nom, cout: eur(cout) })),
       previsions: Object.fromEntries(Object.entries(v).map(([x, y]) => [x, eur(y)])),
@@ -201,6 +213,7 @@ export function lirePro(m) {
       })),
     },
     formations: formations(m),
+    estimation: estimer(m),
     engagements: m.carriere.engagements.map((e) => ({
       ...{ id: e.id, texte: engagements.texteDe(e), etat: e.etat, echeance: e.echeance, constat: e.constat },
       clubId: e.clubId,

@@ -2,30 +2,39 @@
  * Diplômes et modules du manager. On paie à l'inscription, on apprend dans la durée, on progresse à la fin. Règles
  * fictives. Le club peut payer, refuser ou demander une année de plus en échange. Aucun accès à la page.
  */
-import { ajouterJours, ecrireDate, joursDansMois, joursEntre, lireDate } from '../../donnees/services/calculAge.js';
+import { ajouterJours, joursEntre } from '../../donnees/services/calculAge.js';
 import { empreinte } from '../../donnees/services/hasard.js';
 import { siegeDe } from '../confiance.js';
 import { mouvement } from '../finances.js';
 import * as vie from '../vie.js';
 import { capacite } from './contrat.js';
 import { operer, payerAuMieux } from './compte.js';
+import { bourseDe, moisPlusTard } from './patrimoine.js';
 import { apprendre } from './personne.js';
 import * as K from './reglages.js';
 
 export const catalogue = { ...K.DIPLOMES, ...K.MODULES };
+export { moisPlusTard };
 const estDiplome = (id) => Object.hasOwn(K.DIPLOMES, id);
-/** Même jour, `n` mois plus tard ; un 31 devient le dernier jour du mois. */
-export function moisPlusTard(date, n) {
-  const d = lireDate(date),
-    k = d.m - 1 + n,
-    a = d.a + Math.floor(k / 12),
-    mois = (k % 12) + 1;
-  return ecrireDate(a, mois, Math.min(d.j, joursDansMois(a, mois)));
-}
 const poids = (id) => (estDiplome(id) ? 2 : 1);
 const charge = (m) => m.carriere.etudes.enCours.reduce((s, x) => s + poids(x.id), 0);
 const niveau = (d) => ['aucun', ...Object.keys(K.DIPLOMES)].indexOf(d);
-/** Pourquoi une inscription est impossible, ou null. `payeur` : moi, ou club. */
+/** Montant que la bourse réglerait aujourd'hui, en centimes. */
+export const bourseDuJour = (m, id = K.BOURSE.diplome) => {
+  const { personne: p, compte, bourse } = m.carriere;
+  return bourseDe(id, {
+    ...{ origine: p.origine, diplome: p.diplome, enPoste: Boolean(m.moi) },
+    ...{ solde: compte.solde, deja: Boolean(bourse) },
+  });
+};
+function refusBourse(m, id) {
+  if (!K.BOURSE.active || id !== K.BOURSE.diplome) return 'Aucune bourse n’existe pour cette formation.';
+  if (m.carriere.bourse) return 'La bourse ne se donne qu’une fois.';
+  if (m.moi) return 'La bourse est réservée aux managers sans club.';
+  if (m.carriere.compte.solde >= catalogue[id].cout) return 'Votre solde couvre l’inscription.';
+  return bourseDuJour(m, id) ? null : 'Votre profil ne donne pas droit à la bourse.';
+}
+/** Pourquoi une inscription est impossible, ou null. `payeur` : moi, club, ou bourse. */
 export function refus(m, { id, langue, payeur = 'moi' } = {}) {
   const x = catalogue[id],
     e = m.carriere.etudes,
@@ -47,6 +56,7 @@ export function refus(m, { id, langue, payeur = 'moi' } = {}) {
   }
   const place = m.moi ? K.CAPACITE_ETUDES.enPoste : K.CAPACITE_ETUDES.libre;
   if (charge(m) + poids(id) > place) return 'Votre emploi du temps est plein. Terminez d’abord une formation en cours.';
+  if (payeur === 'bourse') return refusBourse(m, id);
   if (payeur === 'club') {
     if (!m.moi) return 'Vous n’avez pas de club.';
     const d = e.demande;
@@ -56,15 +66,26 @@ export function refus(m, { id, langue, payeur = 'moi' } = {}) {
   }
   return m.carriere.compte.solde < x.cout ? `Il vous manque ${vie.euros(x.cout - m.carriere.compte.solde)}.` : null;
 }
-function commencer(m, { id, langue = null }, club = null) {
+/**
+ * `parts` : qui a payé quoi, en centimes. `cout` reste la part du club, seule base d'un remboursement, comme dans les
+ * anciennes sauvegardes.
+ */
+function commencer(m, { id, langue = null }, { club = null, parts }) {
   const e = m.carriere.etudes,
     x = catalogue[id];
   e.enCours.push({
     ...{ ref: `etu${++m.carriere.compteur}`, id, debut: m.date, fin: moisPlusTard(m.date, x.mois) },
     ...(x.langue ? { langue } : {}),
-    ...(club ? { clubId: club, cout: x.cout } : {}),
+    ...(club ? { clubId: club, cout: parts.club } : {}),
+    parts,
   });
 }
+const payer = (m, id, montant) =>
+  montant > 0 &&
+  operer(m, {
+    ...{ id: `etude|${id}|${m.date}`, type: 'formation', montant: -montant, motif: catalogue[id].nom },
+    contrepartie: 'Centre de formation des entraîneurs',
+  });
 /** Inscription. Payée par le manager tout de suite, ou demandée au club, qui répond en quelques jours. */
 export function inscrire(m, { id, langue = null, payeur = 'moi' }) {
   const non = refus(m, { id, langue, payeur });
@@ -77,11 +98,11 @@ export function inscrire(m, { id, langue = null, payeur = 'moi' }) {
     };
     return 'demande';
   }
-  operer(m, {
-    ...{ id: `etude|${id}|${m.date}`, type: 'formation', montant: -x.cout, motif: x.nom },
-    contrepartie: 'Centre de formation des entraîneurs',
-  });
-  commencer(m, { id, langue });
+  /* la bourse va droit au centre : seule la part personnelle passe par le compte */
+  const bourse = payeur === 'bourse' ? bourseDuJour(m, id) : 0;
+  payer(m, id, x.cout - bourse);
+  if (bourse) m.carriere.bourse = { date: m.date, diplome: id, montant: bourse };
+  commencer(m, { id, langue }, { parts: { moi: x.cout - bourse, ...(bourse ? { bourse } : {}) } });
   return 'inscrit';
 }
 /** Réponse du club : elle dépend de sa confiance et de ses moyens, avec une part de caractère fixe. */
@@ -140,7 +161,7 @@ function finDemande(m, d, etat, motif) {
 function financer(m, d) {
   const x = catalogue[d.id];
   mouvement(m.clubs.get(m.moi).fin, -x.cout, 'Formation du manager');
-  commencer(m, d, m.moi);
+  commencer(m, d, { club: m.moi, parts: { club: x.cout } });
   finDemande(m, d, 'accorde', `Le club paie ${vie.euros(x.cout)}. La formation commence aujourd’hui.`);
 }
 export function repondre(m, suite, choix) {

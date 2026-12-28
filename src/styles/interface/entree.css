@@ -260,7 +260,7 @@
 }
 .etapes {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
   margin-bottom: 28px;
 }
@@ -809,4 +809,42 @@ label.reglage {
     max-width: 200px;
     margin-inline: auto;
   }
+}
+/* ---------- Patrimoine de départ ---------- */
+.choix-argent {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.choix-argent .choix-carte {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 2px;
+  padding: 12px 14px;
+  text-align: left;
+}
+.choix-argent strong {
+  font-size: var(--t-titre);
+}
+.note-argent {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--r2);
+  background: var(--vert-doux);
+  color: var(--vert-texte);
+}
+.note-argent .ic {
+  flex: none;
+  margin-top: 0.2em;
+}
+.note-argent.alerte {
+  background: var(--ambre-doux);
+  color: var(--ambre-texte);
+}
+.estimation > .doux {
+  margin-top: 12px;
 }

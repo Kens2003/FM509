@@ -1,0 +1,12 @@
+# Patrimoine de départ et premier diplôme
+
+- Date et heure UTC — 28 décembre 2026 à 22 h 37 min 10 s.
+- Responsable humain — Jerry.
+- Contributions et outils — Jerry a fourni la mission et ses règles. Claude Code a écrit le code, les tests et les rapports.
+- Mission ou version — Carrière du manager V1.1, après la [V1](011-20261228-195609Z-jerry-carriere-manager-v1.md). Même mission : [019](019-20261228-223711Z-jerry-diplomes-obligatoires.md), [020](020-20261228-223712Z-jerry-financement-des-formations.md), [021](021-20261228-223713Z-jerry-negociations-lisibles.md), [022](022-20261228-223714Z-jerry-avance-dans-le-calendrier.md). Livrée, pas encore validée.
+- PDF détaillé — [Patrimoine de départ et premier diplôme](018-20261228-223710Z-jerry-patrimoine-de-depart.pdf).
+- Objectif et résultat — Avant, l’argent de départ dépendait du passé choisi et un manager sans économies ne pouvait pas payer son premier diplôme. Maintenant, une étape de la création propose sept montants ou une somme libre, avec une estimation jusqu’au diplôme C. Une bourse unique règle ce qui manque. L’argent personnel ne change ni la réputation, ni le recrutement, ni les résultats.
+- Fichiers touchés — `src/carriere/manager/patrimoine.js` (nouveau : lecture du montant, bourse, estimation) ; `reglages.js`, `compte.js`, `index.js`, `etudes.js` du même dossier ; `src/interface/composants/patrimoine.js` (nouveau), `pages/carriere.js`, `pages/professionnel.js`, `sources/professionnel.js`, `noyau/sauvegardes.js` ; `src/styles/interface/entree.css` ; `tests/manager-patrimoine.test.js` (nouveau), `tests/manager-compte.test.js`. Aucun fichier partagé.
+- Vérifications — `node --test tests/manager-patrimoine.test.js` : 11 sur 11. Contrôles communs aux cinq commits de la V1.1, faits sur la version complète avant l’envoi : `npm test`, 341 sur 341 ; `npm run test:ecran`, 38 sur 38 ; `npm run build` et `npm run format:check` réussis ; `npm run saison`, 4 574 matchs, 2,93 buts par match, aucun incident, les mêmes valeurs qu’avant la V1.1. Non exécutés : lecteur d’écran, Safari, Firefox, téléphone réel, vingt saisons de suite.
+- À tester — Nouvelle carrière, « Commencer sans club », choisir « Sans économies ». Attendu : 0 € au départ, puis « Avec une bourse » sur le diplôme C, une seule fois.
+- Pour l’autre membre — Une ancienne partie garde son solde, sans complément. À valider ensemble : la bourse est ouverte à tous les profils et le train de vie « Économe » est présélectionné.

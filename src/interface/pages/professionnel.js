@@ -17,6 +17,7 @@ import {
   puce,
   vide,
 } from '../composants/elements.js';
+import { estimation, texteBourse } from '../composants/patrimoine.js';
 import { courbe } from '../composants/graphiques.js';
 
 const ONGLETS = [
@@ -76,7 +77,7 @@ function situation(s, p) {
   const c = p.compte,
     v = c.previsions,
     mois = [...c.mois].reverse();
-  return h`<div class="chiffres quatre">${chiffre('Solde personnel', argent(c.solde), { ton: 'accent', sous: 'Séparé des comptes du club' })}${chiffre('Salaire net', argent(v.net), { sous: 'Par mois' })}${chiffre('Dépenses prévues', argent(v.vie + v.agent), { sous: 'Par mois' })}${chiffre('Autonomie', c.autonomie === null ? 'Solde stable' : pluriel(c.autonomie, 'mois', 'mois'), { sous: c.autonomie === null ? `${plus(v.variation)} par mois` : `${plus(v.variation)} par mois au rythme actuel` })}</div>
+  return h`<div class="chiffres quatre">${chiffre('Solde personnel', argent(c.solde), { ton: 'accent', sous: c.depart === null ? 'Séparé des comptes du club' : `Patrimoine de départ : ${argent(c.depart)}` })}${chiffre('Salaire net', argent(v.net), { sous: 'Par mois' })}${chiffre('Dépenses prévues', argent(v.vie + v.agent), { sous: 'Par mois' })}${chiffre('Autonomie', c.autonomie === null ? 'Solde stable' : pluriel(c.autonomie, 'mois', 'mois'), { sous: c.autonomie === null ? `${plus(v.variation)} par mois` : `${plus(v.variation)} par mois au rythme actuel` })}</div>
     <div class="grille"><div class="c6">${carte('Un mois complet', calcul(p), { ic: 'faCoins', sous: 'Un mois incomplet est payé au nombre de jours' })}${carte(
       'Train de vie',
       h`<div class="segments trains" role="group" aria-label="Train de vie">${c.trains.map((t) => h`<button type="button" data-a="train" data-id="${t.id}" aria-pressed="${String(t.id === c.train)}"><b>${t.nom}</b><small>${argent(t.cout)} par mois</small></button>`)}</div><p class="doux">Il ne change ni vos résultats ni votre réputation. Le nouveau montant compte à la fin du mois.</p>`,
@@ -143,7 +144,7 @@ const ETATS = {
   ...{ condition: ['Condition à accepter dans la messagerie', 'moyen'], caduc: ['Sans objet', ''] },
 };
 const formation = (x) =>
-  h`<li class="fiche-poste"><header><b>${x.nom}</b><small>${pluriel(x.mois, 'mois', 'mois')} · ${argent(x.cout)}</small>${x.acquis ? puce('Obtenu', 'bon', 'faCheck') : x.faite ? puce(`Suivi ${x.faite} fois`) : ''}</header><p>Progrès : ${x.gains}.${x.avant ? ` Après le ${bas(x.avant)}.` : ''}</p>${x.acquis ? '' : h`<footer>${bouton('Payer', { action: 'inscrire', id: x.id, genre: 'petit fort', raison: x.refus.moi, attrs: { 'aria-label': `Payer : ${x.nom}` } })}${bouton('Demander au club', { action: 'demander', id: x.id, genre: 'petit', raison: x.refus.club, attrs: { 'aria-label': `Demander au club : ${x.nom}` } })}</footer>`}</li>`;
+  h`<li class="fiche-poste"><header><b>${x.nom}</b><small>${pluriel(x.mois, 'mois', 'mois')} · ${argent(x.cout)}</small>${x.acquis ? puce('Obtenu', 'bon', 'faCheck') : x.faite ? puce(`Suivi ${x.faite} fois`) : ''}</header><p>Progrès : ${x.gains}.${x.avant ? ` Après le ${bas(x.avant)}.` : ''}</p>${x.acquis ? '' : h`<footer>${bouton('Payer', { action: 'inscrire', id: x.id, genre: 'petit fort', raison: x.refus.moi, attrs: { 'aria-label': `Payer : ${x.nom}` } })}${bouton('Demander au club', { action: 'demander', id: x.id, genre: 'petit', raison: x.refus.club, attrs: { 'aria-label': `Demander au club : ${x.nom}` } })}${x.refus.bourse ? '' : bouton('Avec une bourse', { action: 'bourse', id: x.id, genre: 'petit fort', attrs: { 'aria-label': `Avec une bourse : ${x.nom}` } })}</footer>`}</li>`;
 const formations = (p) => {
   const f = p.formations;
   return h`${
@@ -152,6 +153,17 @@ const formations = (p) => {
           'En cours',
           h`${f.enCours.map((x) => h`<div class="suivi-formation">${jauge(x.nom, x.part, { texte: `Fin le ${date(x.fin)}`, ton: 'accent', cls: 'mot' })}<small>Payée par : ${x.payeur}</small></div>`)}${f.demande ? h`<p>${puce(...ETATS[f.demande.etat])} ${f.demande.nom}${f.demande.motif ? ` : ${f.demande.motif}` : f.demande.etat === 'attente' ? `, réponse vers le ${date(f.demande.reponseLe)}` : ''}</p>` : ''}${f.rembourser ? h`<p class="doux">Si vous quittez le club aujourd’hui, ${argent(f.rembourser)} de formation seront à rembourser.</p>` : ''}`,
           { ic: 'faHourglassHalf' },
+        )
+      : ''
+  }${
+    p.estimation.diplome && !f.enCours.some((x) => x.id === p.estimation.diplome.id)
+      ? carte(
+          'Votre prochain diplôme',
+          estimation(p.estimation, {
+            solde: p.compte.solde * 100,
+            revenu: p.contrat ? 'salaire net et agent compris' : 'sans aucun revenu',
+          }),
+          { ic: 'faCoins' },
         )
       : ''
   }${carte('Diplômes', h`<ul class="postes-detail">${f.catalogue.filter((x) => x.diplome).map(formation)}</ul><p class="doux">Un diplôme rassure les clubs, surtout en première division. Il n’est jamais obligatoire.</p>`, { ic: 'faMedal', sous: p.personne.diplome })}${carte('Modules', h`<ul class="postes-detail">${f.catalogue.filter((x) => !x.diplome).map(formation)}</ul><p class="doux">En poste, vous pouvez suivre un diplôme ou deux modules à la fois. Sans club, un de plus. Refaire un module rapporte moins.</p>`, { ic: 'faSeedling' })}${
@@ -254,21 +266,25 @@ export function professionnel(ctx) {
   /** Inscription : ce que l'on paie, ce qu'il reste, ce que l'on gagne. */
   const inscrire = async (x, payeur) => {
     const club = payeur === 'club',
+      bourse = payeur === 'bourse' ? p.formations.bourse : 0,
+      reste = x.cout - bourse,
       r = await ctx.fenetre({
         titre: club ? `Demander : ${x.nom}` : x.nom,
         corps: h`${fiche([
           ['Durée', pluriel(x.mois, 'mois', 'mois')],
           ['Prix', argent(x.cout)],
-          !club && ['Solde après paiement', argent(p.compte.solde - x.cout)],
+          bourse && ['Bourse, versée au centre', argent(bourse)],
+          bourse && ['Votre part', argent(reste)],
+          !club && ['Solde après paiement', argent(p.compte.solde - reste)],
           ['Progrès à la fin', majuscule(x.gains)],
         ])}${
           x.langue
             ? h`<label class="champ"><span>Langue</span><select name="langue">${p.formations.langues.map((l) => h`<option value="${l.id}">${l.nom}</option>`)}</select></label>`
             : ''
-        }<p class="doux">${club ? 'Le club répond sous trois jours. Il peut accepter, refuser ou demander une année de contrat en plus. Si vous partez dans l’année qui suit, une part sera à rembourser.' : 'Le prix est payé aujourd’hui et n’est pas remboursé.'}</p>`,
+        }<p class="doux">${club ? 'Le club répond sous trois jours. Il peut accepter, refuser ou demander une année de contrat en plus. Si vous partez dans l’année qui suit, une part sera à rembourser.' : bourse ? texteBourse(x.nom, bourse * 100, x.cout * 100) : 'Le prix est payé aujourd’hui et n’est pas remboursé.'}</p>`,
         boutons: [
           { id: 'non', nom: 'Annuler' },
-          { id: 'oui', nom: club ? 'Envoyer la demande' : 'Payer et commencer', genre: 'fort' },
+          { id: 'oui', nom: club ? 'Envoyer la demande' : reste ? 'Payer et commencer' : 'Commencer', genre: 'fort' },
         ],
         surAction: async (id, d) => {
           if (id === 'oui')
@@ -291,6 +307,7 @@ export function professionnel(ctx) {
         ctx.redessiner();
       },
       inscrire: (b) => inscrire(trouver(b.dataset.id), 'moi'),
+      bourse: (b) => inscrire(trouver(b.dataset.id), 'bourse'),
       demander: (b) => inscrire(trouver(b.dataset.id), 'club'),
       engager: async (b) => {
         const x = p.agent.choix.find((y) => y.id === b.dataset.id);

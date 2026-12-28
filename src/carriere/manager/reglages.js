@@ -66,7 +66,7 @@ export const ORIGINES = {
     reputation: { mondiale: 3, nationale: 10, sportive: 12, dirigeants: 16, joueurs: 14, supporters: 14, medias: 8 },
     formateur: 12,
     competences: {},
-    ...{ base: 34, epargne: mille(12), grade: 'E+' },
+    ...{ base: 34, epargne: mille(20), grade: 'E+' },
   },
   confirme: {
     nom: 'Manager confirmé',
@@ -110,6 +110,28 @@ export const TRAINS = {
   prestige: ['Prestige', mille(15)],
 };
 export const OPERATIONS_MAX = 240;
+/**
+ * Patrimoine de départ : argent personnel disponible à la création, en euros entiers. Choix rapides, à régler ici. La
+ * suggestion d'un profil est son `epargne` ; le montant choisi la remplace, il ne s'y ajoute jamais.
+ */
+export const PATRIMOINES = {
+  aucun: ['Sans économies', 0],
+  modeste: ['Départ modeste', 2_000],
+  confortable: ['Départ confortable', 20_000],
+  aise: ['Aisé', 150_000],
+  millionnaire: ['Millionnaire', 1_000_000],
+  fortune: ['Fortune personnelle', 10_000_000],
+};
+/**
+ * Borne technique : mille milliards d'euros. Le compte garde des centimes entiers, exacts jusqu'à 2^53 ; cette borne en
+ * prend 1,1 % et laisse le reste aux revenus d'une longue carrière.
+ */
+export const PATRIMOINE_MAX = 1_000_000_000_000;
+/**
+ * Bourse : une seule fois par carrière, sans emploi et sans diplôme, elle règle au centre ce qui manque pour ce diplôme.
+ * `origines` : profils concernés, ou null pour tous (un ancien joueur sans argent serait sinon bloqué pour toujours).
+ */
+export const BOURSE = { active: true, diplome: 'C', origines: null };
 
 /* ---------- Agents ---------- */
 /** `reseau` : chance, deux fois par mois, d'apporter une piste. `marge` : points de négociation gagnés. */

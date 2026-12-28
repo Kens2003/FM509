@@ -102,14 +102,16 @@ test('rapprochement : le solde suit toujours le journal, et une dépense ne pass
   assert.equal(M.compte.operer(w, { id: 'x', type: 'divers', montant: 500 }), false, 'même identifiant');
   M.compte.changerTrain(w, 'prestige');
   auPremier(w, '2026-08-01');
-  assert.equal(c.solde, 0);
-  assert.ok(c.mois[0].reduit, 'les dépenses se réduisent à ce qui reste');
+  assert.equal(c.solde, 20_000 * 100 + 500 - 15_000 * 100, 'un mois entier de prestige, payé');
   auPremier(w, '2026-09-01');
+  assert.equal(c.solde, 0);
+  assert.ok(c.mois[1].reduit, 'les dépenses se réduisent à ce qui reste');
+  auPremier(w, '2026-10-01');
   assert.equal(c.solde, 0, 'ni dette, ni argent offert');
   assert.equal(w.incidents.length, 0);
   /* un solde changé hors du journal est signalé */
   c.solde += 7;
-  auPremier(w, '2026-10-01');
+  auPremier(w, '2026-11-01');
   assert.equal(w.incidents.at(-1).type, 'compte personnel');
 });
 

@@ -7,12 +7,14 @@ import { ouvrirCarriere, fermerCarriere, carriereOuverte } from '../noyau/sessio
 import { BASE } from '../sources/base.js';
 import { avatar, drapeau, ecusson, maillot, NATIONS, nomPays } from '../composants/dessins.js';
 import { bouton, vide, fiche, puce, choix, recherche } from '../composants/elements.js';
-import { argent, cle, date, instant, duree, pluriel } from '../noyau/format.js';
+import { estimation } from '../composants/patrimoine.js';
+import { argent, cle, date, instant, duree, nombre, pluriel } from '../noyau/format.js';
 import { calculerAge } from '../../donnees/services/calculAge.js';
 import { cadre } from './entree.js';
 import { codePays } from '../sources/raccordement.js';
 import { motReputation } from '../sources/professionnel.js';
 import * as K from '../../carriere/manager/reglages.js';
+import * as patrimoine from '../../carriere/manager/patrimoine.js';
 import { FORMATIONS } from '../../tactique/formations.js';
 
 const ICONES = {
@@ -27,6 +29,7 @@ const ETAPES = [
   ['pays', 'Pays'],
   ['club', 'Club'],
   ['manager', 'Manager'],
+  ['patrimoine', 'Patrimoine'],
   ['resume', 'Confirmation'],
 ];
 const COUPES = [
@@ -55,6 +58,9 @@ const neuf = () => ({
   clubId: null,
   sansClub: false,
   essai: false,
+  /* null : la suggestion du profil. Sinon, le choix du joueur : { id, texte }, gardé même s'il change de profil. */
+  argent: null,
+  train: 'econome',
   manager: {
     ...{ nom: '', prenom: '', nomFamille: '', naissance: '', ville: '', pays: 'FRA', nationalite: 'FRA' },
     ...{ langues: { fr: 4 }, profil: 'debutant', diplome: 'aucun' },
@@ -62,11 +68,21 @@ const neuf = () => ({
     avatar: { coupe: 'courte', tenue: 'costume', couleur: '#ff4000' },
   },
 });
+/** Montant retenu : le choix explicite du joueur, zéro compris, ou la suggestion du profil. { montant } ou { erreur }. */
+export const sommeDe = (b) =>
+  b.argent ? patrimoine.lireMontant(b.argent.texte) : { montant: patrimoine.suggestion(b.manager.profil) };
+const estimerDepart = (b, montant, date) =>
+  patrimoine.estimer(date, {
+    ...{ solde: montant * 100, train: b.train, diplome: b.manager.diplome },
+    ...{ origine: b.manager.profil, enPoste: Boolean(b.clubId) },
+  });
 const brouillons = { reel: neuf(), apercu: neuf() };
 
 /** Ce que ces choix changent dans le jeu, dit avant de valider. */
-function consequences(m) {
-  const o = K.ORIGINES[m.profil],
+function consequences(b) {
+  const m = b.manager,
+    { montant } = sommeDe(b),
+    o = K.ORIGINES[m.profil],
     r = o.reputation,
     fort = Object.entries(o.competences)
       .filter(([, v]) => v >= K.NEUTRE)
@@ -85,7 +101,7 @@ function consequences(m) {
           ? 'Deuxième division et petits clubs de première division'
           : 'Clubs de première division, sauf les plus grands',
     ],
-    ['Épargne', `${argent(o.epargne / 100)}, soit ${Math.floor(o.epargne / K.TRAINS.courant[1])} mois sans salaire`],
+    ['Argent personnel', montant === undefined ? 'À préciser' : `${argent(montant)}, à votre choix`],
     ['Points forts', fort.length ? fort.join(', ') : 'Aucun pour l’instant : tout s’apprend'],
     [
       'Personnalité',
@@ -124,7 +140,7 @@ export function nouvelle(ctx) {
         ['Club', club ? h`<span class="nom-club">${ecusson(club, 22)}${club.nom}</span>` : 'Sans club'],
         ['Début', date(sauvegardes.DEBUT.date)],
       ],
-    )}<h4>Ce que cela change</h4>${fiche(consequences(m))}</aside>`;
+    )}<h4>Ce que cela change</h4>${fiche(consequences(b))}</aside>`;
   };
   const corps = {
     pays: () =>
@@ -215,6 +231,40 @@ export function nouvelle(ctx) {
         <fieldset><legend>Apparence</legend><div class="champs">${liste('coupe', 'Coiffure', COUPES, m.avatar.coupe)}${liste('tenue', 'Tenue', TENUES, m.avatar.tenue)}${liste('couleur', 'Couleur', COULEURS, m.avatar.couleur)}</div></fieldset>
       </div></div>${apercuManager()}</div>`;
     },
+    patrimoine: () => {
+      const { montant, erreur } = sommeDe(b),
+        suggere = patrimoine.suggestion(b.manager.profil),
+        rapide = Object.entries(K.PATRIMOINES).find(([, [, v]]) => v === suggere)?.[0],
+        actif = b.argent?.id ?? rapide ?? 'suggestion',
+        cartes = [
+          ...(rapide ? [] : [['suggestion', 'Suggestion du profil', suggere]]),
+          ...Object.entries(K.PATRIMOINES).map(([id, [nom, v]]) => [id, nom, v]),
+        ];
+      return h`<div class="deux-colonnes"><div class="carte"><div class="carte-corps formulaire">
+        <p>C’est l’argent personnel dont vous disposez en euros le ${date(sauvegardes.DEBUT.date)}. Il ne dépend ni de votre profil, ni de votre diplôme, ni de votre club. Il ne change ni votre réputation, ni vos chances d’être recruté, ni vos résultats, et n’entre jamais dans les caisses d’un club.</p>
+        <fieldset><legend>Montant</legend><div class="choix-argent">${cartes.map(
+          ([id, nom, v]) =>
+            h`<button type="button" class="choix-carte" data-a="somme" data-id="${id}" data-valeur="${v}" aria-pressed="${String(id === actif)}"><b>${nom}</b><strong>${argent(v)}</strong>${v === suggere && h`<small>Suggéré pour ce profil</small>`}</button>`,
+        )}<button type="button" class="choix-carte" data-a="somme" data-id="perso" aria-pressed="${String(actif === 'perso')}"><b>Personnalisé</b><small>Un montant libre, en euros entiers</small></button></div>${
+          actif === 'perso' &&
+          h`<label class="champ"><span>Montant en euros</span><input type="text" name="montant" inputmode="numeric" autocomplete="off" data-a-change="montant" value="${b.argent.texte}"${erreur ? brut(' aria-invalid="true" aria-describedby="err-montant"') : ''} />${erreur && h`<span class="erreur" id="err-montant" role="alert">${icone('faTriangleExclamation')}${erreur}</span>`}</label>`
+        }${b.argent && montant !== suggere && bouton(`Rétablir ${argent(suggere)}, le montant suggéré`, { action: 'suggestion', icone: 'faRotateLeft' })}</fieldset>
+        <fieldset><legend>Train de vie</legend><div class="segments trains" role="group" aria-label="Train de vie">${Object.entries(
+          K.TRAINS,
+        ).map(
+          ([id, [nom, v]]) =>
+            h`<button type="button" data-a="train" data-id="${id}" aria-pressed="${String(id === b.train)}"><b>${nom}</b><small>${argent(v / 100)} par mois</small></button>`,
+        )}</div><p class="doux">Vous pourrez le changer à tout moment dans votre espace professionnel. Le montant de départ, lui, ne se change plus ensuite.</p></fieldset>
+      </div></div><aside class="carte" aria-label="Ce que cela permet"><div class="carte-corps"><h3>Ce que cela permet</h3>${
+        montant === undefined
+          ? h`<p class="doux">Indiquez d’abord un montant valable.</p>`
+          : estimation(estimerDepart(b, montant, sauvegardes.DEBUT.date), {
+              solde: montant * 100,
+              revenu: club ? 'sans compter votre salaire' : 'sans aucun revenu',
+              creation: true,
+            })
+      }</div></aside></div>`;
+    },
     resume: () =>
       h`<div class="deux-colonnes"><section class="carte"><div class="carte-corps">${club ? h`<div class="resume-club">${ecusson(club, 84)}<div><h3>${club.nom}</h3><p class="doux">${[club.ville, nomPays(club.pays)].filter(Boolean).join(', ')}</p></div>${maillot(club.tenue, 10, { taille: 84 })}</div>` : vide('faPersonWalking', 'Vous commencez sans club.', null, 'Votre carrière débute au lancement de la saison 2026-2027.')}${fiche(
         [
@@ -224,6 +274,9 @@ export function nouvelle(ctx) {
             'Championnat',
             club ? base.competitions.find((c) => c.type === 'championnat' && c.clubs.includes(club.id))?.nom : 'Aucun',
           ],
+          ['Diplôme', K.DIPLOMES[b.manager.diplome]?.nom ?? 'Aucun'],
+          ['Argent personnel', h`<strong>${argent(sommeDe(b).montant)}</strong>`],
+          ['Train de vie', `${K.TRAINS[b.train][0]}, ${argent(K.TRAINS[b.train][1] / 100)} par mois`],
         ],
       )}</div></section>${apercuManager()}</div>`,
   }[b.etape]();
@@ -231,9 +284,14 @@ export function nouvelle(ctx) {
     pays: 'Où voulez-vous entraîner ?',
     club: 'Choisissez votre club',
     manager: 'Créez votre manager',
+    patrimoine: 'Patrimoine de départ',
     resume: 'Tout est prêt',
   };
-  const suite = { club: b.clubId ? null : 'Choisissez un club.', pays: b.pays ? null : 'Choisissez un pays.' }[b.etape];
+  const suite = {
+    club: b.clubId ? null : 'Choisissez un club.',
+    pays: b.pays ? null : 'Choisissez un pays.',
+    patrimoine: sommeDe(b).erreur ?? null,
+  }[b.etape];
   const assistant = h`<ol class="etapes" aria-label="Étapes">${ETAPES.map(([e, n], k) => h`<li class="${k < i ? 'faite' : ''}"${k === i ? brut(' aria-current="step"') : ''}><i>${k < i ? icone('faCheck') : k + 1}</i><span>${n}</span></li>`)}</ol><section class="etape"><h2 tabindex="-1">${titres[b.etape]}</h2>${corps}</section><footer class="pied-etapes">${i > 0 ? bouton('Retour', { action: 'precedent', icone: 'faArrowLeft' }) : h`<span></span>`}${b.etape === 'resume' ? bouton('Commencer la carrière', { action: 'creer', genre: 'fort', icone: 'faPlay' }) : (b.etape !== 'pays' || base.pays.length > 0) && bouton(b.etape === 'club' && club ? `Continuer avec ${club.nom}` : 'Suivant', { action: 'suivant', genre: 'fort', icone: 'faArrowRight', raison: suite })}</footer>`;
   return {
     titre: 'Nouvelle carrière',
@@ -295,13 +353,43 @@ export function nouvelle(ctx) {
         const v = document.querySelector('.carte-manager');
         if (v) v.outerHTML = String(apercuManager());
       },
+      somme: (x) => {
+        const { id, valeur } = x.dataset;
+        /* « Personnalisé » reprend le montant affiché : rien ne change tant qu'on n'écrit pas */
+        if (id === 'perso') b.argent = { id, texte: nombre(sommeDe(b).montant ?? 0) };
+        else b.argent = { id, texte: valeur };
+        ctx.redessiner();
+        const champ = document.querySelector('input[name=montant]');
+        if (champ) champ.select();
+        else document.querySelector(`[data-a=somme][data-id="${id}"]`)?.focus({ preventScroll: true });
+      },
+      montant: (c) => {
+        const { montant } = patrimoine.lireMontant(c.value);
+        b.argent = { id: 'perso', texte: montant === undefined ? c.value : nombre(montant) };
+        ctx.redessiner();
+      },
+      suggestion: () => {
+        b.argent = null;
+        ctx.redessiner();
+      },
+      train: (x) => {
+        b.train = x.dataset.id;
+        ctx.redessiner();
+        document.querySelector(`[data-a=train][data-id="${b.train}"]`)?.focus({ preventScroll: true });
+      },
       creer: async () => {
+        const { montant, erreur } = sommeDe(b);
+        if (erreur) return aller('patrimoine');
         if (demo) {
           ctx.avis('Dans l’aperçu, aucune carrière n’est créée.');
           brouillons.apercu = neuf();
           return ctx.aller('quartier');
         }
-        const s = sauvegardes.creer({ manager: b.manager, clubId: club?.id ?? null, clubNom: club?.nom ?? null });
+        const s = sauvegardes.creer({
+          manager: { ...b.manager, patrimoine: montant, train: b.train },
+          clubId: club?.id ?? null,
+          clubNom: club?.nom ?? null,
+        });
         await ouvrirCarriere(s.id);
         brouillons.reel = neuf();
         ctx.remplacer('#/carriere/quartier');

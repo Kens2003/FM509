@@ -14,6 +14,7 @@ import * as engagements from './engagements.js';
 import * as etudes from './etudes.js';
 import * as libre from './libre.js';
 import * as parcours from './parcours.js';
+import * as patrimoine from './patrimoine.js';
 import * as personne from './personne.js';
 import * as K from './reglages.js';
 import * as reputation from './reputation.js';
@@ -33,6 +34,7 @@ export function lireCarriere(etat) {
 export function ouvrir(m, p, ancienne) {
   if (m.carriere) return;
   const moi = personne.identite(m, p),
+    argent = ancienne ? null : patrimoine.lireDepart(p),
     c = m.clubs.get(m.moi),
     /* une ancienne carrière n'a pas de profil au sens d'aujourd'hui : rien ne doit la changer */
     o = ancienne ? null : K.ORIGINES[moi.origine];
@@ -44,10 +46,21 @@ export function ouvrir(m, p, ancienne) {
     reputation: o
       ? reputation.reputationNeuve({ ...o.reputation, formateur: o.formateur }, pays)
       : reputation.reputationEgale(egal, pays, { medias: m.presse.medias, supporters: m.presse.supporters }),
-    compte: compte.compteNeuf(m.date, o?.epargne ?? 0),
+    /* le montant choisi remplace la suggestion du profil, zéro compris ; une ancienne carrière ne reçoit rien */
+    compte: compte.compteNeuf(m.date, argent?.montant ?? o?.epargne ?? 0),
+    patrimoine: ancienne ? null : { montant: argent?.montant ?? o?.epargne ?? 0, date: m.date },
     ...{ agent: null, etudes: { enCours: [], finies: [], demande: null }, emplois: [], mandats: [], engagements: [] },
-    ...{ carnet: {}, activites: {}, pause: null, integration: 100, dernierSalaire: null, renegocie: null },
+    ...{
+      carnet: {},
+      activites: {},
+      pause: null,
+      integration: 100,
+      dernierSalaire: null,
+      renegocie: null,
+      bourse: null,
+    },
   };
+  if (argent?.train) m.carriere.compte.train = argent.train;
   if (ancienne) reprendre(m);
   /* sans club dès le départ : la recherche commence aujourd'hui, avec le même filet que les autres */
   if (!m.moi && (p || ancienne) && m.defi?.statut !== 'encours') m.poste.libreDepuis ??= m.date;
@@ -163,5 +176,6 @@ export * as engagements from './engagements.js';
 export * as etudes from './etudes.js';
 export * as libre from './libre.js';
 export * as parcours from './parcours.js';
+export * as patrimoine from './patrimoine.js';
 export * as personne from './personne.js';
 export * as reputation from './reputation.js';

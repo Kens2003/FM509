@@ -3,6 +3,7 @@
  * Une sauvegarde illisible ou trop récente n'est ni modifiée ni effacée : elle est signalée.
  */
 import { calculerAge, lireDate } from '../../donnees/services/calculAge.js';
+import { refusMontant } from '../../carriere/manager/patrimoine.js';
 import { stockage } from './stockage.js';
 
 export const FORMAT = 'fm509-carriere';
@@ -29,6 +30,8 @@ export function erreursManager(m) {
   if (nom.length < 2) e.nom = 'Indiquez un nom d’au moins 2 caractères.';
   else if (nom.length > 40) e.nom = 'Le nom ne peut pas dépasser 40 caractères.';
   if (!m?.nationalite) e.nationalite = 'Choisissez une nationalité.';
+  /* absent des carrières d'avant : elles gardent leur solde */
+  if (m?.patrimoine !== undefined && refusMontant(m.patrimoine)) e.patrimoine = refusMontant(m.patrimoine);
   /* une date de naissance remplace l'âge déclaré ; les carrières d'avant n'en ont pas */
   if (m?.naissance !== undefined) {
     const age = lireDate(m.naissance)?.j ? calculerAge(m.naissance, DEBUT.date) : null;
