@@ -1237,3 +1237,11 @@
 .encart-diplome.ferme {
   border-inline-start: 4px solid var(--ambre-texte);
 }
+
+.demande-etude {
+  display: grid;
+  gap: 0.75rem;
+}
+.demande-etude > p {
+  margin: 0;
+}

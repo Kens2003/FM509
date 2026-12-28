@@ -173,6 +173,21 @@ export const DELAI_MODULE = 300,
   /* une formation payée par le club se rembourse en partie si l'on part avant ce délai */
   FIDELITE_FORMATION = 365;
 
+/**
+ * Quand le club paie une formation. La note part de la confiance de la direction ; réputation, résultats, prix et caractère
+ * la déplacent. `seuils` : note minimale de chaque réponse. `marge` : argent libre du club, en nombre de fois le prix.
+ */
+export const FINANCEMENT = {
+  part: 0.5,
+  seuils: { integral: 64, prolongation: 56, partiel: 45 },
+  marge: { rien: 2, partiel: 4 },
+  ...{ reputation: 0.15, resultats: 8, caractere: 10 },
+  cher: { part: 0.0006, points: 12 },
+  /* au-delà de ce nombre d'années restantes, une année de plus n'intéresse pas le club */
+  contratLong: 3,
+  ...{ reponse: 3, reflexion: 14, rappel: 120 },
+};
+
 /* ---------- Réputation ---------- */
 export const DIMENSIONS = {
   mondiale: 'Mondiale',

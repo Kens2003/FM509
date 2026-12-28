@@ -14,6 +14,8 @@ export const euros = (c) => {
   const e = c / 100;
   return e >= 1e6 ? `${String(Math.round(e / 1e5) / 10).replace('.', ',')} M€` : `${Math.round(e / 1000)} k€`;
 };
+/** Montant à l'euro près, pour l'argent personnel : « 3 k€ » cacherait 2 500 €. */
+export const eurosExacts = (c) => `${Math.round(c / 100).toLocaleString('fr-FR')} €`;
 /**
  * `evenement` : { genre, niveau } pour ce qui mérite une fenêtre, voir src/interface/evenements.js. `cle` : un même fait
  * ne se raconte qu'une fois.

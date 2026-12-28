@@ -122,6 +122,21 @@ export const SITUATIONS = {
       return w;
     },
   },
+  'formation-partielle': {
+    texte: 'En poste à Marseille avec le diplôme C. Le club propose de payer la moitié du diplôme B : 2 500 € chacun.',
+    monter(commun) {
+      const w = nouveauMonde(commun, { diplome: 'C' }),
+        c = w.clubs.get(w.moi);
+      avancer(w, 10);
+      manager.etudes.inscrire(w, { id: 'B', payeur: 'club' });
+      const { siege } = c;
+      siege.confiance = 50;
+      siege.confiance = 100 - manager.etudes.avisDuClub(w, 'B').note;
+      w.date = w.carriere.etudes.demande.reponseLe;
+      manager.etudes.jour(w);
+      return w;
+    },
+  },
   'budget-30-millions': {
     texte: 'Un club qui peut vraiment dégager 30 M€. Demandez-les dans Finances, onglet Direction.',
     monter(commun) {

@@ -97,7 +97,9 @@ test('parties d’essai : chacune s’importe et montre l’événement annoncé
       await s.preparer({ page: 'emplois' });
       return s;
     };
-  assert.equal(Object.keys(SITUATIONS).length, 4);
+  assert.equal(Object.keys(SITUATIONS).length, 5);
+  const etude = (await ouvrir('formation-partielle')).pro.formations.demande;
+  assert.deepEqual([etude.offre.club, etude.offre.moi, etude.refus], [2500, 2500, null]);
   const deux = await ouvrir('deux-offres'),
     [a, b] = deux.dossiers.filter((d) => d.etape === 'offre').sort((x, y) => x.offre.salaire - y.offre.salaire);
   assert.ok(b.offre.salaire > a.offre.salaire * 1.2);

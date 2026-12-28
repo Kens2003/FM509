@@ -18,6 +18,7 @@ import {
   vide,
 } from '../composants/elements.js';
 import { estimation, texteBourse } from '../composants/patrimoine.js';
+import { raisons } from '../composants/postes.js';
 import { courbe } from '../composants/graphiques.js';
 
 const ONGLETS = [
@@ -140,9 +141,37 @@ const competences = (p) =>
 
 /* ---------- Formations ---------- */
 const ETATS = {
-  ...{ attente: ['À l’étude', 'accent'], accorde: ['Payée par le club', 'bon'], refus: ['Refusée', 'mauvais'] },
-  ...{ condition: ['Condition à accepter dans la messagerie', 'moyen'], caduc: ['Sans objet', ''] },
+  ...{ attente: ['À l’étude', 'accent'], accorde: ['Acceptée', 'bon'], refus: ['Refusée', 'mauvais'] },
+  ...{ condition: ['Réponse attendue', 'moyen'], caduc: ['Sans objet', ''], expire: ['Expirée', ''] },
 };
+const OFFRES = {
+  integral: 'Le club paie tout',
+  partiel: 'Le club paie une partie',
+  prolongation: 'Le club paie tout, contre une année de contrat',
+};
+/** La demande au club : montants, raisons et conséquences, avant tout engagement. */
+function demande(d) {
+  if (!d) return '';
+  const o = d.offre;
+  return h`<section class="demande-etude" aria-label="Demande au club : ${d.nom}"><p>${puce(...ETATS[d.etat])} <b>${d.nom}</b>${
+    d.motif ? ` : ${d.motif}` : d.etat === 'attente' ? `, réponse vers le ${date(d.reponseLe)}` : ''
+  }</p>${
+    d.etat === 'condition' && o
+      ? h`${fiche([
+          ['Réponse du club', OFFRES[o.type]],
+          ['Prix', argent(d.cout)],
+          ['Part du club', argent(o.club)],
+          ['Reste à payer', argent(o.moi)],
+          ['Contrat', o.finContrat ? `Prolongé d’un an, jusqu’au ${date(o.finContrat)}, au même salaire` : 'Inchangé'],
+          ['Votre réponse avant le', date(d.echeance)],
+        ])}`
+      : ''
+  }${d.facteurs.length ? raisons(d.facteurs) : ''}${
+    d.etat === 'condition'
+      ? h`<div class="rang">${bouton('Accepter', { action: 'accepterEtude', genre: 'fort', icone: 'faCheck', raison: d.refus })}${bouton('Refuser', { action: 'refuserEtude', genre: 'danger-doux' })}</div>${o ? h`<p class="doux">Rien n’est payé avant votre accord. Si vous partez avant la fin ou dans l’année qui suit, une partie des ${argent(o.club)} du club sera à rembourser.</p>` : ''}`
+      : ''
+  }</section>`;
+}
 const formation = (x) =>
   h`<li class="fiche-poste"><header><b>${x.nom}</b><small>${pluriel(x.mois, 'mois', 'mois')} · ${argent(x.cout)}</small>${x.acquis ? puce('Obtenu', 'bon', 'faCheck') : x.faite ? puce(`Suivi ${x.faite} fois`) : ''}</header>${x.acces ? h`<p><b>Ouvre : ${bas(x.acces)}.</b></p>` : ''}<p>Progrès : ${x.gains}.${x.avant ? ` Après le ${bas(x.avant)}.` : ''}</p>${x.acquis ? '' : h`<footer>${bouton('Payer', { action: 'inscrire', id: x.id, genre: 'petit fort', raison: x.refus.moi, attrs: { 'aria-label': `Payer : ${x.nom}` } })}${bouton('Demander au club', { action: 'demander', id: x.id, genre: 'petit', raison: x.refus.club, attrs: { 'aria-label': `Demander au club : ${x.nom}` } })}${x.refus.bourse ? '' : bouton('Avec une bourse', { action: 'bourse', id: x.id, genre: 'petit fort', attrs: { 'aria-label': `Avec une bourse : ${x.nom}` } })}</footer>`}</li>`;
 const formations = (p) => {
@@ -151,7 +180,7 @@ const formations = (p) => {
     f.enCours.length || f.demande
       ? carte(
           'En cours',
-          h`${f.enCours.map((x) => h`<div class="suivi-formation">${jauge(x.nom, x.part, { texte: `Fin le ${date(x.fin)}`, ton: 'accent', cls: 'mot' })}<small>Payée par : ${x.payeur}</small></div>`)}${f.demande ? h`<p>${puce(...ETATS[f.demande.etat])} ${f.demande.nom}${f.demande.motif ? ` : ${f.demande.motif}` : f.demande.etat === 'attente' ? `, réponse vers le ${date(f.demande.reponseLe)}` : ''}</p>` : ''}${f.rembourser ? h`<p class="doux">Si vous quittez le club aujourd’hui, ${argent(f.rembourser)} de formation seront à rembourser.</p>` : ''}`,
+          h`${f.enCours.map((x) => h`<div class="suivi-formation">${jauge(x.nom, x.part, { texte: `Fin le ${date(x.fin)}`, ton: 'accent', cls: 'mot' })}<small>Payée par : ${x.payeur}</small></div>`)}${demande(f.demande)}${f.rembourser ? h`<p class="doux">Si vous quittez le club aujourd’hui, ${argent(f.rembourser)} de formation seront à rembourser.</p>` : ''}`,
           { ic: 'faHourglassHalf' },
         )
       : ''
@@ -281,7 +310,7 @@ export function professionnel(ctx) {
           x.langue
             ? h`<label class="champ"><span>Langue</span><select name="langue">${p.formations.langues.map((l) => h`<option value="${l.id}">${l.nom}</option>`)}</select></label>`
             : ''
-        }<p class="doux">${club ? 'Le club répond sous trois jours. Il peut accepter, refuser ou demander une année de contrat en plus. Si vous partez dans l’année qui suit, une part sera à rembourser.' : bourse ? texteBourse(x.nom, bourse * 100, x.cout * 100) : 'Le prix est payé aujourd’hui et n’est pas remboursé.'}</p>`,
+        }<p class="doux">${club ? 'Le club répond sous trois jours, selon sa confiance en vous, votre réputation, vos résultats, le prix et son argent disponible. S’il paie tout, la formation commence aussitôt. S’il ne paie que la moitié ou demande une année de contrat, rien n’est engagé sans votre accord. Si vous partez dans l’année qui suit, une part de ce qu’il a payé sera à rembourser.' : bourse ? texteBourse(x.nom, bourse * 100, x.cout * 100) : 'Le prix est payé aujourd’hui et n’est pas remboursé.'}</p>`,
         boutons: [
           { id: 'non', nom: 'Annuler' },
           { id: 'oui', nom: club ? 'Envoyer la demande' : reste ? 'Payer et commencer' : 'Commencer', genre: 'fort' },
@@ -309,6 +338,28 @@ export function professionnel(ctx) {
       inscrire: (b) => inscrire(trouver(b.dataset.id), 'moi'),
       bourse: (b) => inscrire(trouver(b.dataset.id), 'bourse'),
       demander: (b) => inscrire(trouver(b.dataset.id), 'club'),
+      accepterEtude: async () => {
+        const d = p.formations.demande,
+          o = d.offre;
+        if (
+          !(await ctx.confirmer({
+            titre: `Accepter : ${d.nom}`,
+            texte: o?.moi
+              ? `${argent(o.moi)} partent de votre compte aujourd’hui, le club paie ${argent(o.club)}, et la formation commence.`
+              : `Le club paie ${argent(d.cout)}. Votre contrat ${o ? `va jusqu’au ${date(o.finContrat)}` : 'est prolongé d’un an'}, au même salaire.`,
+            oui: 'Accepter',
+          }))
+        )
+          return;
+        await ctx.agir('repondreEtude', { reponse: 'accepter' });
+        ctx.avis('Formation commencée');
+        ctx.redessiner();
+      },
+      refuserEtude: async () => {
+        await ctx.agir('repondreEtude', { reponse: 'refuser' });
+        ctx.avis('Proposition refusée. Vous pouvez payer vous-même.');
+        ctx.redessiner();
+      },
       engager: async (b) => {
         const x = p.agent.choix.find((y) => y.id === b.dataset.id);
         if (

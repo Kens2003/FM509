@@ -1,6 +1,7 @@
 /**
  * Diplômes et modules du manager. On paie à l'inscription, on apprend dans la durée, on progresse à la fin. Règles
- * fictives. Le club peut payer, refuser ou demander une année de plus en échange. Aucun accès à la page.
+ * fictives. Le club peut tout payer, en payer une partie, demander une année de contrat en échange, ou refuser. Aucun accès
+ * à la page.
  */
 import { ajouterJours, joursEntre } from '../../donnees/services/calculAge.js';
 import { empreinte } from '../../donnees/services/hasard.js';
@@ -13,6 +14,7 @@ import { bourseDe, moisPlusTard } from './patrimoine.js';
 import * as eligibilite from './eligibilite.js';
 import { apprendre } from './personne.js';
 import * as K from './reglages.js';
+import { pertinente } from './reputation.js';
 
 export const catalogue = { ...K.DIPLOMES, ...K.MODULES };
 export { moisPlusTard };
@@ -35,8 +37,8 @@ function refusBourse(m, id) {
   if (m.carriere.compte.solde >= catalogue[id].cout) return 'Votre solde couvre l’inscription.';
   return bourseDuJour(m, id) ? null : 'Votre profil ne donne pas droit à la bourse.';
 }
-/** Pourquoi une inscription est impossible, ou null. `payeur` : moi, club, ou bourse. */
-export function refus(m, { id, langue, payeur = 'moi' } = {}) {
+/** Pourquoi cette formation ne peut pas être suivie aujourd'hui, sans parler d'argent, ou null. */
+function refusSuivre(m, { id, langue } = {}) {
   const x = catalogue[id],
     e = m.carriere.etudes,
     p = m.carriere.personne;
@@ -56,16 +58,24 @@ export function refus(m, { id, langue, payeur = 'moi' } = {}) {
     if ((p.langues[langue] ?? 0) >= 3) return 'Vous parlez déjà cette langue couramment.';
   }
   const place = m.moi ? K.CAPACITE_ETUDES.enPoste : K.CAPACITE_ETUDES.libre;
-  if (charge(m) + poids(id) > place) return 'Votre emploi du temps est plein. Terminez d’abord une formation en cours.';
+  return charge(m) + poids(id) > place
+    ? 'Votre emploi du temps est plein. Terminez d’abord une formation en cours.'
+    : null;
+}
+const manque = (m, montant) =>
+  m.carriere.compte.solde < montant ? `Il vous manque ${vie.eurosExacts(montant - m.carriere.compte.solde)}.` : null;
+/** Pourquoi une inscription est impossible, ou null. `payeur` : moi, club, ou bourse. */
+export function refus(m, { id, langue, payeur = 'moi' } = {}) {
+  const non = refusSuivre(m, { id, langue });
+  if (non) return non;
   if (payeur === 'bourse') return refusBourse(m, id);
-  if (payeur === 'club') {
-    if (!m.moi) return 'Vous n’avez pas de club.';
-    const d = e.demande;
-    if (d?.etat === 'attente') return 'Le club étudie déjà une demande.';
-    const n = d ? 120 - joursEntre(d.date, m.date) : 0;
-    return n > 0 && d.clubId === m.moi ? `Le club a déjà répondu à une demande. Revenez dans ${n} jours.` : null;
-  }
-  return m.carriere.compte.solde < x.cout ? `Il vous manque ${vie.euros(x.cout - m.carriere.compte.solde)}.` : null;
+  if (payeur !== 'club') return manque(m, catalogue[id].cout);
+  if (!m.moi) return 'Vous n’avez pas de club.';
+  const d = m.carriere.etudes.demande;
+  if (d?.etat === 'attente') return 'Le club étudie déjà une demande.';
+  if (d?.etat === 'condition') return 'Le club attend votre réponse à sa proposition.';
+  const n = d && d.etat !== 'caduc' ? K.FINANCEMENT.rappel - joursEntre(d.date, m.date) : 0;
+  return n > 0 && d.clubId === m.moi ? `Le club a déjà répondu à une demande. Revenez dans ${n} jours.` : null;
 }
 /**
  * `parts` : qui a payé quoi, en centimes. `cout` reste la part du club, seule base d'un remboursement, comme dans les
@@ -95,7 +105,7 @@ export function inscrire(m, { id, langue = null, payeur = 'moi' }) {
   if (payeur === 'club') {
     m.carriere.etudes.demande = {
       ...{ id, langue, date: m.date, clubId: m.moi, etat: 'attente' },
-      reponseLe: ajouterJours(m.date, 3),
+      reponseLe: ajouterJours(m.date, K.FINANCEMENT.reponse),
     };
     return 'demande';
   }
@@ -106,76 +116,191 @@ export function inscrire(m, { id, langue = null, payeur = 'moi' }) {
   commencer(m, { id, langue }, { parts: { moi: x.cout - bourse, ...(bourse ? { bourse } : {}) } });
   return 'inscrit';
 }
-/** Réponse du club : elle dépend de sa confiance et de ses moyens, avec une part de caractère fixe. */
-function repondreClub(m, d) {
+
+/* ---------- Quand le club paie ---------- */
+/**
+ * Avis de la direction : { note, facteurs, offre } ou { note, facteurs, motif } pour un refus. `offre` : type, part du club,
+ * part du manager, et nouvelle fin de contrat s'il y en a une. À graine et situation égales, la réponse est la même.
+ */
+export function avisDuClub(m, id) {
   const c = m.clubs.get(m.moi),
-    x = catalogue[d.id],
+    k = m.poste.contrat,
+    F = K.FINANCEMENT,
+    { cout, mois } = catalogue[id],
     { confiance } = siegeDe(m, c),
-    humeur = (empreinte(`${m.graine}|${c.id}|${d.id}|${m.annee}|etude`) % 21) - 10,
-    note = confiance + humeur - (x.cout > c.fin.revenus * 0.0006 ? 12 : 0);
-  if (capacite(m, c) < x.cout * 4) return finDemande(m, d, 'refus', 'Le club n’a pas de marge pour cette dépense.');
-  if (note < 45) return finDemande(m, d, 'refus', 'La direction préfère que vous vous consacriez à l’équipe.');
-  if (note >= 64) return financer(m, d);
-  const k = m.poste.contrat;
+    nom = pertinente(m, 'direction'),
+    ecart = c.bilan ? c.bilan.attendu - c.bilan.rang : 0,
+    humeur = (empreinte(`${m.graine}|${c.id}|${id}|${m.annee}|etude`) % (2 * F.caractere + 1)) - F.caractere,
+    cher = cout > c.fin.revenus * F.cher.part,
+    libre = capacite(m, c),
+    apport = (nom - 50) * F.reputation + K.borner(ecart * 2, -F.resultats, F.resultats),
+    note = Math.round(confiance + humeur + apport - (cher ? F.cher.points : 0)),
+    facteurs = [
+      {
+        bon: confiance >= 55,
+        texte:
+          confiance >= 55 ? 'La direction vous fait confiance.' : 'La confiance de la direction est encore fragile.',
+      },
+      { bon: nom >= 40, texte: nom >= 40 ? 'Votre réputation plaide pour vous.' : 'Votre réputation reste modeste.' },
+      ...(ecart
+        ? [
+            {
+              bon: ecart > 0,
+              texte:
+                ecart > 0 ? 'Vos résultats dépassent les attentes.' : 'Vos résultats sont en dessous des attentes.',
+            },
+          ]
+        : []),
+      ...(cher ? [{ bon: false, texte: 'Cette formation coûte cher pour ce club.' }] : []),
+      ...(libre < cout * F.marge.partiel ? [{ bon: false, texte: 'Le club a peu d’argent disponible.' }] : []),
+      ...(Math.abs(humeur) >= 4
+        ? [
+            {
+              bon: humeur > 0,
+              texte:
+                humeur > 0
+                  ? 'Ce club croit à la formation de ses entraîneurs.'
+                  : 'Ce club investit peu dans la formation de ses entraîneurs.',
+            },
+          ]
+        : []),
+    ],
+    non = (motif) => ({ note, facteurs, motif }),
+    oui = (type, club, x = {}) => ({ note, facteurs, offre: { type, club, moi: cout - club, ...x } }),
+    partiel = () => oui('partiel', Math.round((cout * F.part) / 100) * 100);
+  if (libre < cout * F.marge.rien) return non('Le club n’a pas de marge pour cette dépense.');
+  if (note < F.seuils.partiel) return non('La direction préfère que vous vous consacriez à l’équipe.');
+  if (note < F.seuils.prolongation || libre < cout * F.marge.partiel) return partiel();
+  /* un contrat qui s'arrête avant l'examen : le club veut profiter de ce qu'il paie */
+  const court = k.fin < moisPlusTard(m.date, mois);
+  if (note >= F.seuils.integral && !court) return oui('integral', cout);
+  return joursEntre(m.date, k.fin) > F.contratLong * 365
+    ? partiel()
+    : oui('prolongation', cout, { finContrat: anDePlus(k.fin) });
+}
+const anDePlus = (fin) => `${+fin.slice(0, 4) + 1}-06-30`;
+const jourMois = (d) => d.split('-').reverse().join('/');
+function repondreClub(m, d) {
+  const x = catalogue[d.id],
+    a = avisDuClub(m, d.id),
+    /* entre la demande et la réponse, le manager a pu s'inscrire ailleurs */
+    non = refusSuivre(m, d) ?? a.motif;
+  d.facteurs = a.facteurs;
+  if (non)
+    return finDemande(m, d, 'refus', non, [
+      a.motif
+        ? `Vous pouvez toujours payer cette formation vous-même : ${vie.eurosExacts(x.cout)}.`
+        : 'Rien n’a été payé.',
+    ]);
+  d.offre = a.offre;
+  if (a.offre.type === 'integral') return conclure(m, d);
+  const { club, moi, finContrat } = a.offre;
   d.etat = 'condition';
+  d.echeance = ajouterJours(m.date, K.FINANCEMENT.reflexion);
   vie.poster(m, {
-    ...{
-      type: 'club',
-      de: 'Direction',
-      objet: `${x.nom} : le club pose une condition`,
-      lien: 'professionnel?onglet=formations',
-    },
+    ...{ type: 'club', de: 'Direction', lien: 'professionnel?onglet=formations' },
+    objet: finContrat ? `${x.nom} : le club pose une condition` : `${x.nom} : le club paie une partie`,
     corps: [
-      `Le club paie ${vie.euros(x.cout)} si vous prolongez votre contrat d’un an, au même salaire.`,
-      'Si vous partez avant la fin, ou dans l’année qui suit, une partie des frais vous sera retenue.',
+      finContrat
+        ? `Le club paie tout, soit ${vie.eurosExacts(club)}, si vous prolongez votre contrat d’un an, au même salaire, jusqu’au ${jourMois(finContrat)}.`
+        : `Le club paie ${vie.eurosExacts(club)} sur ${vie.eurosExacts(x.cout)}. Il vous reste ${vie.eurosExacts(moi)} à payer sur votre compte personnel.`,
+      a.facteurs.map((f) => f.texte).join(' '),
+      `Si vous partez avant la fin, ou dans l’année qui suit, une partie des ${vie.eurosExacts(club)} vous sera retenue. Rien n’est payé avant votre accord.`,
     ],
     decision: {
-      ...{
-        suite: { type: 'etude', id: d.id, clubId: c.id },
-        bloquante: false,
-        reponse: null,
-        echeance: ajouterJours(m.date, 14),
-      },
+      ...{ suite: { type: 'etude', id: d.id, clubId: m.moi }, bloquante: false, reponse: null, echeance: d.echeance },
       options: [
         {
           id: 'accepter',
-          nom: 'Prolonger d’un an',
-          confirmer: `Votre contrat ira jusqu’au 30 juin ${+k.fin.slice(0, 4) + 1}.`,
+          nom: finContrat ? 'Prolonger d’un an' : `Payer ${vie.eurosExacts(moi)}`,
+          confirmer: finContrat
+            ? `Votre contrat ira jusqu’au ${jourMois(finContrat)}. Vous ne payez rien.`
+            : `${vie.eurosExacts(moi)} partent de votre compte aujourd’hui et la formation commence.`,
         },
         { id: 'refuser', nom: 'Refuser', confirmer: 'Vous pourrez toujours payer cette formation vous-même.' },
       ],
     },
   });
 }
-function finDemande(m, d, etat, motif) {
+/** La question posée dans le courrier se ferme avec le dossier, d'où que vienne la réponse. */
+function fermerCourrier(m, reponse) {
+  for (const x of m.messages)
+    if (x.decision?.suite?.type === 'etude' && !x.decision.reponse) x.decision.reponse = reponse;
+}
+function finDemande(m, d, etat, motif, plus = []) {
   Object.assign(d, { etat, motif });
   vie.poster(m, {
-    ...{
-      type: 'staff',
-      de: 'Direction',
-      objet: `${catalogue[d.id].nom} : réponse du club`,
-      lien: 'professionnel?onglet=formations',
-    },
-    corps: [motif],
+    ...{ type: 'staff', de: 'Direction', lien: 'professionnel?onglet=formations' },
+    objet: `${catalogue[d.id].nom} : réponse du club`,
+    corps: [motif, ...(d.facteurs?.length ? [d.facteurs.map((f) => f.texte).join(' ')] : []), ...plus],
   });
 }
-function financer(m, d) {
-  const x = catalogue[d.id];
-  mouvement(m.clubs.get(m.moi).fin, -x.cout, 'Formation du manager');
-  commencer(m, d, { club: m.moi, parts: { club: x.cout } });
-  finDemande(m, d, 'accorde', `Le club paie ${vie.euros(x.cout)}. La formation commence aujourd’hui.`);
+/** Une demande d'avant les réponses partielles : le club payait tout contre une année de plus. */
+const offreDe = (m, d) =>
+  d.offre ?? {
+    ...{ type: 'prolongation', club: catalogue[d.id].cout, moi: 0 },
+    finContrat: m.poste.contrat && anDePlus(m.poste.contrat.fin),
+  };
+/** Pourquoi la proposition du club ne peut pas être acceptée maintenant, ou null. Tout est revérifié le jour de l'accord. */
+export function refusAccepter(m) {
+  const d = m.carriere.etudes.demande;
+  if (d?.etat !== 'condition' || d.clubId !== m.moi || (d.echeance && d.echeance < m.date))
+    return 'Cette proposition n’est plus valable.';
+  const o = offreDe(m, d);
+  if (o.finContrat && o.finContrat !== anDePlus(m.poste.contrat.fin))
+    return 'Votre contrat a changé depuis cette proposition.';
+  return (
+    refusSuivre(m, d) ??
+    manque(m, o.moi) ??
+    (capacite(m, m.clubs.get(m.moi)) < o.club
+      ? 'Le club n’a plus l’argent prévu. Il peut le retrouver avant l’échéance.'
+      : null)
+  );
+}
+/** Les deux paiements, le contrat et l'inscription : tout a été contrôlé avant la première écriture. */
+function conclure(m, d) {
+  const x = catalogue[d.id],
+    o = offreDe(m, d);
+  payer(m, d.id, o.moi);
+  mouvement(m.clubs.get(m.moi).fin, -o.club, 'Formation du manager');
+  if (o.finContrat) m.poste.contrat.fin = o.finContrat;
+  commencer(m, d, { club: m.moi, parts: { ...(o.moi ? { moi: o.moi } : {}), club: o.club } });
+  finDemande(
+    m,
+    d,
+    'accorde',
+    `Le club paie ${vie.eurosExacts(o.club)}${o.moi ? `, vous avez payé ${vie.eurosExacts(o.moi)}` : `, soit tout le prix`}. La formation commence aujourd’hui, jusqu’au ${jourMois(moisPlusTard(m.date, x.mois))}.${o.finContrat ? ` Votre contrat va jusqu’au ${jourMois(o.finContrat)}.` : ''}`,
+  );
+}
+/** Réponse du manager à une proposition, depuis le courrier ou l'écran Formations. */
+export function trancher(m, choix) {
+  const d = m.carriere.etudes.demande;
+  if (d?.etat !== 'condition') throw new Error('Cette proposition n’est plus valable.');
+  if (choix !== 'accepter') Object.assign(d, { etat: 'refus', motif: 'Vous avez refusé la proposition du club.' });
+  else {
+    const non = refusAccepter(m);
+    /* la question reste ouverte : le manager peut attendre un salaire ou finir un module */
+    if (non) throw new Error(non);
+    conclure(m, d);
+  }
+  fermerCourrier(m, choix);
 }
 export function repondre(m, suite, choix) {
   const d = m.carriere.etudes.demande;
-  if (!d || d.etat !== 'condition' || d.id !== suite.id || m.moi !== suite.clubId) return;
-  if (choix !== 'accepter')
-    return void Object.assign(d, { etat: 'refus', motif: 'Vous avez refusé la condition du club.' });
-  /* entre-temps, l'emploi du temps a pu se remplir */
-  const non = refus(m, { id: d.id, langue: d.langue });
-  if (non && !non.startsWith('Il vous manque')) return void Object.assign(d, { etat: 'refus', motif: non });
-  const k = m.poste.contrat;
-  k.fin = `${+k.fin.slice(0, 4) + 1}-06-30`;
-  financer(m, d);
+  if (d?.etat === 'condition' && d.id === suite.id && m.moi === suite.clubId) trancher(m, choix);
+}
+/** Une proposition sans réponse s'éteint. Un contrat renouvelé entre-temps la rend sans objet. */
+function veiller(m, d) {
+  const passee = d.echeance
+    ? d.echeance < m.date
+    : m.messages.some(
+        (x) => x.decision?.suite?.type === 'etude' && x.decision.suite.id === d.id && x.decision.reponse === 'expire',
+      );
+  if (passee) Object.assign(d, { etat: 'expire', motif: 'Vous n’avez pas répondu à temps. Rien n’a été payé.' });
+  else if (d.offre?.finContrat && d.offre.finContrat !== anDePlus(m.poste.contrat.fin))
+    Object.assign(d, { etat: 'caduc', motif: 'Votre contrat a changé : la proposition n’a plus d’objet.' });
+  else return;
+  fermerCourrier(m, 'expire');
 }
 /** Part à rembourser au club si l'on part aujourd'hui : elle baisse avec le temps. */
 export function aRembourser(m, clubId = m.moi) {
@@ -200,11 +325,15 @@ export function quitterClub(m, motif) {
     if (v) mouvement(c.fin, v, 'Formation du manager');
   }
   for (const x of [...e.enCours, ...e.finies]) if (x.clubId === c.id) x.rembourse = true;
-  if (['attente', 'condition'].includes(e.demande?.etat)) e.demande.etat = 'caduc';
+  if (['attente', 'condition'].includes(e.demande?.etat)) {
+    Object.assign(e.demande, { etat: 'caduc', motif: 'Vous avez quitté ce club. Rien n’a été payé.' });
+    fermerCourrier(m, 'expire');
+  }
 }
 export function jour(m) {
   const e = m.carriere.etudes;
   if (e.demande?.etat === 'attente' && e.demande.reponseLe <= m.date) repondreClub(m, e.demande);
+  else if (e.demande?.etat === 'condition') veiller(m, e.demande);
   for (const x of e.enCours.filter((y) => y.fin <= m.date)) {
     const f = catalogue[x.id],
       p = m.carriere.personne,

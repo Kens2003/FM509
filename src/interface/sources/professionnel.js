@@ -5,6 +5,7 @@
 import * as carriere from '../../carriere/manager/index.js';
 import * as K from '../../carriere/manager/reglages.js';
 import * as C from '../../carriere/competitions.js';
+import { eurosExacts } from '../../carriere/vie.js';
 import { codePays } from './raccordement.js';
 import { joursEntre } from '../../donnees/services/calculAge.js';
 
@@ -107,6 +108,28 @@ const mandat = (x) => ({
   ...{ brut: eur(x.brut), net: eur(x.net), contrat: { ...x.contrat, salaire: eur(x.contrat.salaire) } },
   mj: x.v + x.n + x.d,
 });
+/** Qui paie une formation. Les parts ne sont connues que depuis qu'elles s'enregistrent. */
+function payeurs(m, { clubId, parts = {} }) {
+  const club = m.clubs.get(clubId)?.nom ?? 'Club',
+    l = [
+      ['moi', 'vous'],
+      ['bourse', 'une bourse'],
+      ['club', club],
+    ].filter(([k]) => parts[k]);
+  if (l.length > 1) return l.map(([k, n]) => `${n}, ${eurosExacts(parts[k])}`).join(' ; ');
+  return clubId ? club : 'vous';
+}
+/** La demande faite au club : sa réponse, ce qu'elle engage, et ce qui empêche de l'accepter aujourd'hui. */
+function demandeDe(m, d) {
+  if (!d) return null;
+  const o = d.offre;
+  return {
+    ...{ id: d.id, etat: d.etat, reponseLe: d.reponseLe, motif: d.motif ?? null, echeance: d.echeance ?? null },
+    ...{ nom: etudes.catalogue[d.id].nom, cout: eur(etudes.catalogue[d.id].cout), facteurs: d.facteurs ?? [] },
+    offre: o ? { type: o.type, club: eur(o.club), moi: eur(o.moi), finContrat: o.finContrat ?? null } : null,
+    refus: d.etat === 'condition' ? etudes.refusAccepter(m) : null,
+  };
+}
 /** Pourquoi une inscription est possible ou non, pour chaque formation et chaque payeur. */
 function formations(m) {
   const { etudes: e, personne: p } = m.carriere,
@@ -132,14 +155,14 @@ function formations(m) {
     suivi = (x) => ({
       ...x,
       nom: etudes.catalogue[x.id].nom + (x.langue ? ` : ${K.LANGUES[x.langue].toLowerCase()}` : ''),
-      payeur: x.clubId ? (m.clubs.get(x.clubId)?.nom ?? 'Club') : x.parts?.bourse ? 'Vous et une bourse' : 'Vous',
+      payeur: payeurs(m, x),
       part: Math.min(100, Math.round((100 * joursEntre(x.debut, m.date)) / joursEntre(x.debut, x.fin))),
     });
   return {
     catalogue: Object.entries(etudes.catalogue).map(lire),
     enCours: e.enCours.map(suivi),
     finies: [...e.finies].reverse().map(suivi),
-    demande: e.demande && { ...e.demande, nom: etudes.catalogue[e.demande.id].nom },
+    demande: demandeDe(m, e.demande),
     langues: Object.entries(K.LANGUES)
       .filter(([k]) => (p.langues[k] ?? 0) < 3)
       .map(([id, nom]) => ({ id, nom })),
@@ -295,6 +318,10 @@ const ACTIONS = {
       const r = emplois.renegocier(m, x.id);
       return { ...r, salaire: eur(r.salaire ?? null) };
     },
+  ],
+  repondreEtude: [
+    (m, x) => (x.reponse === 'accepter' ? etudes.refusAccepter(m) : null),
+    (m, x) => etudes.trancher(m, x.reponse),
   ],
   inscrire: [(m, x) => etudes.refus(m, x), (m, x) => etudes.inscrire(m, x)],
   engagerAgent: [(m, x) => agent.refusEngager(m, x.profil), (m, x) => agent.engager(m, x.profil)],
