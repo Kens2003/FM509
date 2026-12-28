@@ -4,6 +4,7 @@
  */
 import * as carriere from '../../carriere/manager/index.js';
 import * as K from '../../carriere/manager/reglages.js';
+import * as tours from '../../carriere/manager/tours.js';
 import * as C from '../../carriere/competitions.js';
 import { eurosExacts } from '../../carriere/vie.js';
 import { codePays } from './raccordement.js';
@@ -83,6 +84,20 @@ export const opportunites = (m, l) =>
     );
 
 /** Les dossiers ouverts puis clos, chacun prêt à lire. */
+/** Un tour en euros. Les tours d'avant la V1.1 n'ont que la date, l'issue et le motif : `detail` reste nul. */
+function lireTour(t, initiale, clauses) {
+  const x = tours.comparer(t, initiale, clauses),
+    CHAMPS = ['initiale', 'avant', 'demande', 'reponse', 'ecart'];
+  return {
+    ...{ date: t.date, issue: t.issue, motif: t.motif, patience: t.patience ?? null, echeance: t.echeance ?? null },
+    detail: x && {
+      ...x,
+      lignes: x.lignes.map((l) =>
+        l.genre === 'argent' ? { ...l, ...Object.fromEntries(CHAMPS.map((k) => [k, eur(l[k])])) } : l,
+      ),
+    },
+  };
+}
 export function lireEmplois(m) {
   return m.carriere.emplois.map((d) => {
     const c = m.clubs.get(d.clubId),
@@ -92,7 +107,8 @@ export function lireEmplois(m) {
       ...{ echeance: d.echeance, origine: emplois.nomOrigine(d), confidentiel: Boolean(d.confidentiel) },
       ...{ issue: d.issue ? ISSUES[d.issue] : null, motif: d.motif ?? null, fin: d.fin ?? null },
       ...{ offre: conditions(d.offre), base: conditions(d.base), montree: Boolean(d.montree) },
-      tours: (d.tours ?? []).map(({ date, issue, motif }) => ({ date, issue, motif })),
+      tours: (d.tours ?? []).map((t) => lireTour(t, d.base)),
+      patience: d.patience ?? null,
       toursRestants: Math.max(0, K.TOURS_MAX - (d.tours?.length ?? 0)),
       questions: d.questions ? emplois.vueEntretien(m, d) : [],
       club: ouvert && c?.ligue ? poste(m, c) : null,
@@ -238,6 +254,11 @@ export function lirePro(m) {
       }),
       indemnite: eur(contrat.indemnite(m, k)),
     },
+    /* le contrat d'avant est ici l'offre initiale : c'est lui que l'on cherche à améliorer */
+    renegociations: (m.carriere.renegociations ?? []).map((t) => ({
+      ...lireTour(t, t.avant, tours.CLAUSES_ACTUEL),
+      ...{ clubId: t.clubId, rivalId: t.rivalId },
+    })),
     depart: d && { preavis: eur(d.preavis), formation: eur(d.formation) },
     compte: {
       depart: m.carriere.patrimoine ? eur(m.carriere.patrimoine.montant) : null,

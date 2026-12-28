@@ -254,4 +254,6 @@ export const PENTE_NOM = { dessous: 4.5, dessus: 6 };
 export const PARI = { rang: 0.5, points: 16 };
 /** Dossier d'un manager sans club quand un club modeste vient à lui : l'entretien part d'au moins cette note. */
 export const NOTE_SECOURS = 58;
-export const TOURS_MAX = 3;
+export const TOURS_MAX = 3,
+  /* discussions gardées avec sa propre direction */
+  RENEGOCIATIONS_MAX = 10;

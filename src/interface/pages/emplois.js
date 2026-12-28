@@ -16,6 +16,8 @@ import {
   vide,
 } from '../composants/elements.js';
 import { POUVOIRS } from '../../carriere/manager/contrat.js';
+import { TOURS_MAX } from '../../carriere/manager/reglages.js';
+import { ISSUES, tableauTour } from '../composants/negociation.js';
 import { annoncer } from '../evenements.js';
 import { encartDiplome, lienDossier, postesDetailles, postuler, rang } from '../composants/postes.js';
 
@@ -99,7 +101,7 @@ export function emplois(ctx) {
       sous: s.opportunites.length ? pluriel(s.opportunites.length, 'poste ouvert', 'postes ouverts') : null,
     })}${s.monClub ? '' : activites(s)}${
       clos.length
-        ? h`<details class="carte replie"><summary>Discussions terminées (${clos.length})</summary><ul class="simple">${clos.map((d) => h`<li><time>${date(d.fin)}</time>${nomClub(s.club(d.clubId))}<small>${d.motif}</small><span>${d.issue}</span></li>`)}</ul></details>`
+        ? h`<details class="carte replie"><summary>Discussions terminées (${clos.length})</summary><ul class="simple">${clos.map((d) => h`<li><time>${date(d.fin)}</time>${nomClub(s.club(d.clubId))}<small>${d.motif}</small><span>${d.issue}</span>${d.tours.length ? lienCarte('Négociation', lienDossier(d)) : ''}</li>`)}</ul></details>`
         : ''
     }`,
     actions: {
@@ -195,7 +197,7 @@ function formulaire(s, d) {
     'Négocier',
     non
       ? h`<p>${non}</p>`
-      : h`<form class="negociation" id="negociation"><div class="champs">${nombreEuros('salaire', 'Salaire brut par an', o.salaire)}${liste(
+      : h`<p class="doux">Le formulaire part des conditions sur la table. Ce que vous ne changez pas reste tel quel.</p><form class="negociation" id="negociation"><div class="champs">${nombreEuros('salaire', 'Salaire brut par an', o.salaire)}${liste(
           'ans',
           'Durée',
           [1, 2, 3, 4].map((n) => [n, pluriel(n, 'saison')]),
@@ -211,15 +213,47 @@ function formulaire(s, d) {
           suiteDe([0, 30, 60, 90], o.preavis).map((n) => [n, n ? `${n} jours` : 'Aucun']),
           o.preavis,
           'Vous le payez si vous partez avant la fin',
-        )}</div><fieldset class="pouvoirs"><legend>Pouvoirs</legend>${Object.entries(POUVOIRS).map(([k, [n, avec, sans]]) => h`<label class="case"><input type="checkbox" name="${k}"${o.pouvoirs[k] ? brut(' checked') : ''} /><span><b>${n}</b><small>Avec : ${avec}</small><small>Sans : ${sans}</small></span></label>`)}</fieldset><div class="rang">${bouton('Proposer ces conditions', { action: 'negocier', genre: 'fort', icone: 'faHandshake' })}${agent ? h`${bouton('Conseil de l’agent : salaire', { action: 'conseil', id: 'salaire' })}${bouton('Conseil de l’agent : sécurité', { action: 'conseil', id: 'securite' })}` : ''}</div><p class="doux">${pluriel(d.toursRestants, 'discussion possible', 'discussions possibles')}. Une demande trop haute peut faire partir le club.${agent ? '' : ' Un agent vous dirait jusqu’où aller.'}</p></form>`,
+        )}</div><fieldset class="pouvoirs"><legend>Pouvoirs</legend>${Object.entries(POUVOIRS).map(([k, [n, avec, sans]]) => h`<label class="case"><input type="checkbox" name="${k}"${o.pouvoirs[k] ? brut(' checked') : ''} /><span><b>${n}</b><small>Avec : ${avec}</small><small>Sans : ${sans}</small></span></label>`)}</fieldset><div class="rang">${bouton('Proposer ces conditions', { action: 'negocier', genre: 'fort', icone: 'faHandshake' })}${agent ? h`${bouton('Conseil de l’agent : salaire', { action: 'conseil', id: 'salaire' })}${bouton('Conseil de l’agent : sécurité', { action: 'conseil', id: 'securite' })}` : ''}</div><p class="doux">${pluriel(d.toursRestants, 'discussion possible', 'discussions possibles')}. Une demande trop haute peut faire partir le club.${agent ? '' : ' Un agent vous dirait jusqu’où aller.'}</p><p class="doux">${icone('faLock')} Fixé par le club : ${o.prolongation ? 'renouvellement étudié avant la fin du contrat' : 'aucun renouvellement prévu'}, et l’objectif de la saison. La durée va de 1 à 4 saisons, l’indemnité de 0 à 18 mois, le préavis de 0 à 90 jours.</p></form>`,
     { ic: 'faHandshake' },
   );
 }
-const ISSUES = { accord: ['Accord', 'bon'], contre: ['Contre-offre', 'moyen'], refus: ['Refus', 'mauvais'] };
+/** Le dernier échange reste sous les yeux : la demande envoyée face à la réponse. */
+function derniereReponse(d) {
+  const n = d.tours.length,
+    t = d.tours.at(-1);
+  return t
+    ? carte(
+        'Réponse du club à votre demande',
+        h`<div class="tour-tete">${puce(...ISSUES[t.issue])}<span class="doux">Tour ${n} sur ${n + d.toursRestants}, le ${date(t.date)}</span></div>${tableauTour(t, { premier: n === 1 })}${etatDiscussion(d, t)}`,
+        { ic: 'faHandshake' },
+      )
+    : '';
+}
+const etatDiscussion = (d, t) =>
+  h`<p class="doux">${[
+    t.patience === null ? null : `Patience du club : ${t.patience} sur ${TOURS_MAX}`,
+    d.etape === 'offre' ? `${pluriel(d.toursRestants, 'discussion possible', 'discussions possibles')}` : null,
+    t.echeance ? `Offre valable jusqu’au ${date(t.echeance)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')}.${d.etape === 'offre' && t.issue === 'refus' ? ' L’offre précédente reste sur la table.' : ''}</p>`;
+const toursPasses = (d, tous = false) => {
+  const l = tous ? d.tours : d.tours.slice(0, -1);
+  return l.length
+    ? carte(
+        tous ? 'Tour par tour' : 'Tours précédents',
+        l.map(
+          (t, i) =>
+            h`<details class="tour-passe"><summary>Tour ${i + 1}, le ${date(t.date)} ${puce(...ISSUES[t.issue])}</summary>${tableauTour(t, { premier: i === 0 })}${etatDiscussion({ ...d, etape: 'clos' }, t)}</details>`,
+        ),
+        { ic: 'faListUl' },
+      )
+    : '';
+};
 function proposition(s, d) {
   const o = d.offre;
-  return h`${carte(
-    'La proposition sur la table',
+  return h`${derniereReponse(d)}${carte(
+    d.tours.length ? 'Les conditions sur la table' : 'La proposition sur la table',
     h`${fiche([
       ['Salaire', `${argent(o.salaire)} brut par an`],
       ['Durée', pluriel(o.ans, 'saison')],
@@ -228,16 +262,9 @@ function proposition(s, d) {
       ['Indemnité de renvoi', o.indemniteMois ? `${o.indemniteMois} mois de salaire au plus` : 'Aucune'],
       ['Préavis', o.preavis ? `${o.preavis} jours` : 'Aucun'],
       ['Budget promis', o.budget ? euros(o.budget) : 'Aucun supplément'],
-    ])}<ul class="pour-contre pouvoirs-lus">${Object.entries(POUVOIRS).map(([k, [n]]) => h`<li class="${o.pouvoirs[k] ? 'pour' : 'contre-un'}">${icone(o.pouvoirs[k] ? 'faCheck' : 'faXmark')}<span>${n} : ${o.pouvoirs[k] ? 'oui' : 'non'}</span></li>`)}</ul><div class="rang">${bouton('Signer', { action: 'signer', genre: 'fort', icone: 'faFileSignature', raison: s.refus('signerPoste', { id: d.id }) })}${s.monClub ? bouton('Montrer l’offre à ma direction', { action: 'renegocier', icone: 'faBuildingColumns', raison: s.refus('renegocier', { id: d.id }) }) : ''}${bouton('Refuser', { action: 'decliner', genre: 'danger-doux' })}</div><p class="doux">Réponse attendue avant le ${date(d.echeance)}.</p>`,
+    ])}<ul class="pour-contre pouvoirs-lus">${Object.entries(POUVOIRS).map(([k, [n]]) => h`<li class="${o.pouvoirs[k] ? 'pour' : 'contre-un'}">${icone(o.pouvoirs[k] ? 'faCheck' : 'faXmark')}<span>${n} : ${o.pouvoirs[k] ? 'oui' : 'non'}</span></li>`)}</ul><div class="rang">${bouton('Accepter', { action: 'signer', genre: 'fort', icone: 'faFileSignature', raison: s.refus('signerPoste', { id: d.id }) })}${bouton('Faire une contre-proposition', { action: 'contre', icone: 'faPen', raison: s.refus('negocierPoste', { id: d.id }) })}${s.monClub ? bouton('Montrer l’offre à ma direction', { action: 'renegocier', icone: 'faBuildingColumns', raison: s.refus('renegocier', { id: d.id }) }) : ''}${bouton('Quitter', { action: 'decliner', genre: 'danger-doux' })}</div>${s.refus('signerPoste', { id: d.id }) ? h`<p>${s.refus('signerPoste', { id: d.id })}</p>` : ''}<p class="doux">Réponse attendue avant le ${date(d.echeance)}. Accepter reprend exactement ces conditions.</p>`,
     { ic: 'faFileSignature' },
-  )}${
-    d.tours.length
-      ? carte(
-          'Discussions',
-          h`<ul class="simple">${[...d.tours].reverse().map((t) => h`<li><time>${date(t.date, 'courte')}</time>${puce(...ISSUES[t.issue])}<span>${t.motif}</span></li>`)}</ul>`,
-        )
-      : ''
-  }${formulaire(s, d)}`;
+  )}${formulaire(s, d)}${toursPasses(d)}`;
 }
 function dossier(ctx) {
   const { s } = ctx,
@@ -263,10 +290,10 @@ function dossier(ctx) {
         ),
       offre: () => proposition(s, d),
       clos: () =>
-        carte(
+        h`${carte(
           d.issue,
           h`<p>${d.motif}</p>${bouton('Tous les emplois', { href: lien('emplois'), icone: 'faArrowLeft' })}`,
-        ),
+        )}${toursPasses(d, true)}`,
     }[d.etape]();
   return {
     titre: c?.nom ?? 'Dossier',
@@ -302,9 +329,9 @@ const actionsDossier = (ctx, d, c) => ({
   decliner: async () => {
     if (
       !(await ctx.confirmer({
-        titre: `Refuser ${c.nom}`,
+        titre: `Quitter les discussions avec ${c.nom}`,
         texte: 'Le club cherchera quelqu’un d’autre. Vous ne pourrez pas revenir sur ce refus.',
-        oui: 'Refuser',
+        oui: 'Quitter',
         danger: true,
       }))
     )
@@ -312,6 +339,11 @@ const actionsDossier = (ctx, d, c) => ({
     await ctx.agir('declinerPoste', { id: d.id });
     ctx.avis('Discussions terminées');
     ctx.aller('emplois');
+  },
+  contre: () => {
+    const x = document.querySelector('#negociation [name=salaire]');
+    x?.closest('.carte').scrollIntoView({ block: 'start' });
+    x?.focus({ preventScroll: true });
   },
   negocier: async () => {
     const f = document.getElementById('negociation'),

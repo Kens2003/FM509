@@ -1,5 +1,5 @@
 /** Espace professionnel : l'argent, la réputation, les compétences, l'agent, les formations et le parcours du manager. */
-import { h } from '../noyau/html.js';
+import { brut, h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
 import { argent, date, majuscule, MOIS, MOIS_COURTS, nombre, pluriel, signe } from '../noyau/format.js';
@@ -18,6 +18,7 @@ import {
   vide,
 } from '../composants/elements.js';
 import { estimation, texteBourse } from '../composants/patrimoine.js';
+import { ISSUES, tableauTour } from '../composants/negociation.js';
 import { raisons } from '../composants/postes.js';
 import { courbe } from '../composants/graphiques.js';
 
@@ -67,7 +68,7 @@ const contrat = (s, p) =>
             ? `${argent(p.depart.preavis + p.depart.formation)} à payer, dans la limite du solde`
             : 'Rien à payer, aucune indemnité',
         ],
-      ])}<h3>Vos pouvoirs</h3><ul class="pour-contre">${p.contrat.pouvoirs.map((x) => h`<li class="${x.oui ? 'pour' : 'contre-un'}">${icone(x.oui ? 'faCheck' : 'faXmark')}<span><b>${x.nom} : ${x.oui ? 'oui' : 'non'}.</b> ${x.texte}</span></li>`)}</ul>`
+      ])}<h3>Vos pouvoirs</h3><ul class="pour-contre">${p.contrat.pouvoirs.map((x) => h`<li class="${x.oui ? 'pour' : 'contre-un'}">${icone(x.oui ? 'faCheck' : 'faXmark')}<span><b>${x.nom} : ${x.oui ? 'oui' : 'non'}.</b> ${x.texte}</span></li>`)}</ul>${p.renegociations.length ? h`<h3>Renégociations</h3>${p.renegociations.map((t, i) => h`<details class="tour-passe"${i ? '' : brut(' open')}><summary>${puce(...ISSUES[t.issue])} ${date(t.date)}, avec une offre de ${s.club(t.rivalId)?.nom ?? 'un autre club'}</summary>${tableauTour(t, { premier: true, initiale: 'Contrat d’avant' })}</details>`)}` : ''}`
     : vide(
         'faFileSignature',
         'Aucun contrat en cours.',

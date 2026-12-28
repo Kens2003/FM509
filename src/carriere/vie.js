@@ -246,6 +246,13 @@ export function bancMenace(m, c, qui, formation) {
     ],
   });
 }
+const contratEnBref = ({ ans, salaire }) =>
+  `Contrat de ${ans} saison${ans > 1 ? 's' : ''}, ${euros(salaire)} brut par an. Vous pouvez signer, ou négocier d’abord.`;
+/** Après une négociation, le courrier annonce les conditions à jour : c'est elles que l'on accepterait. */
+export function majPoste(m, d) {
+  const x = m.messages.find((y) => y.decision?.dossier === d.id && y.decision.poste && !y.decision.reponse);
+  if (x) x.corps[1] = contratEnBref(d.offre);
+}
 /** `d` : dossier du manager, avec l'offre écrite et sa date limite. La négociation se fait dans l'écran Emplois. */
 export function offrirPoste(m, c, raison, d) {
   const { offre } = d;
@@ -254,7 +261,7 @@ export function offrirPoste(m, c, raison, d) {
     ...{ important: true, evenement: { genre: 'offreClub', niveau: 'choix' } },
     corps: [
       `[[c:${c.id}]] vous contacte. ${raison}`,
-      `Contrat de ${offre.ans} saison${offre.ans > 1 ? 's' : ''}, ${euros(offre.salaire)} brut par an. Vous pouvez signer, ou négocier d’abord.`,
+      contratEnBref(offre),
       m.moi ? 'Accepter vous fait quitter votre club immédiatement.' : 'Vous pouvez commencer dès aujourd’hui.',
     ],
     decision: {

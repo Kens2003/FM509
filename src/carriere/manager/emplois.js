@@ -459,18 +459,23 @@ export function negocier(m, id, x) {
     cle = JSON.stringify(t);
   if (JSON.stringify(d.offre) === cle) throw new Error('Ces conditions sont déjà sur la table.');
   if (d.tours.some((y) => y.cle === cle)) throw new Error('Le club a déjà répondu à ces conditions.');
-  const e = exigences(m, c, t, d.base),
+  /* des copies : la suite de la discussion ne réécrit jamais un tour passé */
+  const avant = structuredClone(d.offre),
+    e = exigences(m, c, t, d.base),
     max = tolerance(m, d),
     trop = t.budget > capacite(m, c) * 0.6 && t.budget > d.base.budget;
-  let issue, motif;
+  let issue,
+    motif,
+    refusees = [];
   if (trop) {
     issue = 'refus';
     motif = 'Le club n’a pas cet argent : il ne promettra pas un budget qu’il ne peut pas payer.';
+    refusees = ['budget'];
     d.patience--;
   } else if (e.total <= max) {
     issue = 'accord';
     motif = 'Le club accepte ces conditions.';
-    d.offre = t;
+    d.offre = structuredClone(t);
   } else if (e.total <= max * 2.2) {
     issue = 'contre';
     d.offre = couperLaPoire(d.base, t, borner(max / e.total, 0, 1));
@@ -484,9 +489,16 @@ export function negocier(m, id, x) {
     motif = `C’est trop pour le club, surtout ${LOURDS[lourd]}.`;
     d.patience -= e.total > max * 3.5 ? 2 : 1;
   }
-  d.tours.push({ date: m.date, cle, issue, motif });
+  const rupture = d.patience <= 0 && issue === 'refus';
+  d.tours.push({
+    ...{ date: m.date, cle, issue: rupture ? 'rupture' : issue, motif, avant, demande: t, refusees },
+    /* un refus ne dit rien des autres clauses : la réponse reste absente, l'offre précédente reste valable */
+    reponse: issue === 'refus' ? null : structuredClone(d.offre),
+    ...{ patience: Math.max(0, d.patience), echeance: d.echeance },
+  });
   gagner(m, 'negociation', issue === 'accord' ? 0.4 : 0.2);
-  if (d.patience <= 0 && issue !== 'accord' && issue !== 'contre') {
+  if (issue !== 'refus') vie.majPoste(m, d);
+  if (rupture) {
     fermer(m, d, 'rupture', 'Le club a mis fin aux discussions.');
     vie.poster(m, {
       ...{ type: 'club', de: c.nom, objet: `${c.nom} met fin aux discussions`, lien: 'emplois' },
@@ -536,7 +548,11 @@ export function refusSigner(m, id) {
   if (d?.etape !== 'offre') return 'Cette proposition n’est plus sur la table.';
   if (banc.protege(m)) return 'Un défi en cours ne permet pas de changer de club.';
   if (!c?.ligue || c.id === m.moi || (d.vacant && !c.interim)) return 'Ce poste n’est plus disponible.';
-  return eligibilite.refus(m, c);
+  const ferme = eligibilite.refus(m, c);
+  if (ferme) return ferme;
+  return d.offre.budget > capacite(m, c)
+    ? `Le club n’a plus les ${vie.euros(d.offre.budget)} promis pour les transferts. Demandez moins, ou attendez qu’il les retrouve.`
+    : null;
 }
 export function signer(m, id) {
   const non = refusSigner(m, id);
@@ -548,10 +564,9 @@ export function installer(m, d) {
   const c = m.clubs.get(m.moi),
     l = promesses(m, d);
   if (d.offre.budget) {
-    /* une enveloppe prise sur la trésorerie disponible : rien n'est créé */
-    const v = Math.min(d.offre.budget, capacite(m, c));
-    c.fin.budget += v;
-    d.verse = v;
+    /* une enveloppe prise sur la trésorerie disponible, contrôlée avant la signature : rien n'est créé, rien n'est rogné */
+    c.fin.budget += d.offre.budget;
+    d.verse = d.offre.budget;
   }
   fermer(m, d, 'signe', 'Contrat signé');
   for (const x of l)
@@ -652,6 +667,15 @@ export function renegocier(m, id) {
     k = m.poste.contrat,
     s = siegeDe(m, c),
     note = s.confiance + (pertinente(m, 'direction') - 50) * 0.2 - s.conflit * 2;
+  const avant = { salaire: k.salaire, fin: k.fin },
+    noter = (issue, motif) => {
+      /* le contrat en vigueur est la vraie réponse : un refus le laisse tel quel */
+      const tour = {
+        ...{ date: m.date, clubId: c.id, rivalId: d.clubId, issue, motif, avant },
+        ...{ demande: { ...avant, salaire: d.offre.salaire }, reponse: { salaire: k.salaire, fin: k.fin } },
+      };
+      m.carriere.renegociations = [tour, ...(m.carriere.renegociations ?? [])].slice(0, K.RENEGOCIATIONS_MAX);
+    };
   d.montree = true;
   m.carriere.renegocie = m.annee;
   gagner(m, 'negociation', 0.4);
@@ -664,12 +688,16 @@ export function renegocier(m, id) {
     k.fin = `${+k.fin.slice(0, 4) + 1}-06-30`;
     delete k.refus;
     fermer(m, d, 'refus', 'Vous restez dans votre club, avec un meilleur contrat.');
-    return { accord: true, salaire, motif: 'La direction veut vous garder : salaire revu et une année de plus.' };
+    const motif = 'La direction veut vous garder : salaire revu et une année de plus.';
+    noter(salaire === d.offre.salaire ? 'accord' : 'contre', motif);
+    return { accord: true, salaire, motif };
   }
   s.confiance = Math.max(0, s.confiance - 4);
   s.conflit = Math.min(20, s.conflit + 4);
   fait(m, { cle: `chantage-${d.id}`, motif: `Bras de fer avec ${c.nom}`, effets: { dirigeants: -1.5 } });
-  return { accord: false, motif: 'La direction refuse de s’aligner et n’a pas aimé la méthode.' };
+  const motif = 'La direction refuse de s’aligner et n’a pas aimé la méthode.';
+  noter('refus', motif);
+  return { accord: false, motif };
 }
 
 /* ---------- Se faire connaître ---------- */
