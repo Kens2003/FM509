@@ -26,6 +26,7 @@
 ## En test
 
 - [ ] Carrière du manager V1 : livrée, en attente du retour de Jerry et de sa coéquipière ([bilan et tableau de retours](carriere-manager-v1.md))
+- [ ] Carrière du manager V1.1 : livrée, en attente du même retour ([bilan et paramètres à valider](carriere-manager-v1.1.md))
 
 ## À faire
 

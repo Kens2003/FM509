@@ -2,6 +2,8 @@
 
 Bilan du 28 décembre 2026, écrit pour Jerry et sa coéquipière. Point de départ : commit `89af6e4`. **Livrée, pas encore validée** : les choix d'équilibre ci-dessous sont des propositions à essayer. Rien d'autre n'est engagé avant votre retour.
 
+La [V1.1](carriere-manager-v1.1.md) a changé depuis le patrimoine de départ, les diplômes (désormais obligatoires), le financement des formations, la négociation et l'avance dans le calendrier.
+
 ## Ce qu'on peut faire
 
 Créer un manager (identité, langues, passé, idées), commencer sans club, dans un club modeste, dans le club de son choix ou avec un défi, passer un entretien, négocier un contrat, demander des moyens à sa direction, toucher un salaire, le dépenser (train de vie, agent, formations), perdre ou quitter son poste, vivre sans club et rebondir. Les mandats, les matchs dirigés, les trophées et la réputation suivent la personne.

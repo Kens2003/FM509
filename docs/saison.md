@@ -18,6 +18,10 @@ Tout ce qui suit tourne sans page, donc sous Node. `SourceCarriere` le relie aux
 3. Un jour de match, il ouvre la rencontre. Le temps n'avance pas tant qu'elle n'est pas jouée. Le contrôle est dans le service, pas seulement dans le bouton : un match ne peut être joué ni en avance ni deux fois.
 4. Quand toutes les compétitions sont finies, il ouvre le bilan. « Commencer la saison suivante » archive, applique les montées, les relégations, les fins de contrat, les retours de prêt, les retraites et l'arrivée des jeunes, une seule fois même après un rechargement.
 
+### Avancer plus loin
+
+Le menu à côté de « Continuer » vise une durée, une date, le prochain match, le diplôme en cours ou le mercato. `src/carriere/avance.js` avance jour après jour par le même pas que « Continuer », vérifie les blocages avant et après chaque journée, puis s'arrête aux obligations et aux alertes choisies. La cible et les compteurs sont gardés dans `donnees.trajet`. [Détail des règles](carriere-manager-v1.1.md#avancer-plus-loin).
+
 ## Les compétitions
 
 Les affiches ne sont pas celles du vrai calendrier : elles sont tirées avec la graine. D'une saison à l'autre, chaque date sportive garde son jour de semaine, à trois jours au plus de l'anniversaire ; contrats et échéances suivent le calendrier civil. Les championnats gardent leurs dates, leurs trêves et leurs critères de classement. La dernière journée d'un championnat se joue partout à la même heure.

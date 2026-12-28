@@ -43,6 +43,8 @@ Les deux membres suivent la [règle et le modèle dans CLAUDE.md](CLAUDE.md#rapp
 | Carrière du manager : départ avec ou sans club, réputation, compétences, historique des mandats                                              | V1, en test ([bilan](docs/carriere-manager-v1.md))            |
 | Emplois : candidatures, entretiens, négociation à plusieurs tours, comparaison des offres                                                    | V1, en test                                                   |
 | Argent personnel : salaire, frais de vie, agent, formations                                                                                  | V1, en test                                                   |
+| Patrimoine de départ, diplômes obligatoires, formations payées par le club, négociation clause par clause                                    | V1.1, en test ([bilan](docs/carriere-manager-v1.1.md))        |
+| Avance jusqu'à une date, un match, un diplôme ou le mercato, avec arrêts et reprise                                                          | V1.1, en test                                                 |
 | Thème sombre                                                                                                                                 | V1, en test                                                   |
 
 L'aperçu (« Voir l'interface ») montre tous les écrans à la tête de Barcelona, avec les vrais clubs et joueurs de la base ; les résultats, blessures, offres, comptes mensuels, membres du staff et jeunes de l'académie y sont simulés. Il est ouvert à tout le monde, y compris sur le site construit, et ne touche jamais aux carrières.
@@ -96,6 +98,7 @@ docs/          feuille de route et travail à deux
 - [Interface : données attendues et points à raccorder](docs/contrat-interface.md)
 - [La saison, le marché et leurs règles](docs/saison.md)
 - [La carrière du manager V1 : bilan, mesures, parcours d'essai, retours](docs/carriere-manager-v1.md)
+- [La carrière du manager V1.1 : règles, paramètres à valider, vérifications, parcours d'essai](docs/carriere-manager-v1.1.md)
 - [Les systèmes de la carrière et leurs liens](docs/systemes-lies.md)
 - [Base de données : contenu, notation, mise à jour, sources](docs/base-de-donnees/README.md)
 - [Travailler à deux et mettre le jeu en ligne](docs/travailler-a-deux.md)
