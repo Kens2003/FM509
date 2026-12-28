@@ -9,6 +9,7 @@ import { changerJoueur } from '../presse/relations.js';
 import * as agent from './agent.js';
 import * as compte from './compte.js';
 import * as contrat from './contrat.js';
+import * as eligibilite from './eligibilite.js';
 import * as emplois from './emplois.js';
 import * as engagements from './engagements.js';
 import * as etudes from './etudes.js';
@@ -32,7 +33,8 @@ export function lireCarriere(etat) {
  * elle garde club, contrat, parcours et réputation, et le salaire se paie à partir d'aujourd'hui, jamais avant.
  */
 export function ouvrir(m, p, ancienne) {
-  if (m.carriere) return;
+  /* une sauvegarde d'avant les diplômes obligatoires : la liste des petits clubs se fige à l'ouverture */
+  if (m.carriere) return eligibilite.figer(m);
   const moi = personne.identite(m, p),
     argent = ancienne ? null : patrimoine.lireDepart(p),
     c = m.clubs.get(m.moi),
@@ -60,6 +62,7 @@ export function ouvrir(m, p, ancienne) {
       bourse: null,
     },
   };
+  eligibilite.figer(m);
   if (argent?.train) m.carriere.compte.train = argent.train;
   if (ancienne) reprendre(m);
   /* sans club dès le départ : la recherche commence aujourd'hui, avec le même filet que les autres */
@@ -171,6 +174,7 @@ export function echeances(m) {
 export * as agent from './agent.js';
 export * as compte from './compte.js';
 export * as contrat from './contrat.js';
+export * as eligibilite from './eligibilite.js';
 export * as emplois from './emplois.js';
 export * as engagements from './engagements.js';
 export * as etudes from './etudes.js';

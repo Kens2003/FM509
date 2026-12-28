@@ -17,7 +17,7 @@ import {
 } from '../composants/elements.js';
 import { POUVOIRS } from '../../carriere/manager/contrat.js';
 import { annoncer } from '../evenements.js';
-import { lienDossier, postesDetailles, postuler, rang } from '../composants/postes.js';
+import { encartDiplome, lienDossier, postesDetailles, postuler, rang } from '../composants/postes.js';
 
 const TONS = { entretien: 'moyen', reflexion: 'accent', offre: 'bon', clos: '' };
 const absent = () => ({
@@ -52,7 +52,7 @@ function situation(s) {
     { autonomie, solde } = p.compte,
     pause = p.libre.pause,
     bloque = s.refus('avancer');
-  return h`<div class="chiffres quatre">${chiffre('Situation', s.monClub ? s.monClub.nom : 'Sans club', { sous: p.contrat ? `Contrat jusqu’au ${date(p.contrat.fin)}` : pause ? `En pause jusqu’au ${date(pause.jusque)}` : 'Ouvert aux propositions' })}${chiffre('Solde personnel', argent(solde))}${chiffre('Autonomie', autonomie === null ? 'Solde stable' : pluriel(autonomie, 'mois', 'mois'), { sous: autonomie === null ? 'Vos revenus couvrent vos dépenses' : 'Au rythme actuel de vos dépenses' })}${chiffre('Discussions ouvertes', s.dossiers.filter((d) => d.etape !== 'clos').length)}</div>${
+  return h`<div class="chiffres quatre">${chiffre('Situation', s.monClub ? s.monClub.nom : 'Sans club', { sous: p.contrat ? `Contrat jusqu’au ${date(p.contrat.fin)}` : pause ? `En pause jusqu’au ${date(pause.jusque)}` : p.diplomes.ouvert ? 'Ouvert aux propositions' : 'Un diplôme est nécessaire' })}${chiffre('Solde personnel', argent(solde))}${chiffre('Autonomie', autonomie === null ? 'Solde stable' : pluriel(autonomie, 'mois', 'mois'), { sous: autonomie === null ? 'Vos revenus couvrent vos dépenses' : 'Au rythme actuel de vos dépenses' })}${chiffre('Discussions ouvertes', s.dossiers.filter((d) => d.etape !== 'clos').length)}</div>${
     s.monClub
       ? ''
       : h`<div class="rang actions-libre">${bouton('Avancer jusqu’à la prochaine nouvelle', { action: 'avancerLoin', icone: 'faForwardFast', genre: 'fort', raison: bloque })}${pause ? bouton('Mettre fin à la pause', { action: 'finirPause', icone: 'faPlay' }) : bouton('Faire une pause', { action: 'pause', icone: 'faPause' })}${bouton('Mon espace professionnel', { href: lien('professionnel'), icone: 'faIdCard', genre: 'discret' })}</div>`
@@ -88,7 +88,7 @@ export function emplois(ctx) {
     clos = s.dossiers.filter((d) => d.etape === 'clos');
   return {
     titre: 'Emplois',
-    corps: h`${situation(s)}${
+    corps: h`${encartDiplome(s.pro)}${situation(s)}${
       ouverts.length
         ? carte('Vos discussions', h`<ul class="dossiers">${ouverts.map((d) => ligneDossier(s, d))}</ul>`, {
             ic: 'faHandshake',
@@ -156,6 +156,7 @@ const clubEnBref = (s, d) =>
     'Le club',
     h`${fiche([
       ['Championnat', s.competition(s.club(d.clubId).comp)?.nom],
+      ['Catégorie', d.club.acces.categorie],
       ['Classement', rang(d.club)],
       ['Direction', d.club.direction],
       ['Banc', d.club.stabilite],

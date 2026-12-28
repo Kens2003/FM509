@@ -217,7 +217,21 @@ export const PRESIDENTS = {
 export const DELAIS_EMPLOI = { entretien: 10, reflexion: 2, offre: 8 };
 /** Notes au-dessus desquelles les chances sont dites bonnes ou moyennes. */
 export const SEUILS_CHANCES = { bonnes: 60, moyennes: 38 };
-/** Attente d'un dirigeant, par division : points de dossier selon le diplôme. Jamais éliminatoire. */
+/**
+ * Bancs ouverts par chaque diplôme, par division : tous, ou seulement les petits clubs. Règle de jeu, pas règlement réel.
+ */
+export const ACCES = {
+  C: { 2: 'petits' },
+  B: { 2: 'tous' },
+  A: { 1: 'petits', 2: 'tous' },
+  PRO: { 1: 'tous', 2: 'tous' },
+};
+/** Petits clubs : cette part des clubs les moins réputés de chaque championnat, arrondie au-dessus, figée pour la saison. */
+export const PETITS_CLUBS = { part: 0.3 };
+/**
+ * Points de dossier selon le diplôme, par division. Les points négatifs ne servent qu'aux carrières de défi : ailleurs,
+ * le diplôme ouvre ou ferme déjà le poste, et l'insuffisance ne compte pas deux fois.
+ */
 export const POIDS_DIPLOME = { aucun: -7, C: -5, B: -2, A: 0, PRO: 3 };
 /** Points de dossier par point d'écart entre la réputation et le niveau du club. */
 export const PENTE_NOM = { dessous: 4.5, dessus: 6 };

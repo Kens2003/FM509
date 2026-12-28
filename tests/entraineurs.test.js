@@ -149,6 +149,8 @@ test('échéance manquée : licenciement, puis la carrière continue avec d’au
 
 test('candidater : trois au plus, une seule par club, réponse datée', () => {
   const w = copie();
+  /* le diplôme Pro ouvre tous les bancs : ici, seul le nombre de candidatures compte */
+  w.carriere.personne.diplome = 'PRO';
   B.demissionner(w);
   assert.equal(w.moi, null);
   assert.equal(w.poste.historique.at(-1).motif, 'demission');

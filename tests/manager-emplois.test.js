@@ -24,10 +24,10 @@ const relire = (w) => new Monde({ ...commun, etat: JSON.parse(JSON.stringify(w.e
     for (let k = 0; k < n; k++) passerUnJour(w);
   },
   clubs = (w) => [...w.clubs.values()].filter((c) => c.ligue && c.id !== w.moi && !c.interim),
-  /** Un poste vacant, au niveau voulu, qui attend assez longtemps. */
+  /** Un poste vacant, au niveau voulu, ouvert au diplôme du manager, qui attend assez longtemps. */
   vacant = (w, niveau, sauf = []) => {
     const c = clubs(w)
-      .filter((x) => !sauf.includes(x.id))
+      .filter((x) => !sauf.includes(x.id) && !M.eligibilite.refus(w, x))
       .sort((a, b) => Math.abs(a.niveau - niveau) - Math.abs(b.niveau - niveau) || (a.id < b.id ? -1 : 1))[0];
     B.separer(w, c, 'un essai');
     c.interim.jusque = '2027-03-01';
@@ -54,9 +54,9 @@ before(async () => {
     graine: 509,
     date: '2026-07-01',
     moi: MARSEILLE,
-    personne: { ...JERRY, profil: 'confirme' },
+    personne: { ...JERRY, profil: 'confirme', diplome: 'PRO' },
   });
-  libre = new Monde({ ...commun, graine: 509, date: '2026-07-01', personne: JERRY });
+  libre = new Monde({ ...commun, graine: 509, date: '2026-07-01', personne: { ...JERRY, diplome: 'C' } });
 });
 
 test('premier parcours : sans club, contrat modeste, premier mois, demande, formation, sauvegarde et reprise', () => {
@@ -98,8 +98,8 @@ test('premier parcours : sans club, contrat modeste, premier mois, demande, form
   avancer(w, 5);
   assert.notEqual(w.demandes[0].etat, 'attente');
   const avant = w.carriere.compte.solde;
-  M.etudes.inscrire(w, { id: 'C' });
-  assert.equal(avant - w.carriere.compte.solde, K.DIPLOMES.C.cout);
+  M.etudes.inscrire(w, { id: 'B' });
+  assert.equal(avant - w.carriere.compte.solde, K.DIPLOMES.B.cout);
   const fixe = ecrire(w),
     r = relire(w);
   assert.equal(ecrire(r), fixe);

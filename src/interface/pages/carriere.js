@@ -14,6 +14,7 @@ import { cadre } from './entree.js';
 import { codePays } from '../sources/raccordement.js';
 import { motReputation } from '../sources/professionnel.js';
 import * as K from '../../carriere/manager/reglages.js';
+import { DEBOUCHES } from '../../carriere/manager/eligibilite.js';
 import * as patrimoine from '../../carriere/manager/patrimoine.js';
 import { FORMATIONS } from '../../tactique/formations.js';
 
@@ -94,12 +95,12 @@ function consequences(b) {
     style = K.PHILOSOPHIES[m.philosophie][0].toLowerCase();
   return [
     [
-      'Clubs à portée',
+      'Réputation',
       dossier < 25
-        ? 'Clubs modestes, surtout en deuxième division'
+        ? 'Elle convient à des clubs modestes'
         : dossier < 45
-          ? 'Deuxième division et petits clubs de première division'
-          : 'Clubs de première division, sauf les plus grands',
+          ? 'Elle convient à la deuxième division et aux petits clubs de première division'
+          : 'Elle convient à la première division, sauf aux plus grands clubs',
     ],
     ['Argent personnel', montant === undefined ? 'À préciser' : `${argent(montant)}, à votre choix`],
     ['Points forts', fort.length ? fort.join(', ') : 'Aucun pour l’instant : tout s’apprend'],
@@ -109,7 +110,10 @@ function consequences(b) {
         .map((k) => K.COMPETENCES[k][0])
         .join(' et '),
     ],
-    ['Diplôme', m.diplome === 'aucun' ? 'Vos candidatures pèseront un peu moins' : 'Il rassure les dirigeants'],
+    [
+      'Postes accessibles',
+      `${DEBOUCHES[m.diplome]}${b.clubId ? '. Votre premier club reste votre choix : la règle vaut pour le suivant' : ''}`,
+    ],
     ['Langues', parle.length ? `Intégration rapide : ${parle.join(', ')}` : 'Intégration plus lente partout'],
     ['Idées de jeu', `Les clubs qui aiment ce style (${style}) vous écouteront mieux`],
   ];

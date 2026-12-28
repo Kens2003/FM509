@@ -144,7 +144,7 @@ const ETATS = {
   ...{ condition: ['Condition à accepter dans la messagerie', 'moyen'], caduc: ['Sans objet', ''] },
 };
 const formation = (x) =>
-  h`<li class="fiche-poste"><header><b>${x.nom}</b><small>${pluriel(x.mois, 'mois', 'mois')} · ${argent(x.cout)}</small>${x.acquis ? puce('Obtenu', 'bon', 'faCheck') : x.faite ? puce(`Suivi ${x.faite} fois`) : ''}</header><p>Progrès : ${x.gains}.${x.avant ? ` Après le ${bas(x.avant)}.` : ''}</p>${x.acquis ? '' : h`<footer>${bouton('Payer', { action: 'inscrire', id: x.id, genre: 'petit fort', raison: x.refus.moi, attrs: { 'aria-label': `Payer : ${x.nom}` } })}${bouton('Demander au club', { action: 'demander', id: x.id, genre: 'petit', raison: x.refus.club, attrs: { 'aria-label': `Demander au club : ${x.nom}` } })}${x.refus.bourse ? '' : bouton('Avec une bourse', { action: 'bourse', id: x.id, genre: 'petit fort', attrs: { 'aria-label': `Avec une bourse : ${x.nom}` } })}</footer>`}</li>`;
+  h`<li class="fiche-poste"><header><b>${x.nom}</b><small>${pluriel(x.mois, 'mois', 'mois')} · ${argent(x.cout)}</small>${x.acquis ? puce('Obtenu', 'bon', 'faCheck') : x.faite ? puce(`Suivi ${x.faite} fois`) : ''}</header>${x.acces ? h`<p><b>Ouvre : ${bas(x.acces)}.</b></p>` : ''}<p>Progrès : ${x.gains}.${x.avant ? ` Après le ${bas(x.avant)}.` : ''}</p>${x.acquis ? '' : h`<footer>${bouton('Payer', { action: 'inscrire', id: x.id, genre: 'petit fort', raison: x.refus.moi, attrs: { 'aria-label': `Payer : ${x.nom}` } })}${bouton('Demander au club', { action: 'demander', id: x.id, genre: 'petit', raison: x.refus.club, attrs: { 'aria-label': `Demander au club : ${x.nom}` } })}${x.refus.bourse ? '' : bouton('Avec une bourse', { action: 'bourse', id: x.id, genre: 'petit fort', attrs: { 'aria-label': `Avec une bourse : ${x.nom}` } })}</footer>`}</li>`;
 const formations = (p) => {
   const f = p.formations;
   return h`${
@@ -166,7 +166,7 @@ const formations = (p) => {
           { ic: 'faCoins' },
         )
       : ''
-  }${carte('Diplômes', h`<ul class="postes-detail">${f.catalogue.filter((x) => x.diplome).map(formation)}</ul><p class="doux">Un diplôme rassure les clubs, surtout en première division. Il n’est jamais obligatoire.</p>`, { ic: 'faMedal', sous: p.personne.diplome })}${carte('Modules', h`<ul class="postes-detail">${f.catalogue.filter((x) => !x.diplome).map(formation)}</ul><p class="doux">En poste, vous pouvez suivre un diplôme ou deux modules à la fois. Sans club, un de plus. Refaire un module rapporte moins.</p>`, { ic: 'faSeedling' })}${
+  }${carte('Diplômes', h`<ul class="postes-detail">${f.catalogue.filter((x) => x.diplome).map(formation)}</ul><p class="doux">${p.diplomes.suivie ? 'Chaque diplôme ouvre des postes d’entraîneur principal. Un contrat déjà signé reste valable ; la règle compte pour votre prochain poste. « Petit club » : les 30 % de clubs les moins réputés de chaque championnat, liste refaite chaque saison.' : 'Dans une carrière née d’un défi, un diplôme rassure les clubs mais n’est jamais obligatoire.'}</p>`, { ic: 'faMedal', sous: p.personne.diplome })}${carte('Modules', h`<ul class="postes-detail">${f.catalogue.filter((x) => !x.diplome).map(formation)}</ul><p class="doux">En poste, vous pouvez suivre un diplôme ou deux modules à la fois. Sans club, un de plus. Refaire un module rapporte moins.</p>`, { ic: 'faSeedling' })}${
     f.finies.length
       ? carte(
           'Terminées',

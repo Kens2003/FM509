@@ -1,0 +1,12 @@
+# Diplômes obligatoires pour accéder aux clubs
+
+- Date et heure UTC — 28 décembre 2026 à 22 h 37 min 11 s.
+- Responsable humain — Jerry.
+- Contributions et outils — Jerry a fourni la mission et ses règles. Claude Code a écrit le code, les tests et les rapports.
+- Mission ou version — Carrière du manager V1.1, après la [V1](011-20261228-195609Z-jerry-carriere-manager-v1.md). Même mission : [018](018-20261228-223710Z-jerry-patrimoine-de-depart.md), [020](020-20261228-223712Z-jerry-financement-des-formations.md), [021](021-20261228-223713Z-jerry-negociations-lisibles.md), [022](022-20261228-223714Z-jerry-avance-dans-le-calendrier.md). Livrée, pas encore validée.
+- PDF détaillé — [Diplômes obligatoires pour accéder aux clubs](019-20261228-223711Z-jerry-diplomes-obligatoires.pdf).
+- Objectif et résultat — Avant, un manager sans diplôme pouvait diriger n’importe quel club. Maintenant, aucun banc ne s’ouvre sans diplôme : C pour les petits clubs de deuxième division, B pour toute la deuxième, A pour les petits clubs de première, Pro pour tous. Chaque refus dit quel diplôme il faut.
+- Fichiers touchés — `src/carriere/manager/eligibilite.js` (nouveau : la seule règle, lue partout) ; `src/carriere/banc.js`, `saisons.js`, `manager/emplois.js`, `etudes.js`, `index.js`, `reglages.js` ; `src/interface/composants/postes.js`, `pages/carriere.js`, `emplois.js`, `professionnel.js`, `quartier.js`, `sources/professionnel.js` ; `src/styles/interface/carriere.css` ; `outils/managerControle.js` ; `tests/manager-diplomes.test.js` (nouveau), `manager-ecran`, `manager-emplois` et `entraineurs`. Aucun fichier partagé.
+- Vérifications — `node --test tests/manager-diplomes.test.js` : 8 sur 8. `manager-emplois`, `manager-ecran` et `entraineurs` adaptés : leurs managers reçoivent le diplôme du poste testé. Contrôles communs aux cinq commits de la V1.1, faits sur la version complète avant l’envoi : `npm test`, 341 sur 341 ; `npm run test:ecran`, 38 sur 38 ; `npm run build` et `npm run format:check` réussis ; `npm run saison`, 4 574 matchs, 2,93 buts par match, aucun incident, les mêmes valeurs qu’avant la V1.1. Non exécutés : lecteur d’écran, Safari, Firefox, téléphone réel, vingt saisons de suite.
+- À tester — Sans diplôme, ouvrir Emplois : aucun club accessible. Obtenir le C, avancer d’un mois ou deux : un petit club de deuxième division écrit.
+- Pour l’autre membre — Un contrat en cours et un défi ne sont jamais remis en cause. À valider ensemble : la part de 30 % de petits clubs et le club choisi à la création, gardé même sans diplôme.

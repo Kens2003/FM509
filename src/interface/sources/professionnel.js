@@ -8,8 +8,20 @@ import * as C from '../../carriere/competitions.js';
 import { codePays } from './raccordement.js';
 import { joursEntre } from '../../donnees/services/calculAge.js';
 
-const { agent, compte, contrat, emplois, engagements, etudes, libre, parcours, patrimoine, personne, reputation } =
-  carriere;
+const {
+  agent,
+  compte,
+  contrat,
+  eligibilite,
+  emplois,
+  engagements,
+  etudes,
+  libre,
+  parcours,
+  patrimoine,
+  personne,
+  reputation,
+} = carriere;
 const CENT = 100,
   /* au centime : un compte personnel ne s'arrondit pas */
   eur = (v) => (v === null || v === undefined ? null : v / CENT),
@@ -25,6 +37,7 @@ export const SORTIES = {
 export const ISSUES = {
   ...{ signe: 'Contrat signé', refus: 'Refusé par vous', non: 'Refusé par le club', rupture: 'Discussions rompues' },
   ...{ perime: 'Sans réponse de votre part', pourvu: 'Poste pourvu', retire: 'Fermé après votre décision' },
+  diplome: 'Diplôme insuffisant',
 };
 const conditions = (o) =>
   o && {
@@ -57,13 +70,16 @@ const poste = (m, c) => {
   return { ...x, ...situation(m, c), salaire: x.salaire.map(eur), budget: eur(x.budget) };
 };
 const CHANCES = ['Bonnes', 'Moyennes', 'Faibles'];
-/** Les postes à portée d'abord. */
+/** Les postes à portée d'abord, les bancs que le diplôme ferme à la fin. */
 export const opportunites = (m, l) =>
   l
     .map((o) => ({
       ...{ ...o, ...situation(m, m.clubs.get(o.clubId)), salaire: o.salaire.map(eur), budget: eur(o.budget) },
     }))
-    .sort((a, b) => CHANCES.indexOf(a.chances) - CHANCES.indexOf(b.chances));
+    .sort(
+      (a, b) =>
+        Boolean(a.acces.refus) - Boolean(b.acces.refus) || CHANCES.indexOf(a.chances) - CHANCES.indexOf(b.chances),
+    );
 
 /** Les dossiers ouverts puis clos, chacun prêt à lire. */
 export function lireEmplois(m) {
@@ -96,7 +112,11 @@ function formations(m) {
   const { etudes: e, personne: p } = m.carriere,
     lire = ([id, x]) => ({
       ...{ id, nom: x.nom, mois: x.mois, cout: eur(x.cout), gains: etudes.gainsEnMots(x), langue: Boolean(x.langue) },
-      ...{ diplome: Object.hasOwn(K.DIPLOMES, id), avant: x.avant ? K.DIPLOMES[x.avant].nom : null },
+      ...{
+        diplome: Object.hasOwn(K.DIPLOMES, id),
+        acces: eligibilite.DEBOUCHES[id] ?? null,
+        avant: x.avant ? K.DIPLOMES[x.avant].nom : null,
+      },
       ...{ faite: e.finies.filter((y) => y.id === id).length, acquis: p.diplome === id },
       /* le choix de la langue vient ensuite : on contrôle le reste avec une langue encore à apprendre */
       refus: Object.fromEntries(
@@ -127,6 +147,17 @@ function formations(m) {
     bourse: eur(etudes.bourseDuJour(m)),
   };
 }
+/** Diplôme détenu, postes qu'il ouvre et étape suivante. */
+function diplomes(m, suivis) {
+  const { diplome } = m.carriere.personne,
+    id = patrimoine.prochain(diplome),
+    { DEBOUCHES } = eligibilite;
+  return {
+    ...{ suivie: eligibilite.suivie(m), ouvert: eligibilite.peutTravailler(m), acces: DEBOUCHES[diplome] },
+    suivant: id && { id, nom: K.DIPLOMES[id].nom, acces: DEBOUCHES[id], mois: K.DIPLOMES[id].mois },
+    enCours: suivis.find((x) => Object.hasOwn(K.DIPLOMES, x.id)) ?? null,
+  };
+}
 /** Ce que coûterait le prochain diplôme en s'inscrivant aujourd'hui, au rythme actuel. En centimes : une estimation. */
 function estimer(m) {
   const { personne: p, compte: c, bourse } = m.carriere,
@@ -142,6 +173,7 @@ export function lirePro(m) {
     k = m.poste.contrat,
     v = compte.previsions(m),
     enCours = parcours.enCours(m),
+    etudie = formations(m),
     d = emplois.coutDepart(m);
   return {
     personne: {
@@ -212,7 +244,8 @@ export function lirePro(m) {
         pistes: Math.round(24 * x.reseau),
       })),
     },
-    formations: formations(m),
+    formations: etudie,
+    diplomes: diplomes(m, etudie.enCours),
     estimation: estimer(m),
     engagements: m.carriere.engagements.map((e) => ({
       ...{ id: e.id, texte: engagements.texteDe(e), etat: e.etat, echeance: e.echeance, constat: e.constat },

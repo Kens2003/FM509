@@ -80,7 +80,7 @@ export const SITUATIONS = {
     texte:
       'En poste à Marseille, deux clubs vous proposent leur banc le même jour. L’un paie mieux, l’autre est plus sûr.',
     monter(commun) {
-      const w = nouveauMonde(commun, { profil: 'confirme' });
+      const w = nouveauMonde(commun, { profil: 'confirme', diplome: 'PRO' });
       avancer(w, 40);
       const c1 = vacant(w, 76),
         c2 = vacant(w, 79, [c1.id]),
@@ -100,7 +100,7 @@ export const SITUATIONS = {
     texte:
       'Un match pour sauver votre place à Marseille. Sans quatre points, le club vous renvoie et paie l’indemnité.',
     monter(commun) {
-      const w = nouveauMonde(commun, { profil: 'confirme' });
+      const w = nouveauMonde(commun, { profil: 'confirme', diplome: 'PRO' });
       avancer(w, 90);
       Object.assign(w.clubs.get(w.moi).siege, {
         ...{ confiance: 10, alerte: '2026-08-20', depuis: '2026-01-01' },
@@ -113,7 +113,7 @@ export const SITUATIONS = {
     texte:
       'Sans club et presque sans argent : le train de vie s’arrête à ce qui reste, sans dette, et un club finit par vous inviter.',
     monter(commun) {
-      const w = nouveauMonde(commun, {}, null);
+      const w = nouveauMonde(commun, { diplome: 'C' }, null);
       avancer(w, 30);
       manager.compte.operer(w, {
         ...{ cle: 'essai-depense', type: 'vie', montant: -(w.carriere.compte.solde - 50000) },
@@ -125,7 +125,7 @@ export const SITUATIONS = {
   'budget-30-millions': {
     texte: 'Un club qui peut vraiment dégager 30 M€. Demandez-les dans Finances, onglet Direction.',
     monter(commun) {
-      const w = nouveauMonde(commun, { profil: 'confirme' }),
+      const w = nouveauMonde(commun, { profil: 'confirme', diplome: 'PRO' }),
         c = w.clubs.get(w.moi);
       avancer(w, 20);
       c.fin.caisse += Math.max(0, Math.round((30 * M - direction.plafondDe(w, 'transferts')) / 0.8));
@@ -139,7 +139,10 @@ export async function partie(commun, nom) {
     w = SITUATIONS[nom].monter(commun),
     p = w.carriere.personne,
     s = creer({
-      manager: { ...IDENTITE, pays: 'HAI', nationalite: 'HAI', profil: p.origine ?? 'debutant', avatar: undefined },
+      manager: {
+        ...{ ...IDENTITE, pays: 'HAI', nationalite: 'HAI', avatar: undefined },
+        ...{ profil: p.origine ?? 'debutant', diplome: p.diplome },
+      },
       clubId: w.moi,
       clubNom: w.clubs.get(w.moi)?.nom ?? null,
     });
@@ -167,7 +170,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     for (const capacite of [60, 30, 8]) {
       console.log(`\n30 M€ demandés, ${capacite} M€ disponibles, ${graines} graines par niveau de réputation`);
       console.log(
-        tableau(mesurerDemandes(nouveauMonde(commun, { profil: 'confirme' }), capacite * M, graines), graines),
+        tableau(
+          mesurerDemandes(nouveauMonde(commun, { profil: 'confirme', diplome: 'PRO' }), capacite * M, graines),
+          graines,
+        ),
       );
     }
   }

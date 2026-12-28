@@ -1,5 +1,5 @@
 /** Quartier général : le prochain match d'abord, puis la situation du club. */
-import { postesOuverts, postuler } from '../composants/postes.js';
+import { encartDiplome, postesOuverts, postuler } from '../composants/postes.js';
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
@@ -177,7 +177,7 @@ function sansClub(ctx) {
   return {
     titre: 'Quartier général',
     entete: h`<header class="bandeau-club">${trace()}${avatar(s.manager, 72)}<div><h1 tabindex="-1">${s.manager.nom}</h1><p>${puce('Sans club', 'accent')} Saison ${s.saison}</p></div></header>`,
-    corps: h`${discussions(s)}<div class="grille">
+    corps: h`${s.pro ? encartDiplome(s.pro) : ''}${discussions(s)}<div class="grille">
       <div class="c8">${carte('Clubs à la recherche d’un entraîneur', postesOuverts(s), { ic: 'faBriefcase', action: lienCarte(s.pro ? 'Emplois et discussions' : 'Messagerie', lien(s.pro ? 'emplois' : 'messagerie')) })}</div>
       <div class="c4">${carte('Votre profil', h`<dl class="fiche"><div><dt>Nationalité</dt><dd>${drapeau(s.manager.nationalite)}</dd></div><div><dt>Âge</dt><dd>${s.manager.age} ans</dd></div><div><dt>Date</dt><dd>${date(s.date)}</dd></div>${s.pro && h`<div><dt>Solde personnel</dt><dd>${argent(s.pro.compte.solde)}</dd></div><div><dt>Autonomie</dt><dd>${s.pro.compte.autonomie === null ? 'Solde stable' : pluriel(s.pro.compte.autonomie, 'mois', 'mois')}</dd></div>`}</dl>`, { ic: 'faIdCard', action: lienCarte(s.pro ? 'Espace professionnel' : 'Profil', lien(s.pro ? 'professionnel' : 'manager')) })}</div>
       <div class="c8"><a class="carte amical-carte" href="${lien('amical')}"><span class="nations">${drapeau('FRA', 54)}${drapeau('BRE', 54)}</span><span><b>Match amical France – Brésil</b><small>Onze contre onze, en direct. Deux clubs peuvent aussi être choisis sur le terrain.</small></span>${icone('faArrowRight')}</a></div>

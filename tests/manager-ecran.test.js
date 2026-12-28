@@ -16,7 +16,7 @@ const { argent } = await import('../src/interface/noyau/format.js');
 const manager = {
     ...{ nom: 'Jerry Compère', prenom: 'Jerry', nomFamille: 'Compère', naissance: '1990-03-12', ville: 'Jacmel' },
     ...{ pays: 'ANG', nationalite: 'HAI', langues: { fr: 4, en: 3, ht: 4 }, profil: 'debutant' },
-    ...{ personnalite: 'calme', philosophie: 'offensive', formation: '4-3-3', diplome: 'aucun', age: 36 },
+    ...{ personnalite: 'calme', philosophie: 'offensive', formation: '4-3-3', diplome: 'C', age: 36 },
   },
   sauvegarde = (plus = {}) => ({
     ...{ id: 'essai', date: '2026-07-01', saison: '2026-2027', manager, clubId: null, tempsJeu: 0, donnees: {} },
@@ -51,7 +51,7 @@ test('thème : clair par défaut, une valeur inconnue est refusée', () => {
 test('sans club : l’avance s’arrête à la première nouvelle, et la partie relue donne le même écran', async () => {
   const s = await SourceCarriere.ouvrir(sauvegarde(), raccord);
   await s.preparer({ page: 'emplois' });
-  assert.equal(s.pro.compte.solde, 12000);
+  assert.equal(s.pro.compte.solde, 20000);
   assert.equal(s.manager.age, 36);
   assert.equal(s.pro.personne.pays, 'ANG', 'le code de pays de l’interface revient intact');
   await s.agir('avancer', { longtemps: true });
@@ -62,10 +62,13 @@ test('sans club : l’avance s’arrête à la première nouvelle, et la partie 
   assert.ok(d.club.budget < 1e8, 'des euros, pas des centimes');
   assert.ok(d.questions.every((q) => q.options.length >= 2));
   assert.doesNotMatch(JSON.stringify([s.pro, s.dossiers, s.opportunites]), /potentiel|NaN/i);
-  assert.match(argent(s.pro.compte.solde), /10\s000\s€/);
+  assert.match(argent(s.pro.compte.solde), /18\s000\s€/);
 
   const chances = ['Bonnes', 'Moyennes', 'Faibles'],
-    rangs = s.opportunites.map((o) => chances.indexOf(o.chances));
+    /* bancs fermés par le diplôme en dernier, consultables mais sans candidature */
+    rangs = s.opportunites.map((o) => (o.acces.refus ? 3 : chances.indexOf(o.chances)));
+  const ferme = s.opportunites.find((o) => o.acces.refus);
+  if (ferme) assert.equal(s.refus('postuler', { clubId: ferme.clubId }), ferme.acces.refus);
   assert.deepEqual(
     rangs,
     [...rangs].sort((a, b) => a - b),
@@ -75,7 +78,7 @@ test('sans club : l’avance s’arrête à la première nouvelle, et la partie 
   /* deux inscriptions au même module : une seule est payée */
   await s.agir('inscrire', { id: 'tactique', payeur: 'manager' });
   assert.ok(s.refus('inscrire', { id: 'tactique', payeur: 'manager' }));
-  assert.equal(s.pro.compte.solde, 5000);
+  assert.equal(s.pro.compte.solde, 13000);
 
   const r = await SourceCarriere.ouvrir(
     sauvegarde({ date: s.date, donnees: { monde: JSON.parse(JSON.stringify(s.monde.enregistrer())) } }),

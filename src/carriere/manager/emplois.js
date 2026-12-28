@@ -12,6 +12,7 @@ import { changer } from '../presse/relations.js';
 import * as vie from '../vie.js';
 import * as agent from './agent.js';
 import { capacite, coutPreavis, fourchette, peut, proposition, changerSalaire } from './contrat.js';
+import * as eligibilite from './eligibilite.js';
 import { aRembourser } from './etudes.js';
 import * as engagements from './engagements.js';
 import { ecart, gagner, parle } from './personne.js';
@@ -57,7 +58,8 @@ export function evaluer(m, c, { baisse = false, plus = 0 } = {}) {
         ? 'Votre réputation correspond au niveau du club.'
         : 'Le club cherche un nom plus reconnu.',
   );
-  const diplome = K.POIDS_DIPLOME[p.diplome] * (c.division === 1 ? 1 : 0.5);
+  const poids = K.POIDS_DIPLOME[p.diplome] * (c.division === 1 ? 1 : 0.5),
+    diplome = eligibilite.suivie(m) ? Math.max(0, poids) : poids;
   dire(
     'diplome',
     diplome,
@@ -99,7 +101,7 @@ export function regarder(m, c) {
     ...{ chances: motChances(note), raisons: raisons.slice(0, 3).map(({ v, texte }) => ({ bon: v > 0, texte })) },
     ...{ salaire: fourchette(m, c, baseDe(m, c)), baisse: raisons.some((x) => x.cle === 'salaire' && x.v < 0) },
     ...{ attendu: banc.rangAttendu(m, c.id), direction: DIRECTIONS[caractere(m, c)].nom },
-    ...{ stabilite: stabilite(m, c), budget: Math.max(0, c.fin.budget) },
+    ...{ stabilite: stabilite(m, c), budget: Math.max(0, c.fin.budget), acces: eligibilite.acces(m, c) },
   };
 }
 /** Entraîneurs passés par ce banc depuis trois ans, en un mot. */
@@ -131,8 +133,9 @@ export function fermer(m, d, issue, motif) {
     if (x.decision?.dossier === d.id && !x.decision.reponse)
       x.decision.reponse = { signe: 'accepter', refus: 'refuser' }[issue] ?? 'expire';
 }
-/** Une proposition écrite : elle attend dans le courrier et dans l'écran Emplois. */
+/** Une proposition écrite : elle attend dans le courrier et dans l'écran Emplois. Rien pour un banc fermé au manager. */
 export function offrir(m, c, raison, origine, x = {}) {
+  if (eligibilite.refus(m, c)) return null;
   const echeance = ajouterJours(m.date, x.jours ?? K.DELAIS_EMPLOI.offre),
     offre = x.offre ?? proposition(m, c, baseDe(m, c)),
     d = x.dossier ?? ouvrir(m, c, { origine, etape: 'offre', echeance });
@@ -142,6 +145,7 @@ export function offrir(m, c, raison, origine, x = {}) {
   return d;
 }
 export function inviter(m, c, origine, x = {}) {
+  if (eligibilite.refus(m, c)) return null;
   const echeance = ajouterJours(m.date, K.DELAIS_EMPLOI.entretien),
     d = ouvrir(m, c, { origine, etape: 'entretien', echeance, questions: questionsPour(m, c), ...x });
   vie.poster(m, {
@@ -309,7 +313,7 @@ export function refusConclure(m, id) {
   const d = trouver(m, id);
   if (d?.etape !== 'entretien') return 'Cet entretien est terminé.';
   const n = d.questions.length - Object.keys(d.reponses).length;
-  return n ? `Il reste ${n} question${n > 1 ? 's' : ''}.` : null;
+  return n ? `Il reste ${n} question${n > 1 ? 's' : ''}.` : eligibilite.refus(m, m.clubs.get(d.clubId));
 }
 /** Le manager a tout dit : le club compare et répond deux jours plus tard. */
 export function conclure(m, id) {
@@ -441,7 +445,9 @@ export function tolerance(m, d) {
 export function refusNegocier(m, id) {
   const d = trouver(m, id);
   if (d?.etape !== 'offre') return 'Cette proposition n’est plus sur la table.';
-  return d.tours.length >= K.TOURS_MAX ? 'Le club ne discutera plus : à prendre ou à laisser.' : null;
+  return d.tours.length >= K.TOURS_MAX
+    ? 'Le club ne discutera plus : à prendre ou à laisser.'
+    : eligibilite.refus(m, m.clubs.get(d.clubId));
 }
 /** Un tour de discussion. Rend { issue: 'accord' | 'contre' | 'refus' | 'rupture', motif }. */
 export function negocier(m, id, x) {
@@ -529,7 +535,8 @@ export function refusSigner(m, id) {
     c = m.clubs.get(d?.clubId);
   if (d?.etape !== 'offre') return 'Cette proposition n’est plus sur la table.';
   if (banc.protege(m)) return 'Un défi en cours ne permet pas de changer de club.';
-  return c?.ligue && c.id !== m.moi && (!d.vacant || c.interim) ? null : 'Ce poste n’est plus disponible.';
+  if (!c?.ligue || c.id === m.moi || (d.vacant && !c.interim)) return 'Ce poste n’est plus disponible.';
+  return eligibilite.refus(m, c);
 }
 export function signer(m, id) {
   const non = refusSigner(m, id);
@@ -696,6 +703,14 @@ export function jour(m) {
         ...{ type: 'staff', de: c?.nom ?? 'Club', objet: 'Ce poste n’est plus disponible', lien: 'emplois' },
         corps: ['Le club a trouvé une autre solution.'],
       });
+    } else if (eligibilite.refus(m, c)) {
+      /* dossier d'avant la règle, ou club qui a changé de catégorie : la raison est dite, le manager ne perd rien d'autre */
+      const motif = eligibilite.refus(m, c);
+      fermer(m, d, 'diplome', motif);
+      vie.poster(m, {
+        ...{ type: 'club', de: c.nom, objet: `${c.nom} ne peut pas vous engager` },
+        ...{ lien: 'professionnel?onglet=formations', corps: [motif] },
+      });
     } else if (d.etape === 'reflexion' && d.echeance <= m.date) trancher(m, d);
     else if (d.echeance < m.date) fermer(m, d, 'perime', PERIME);
   }
@@ -707,6 +722,7 @@ export function jour(m) {
 function apporter(m) {
   const [c] = [...m.clubs.values()]
     .filter((x) => x.ligue && x.interim && !banc.quitteRecemment(m, x.id) && !dossierDuClub(m, x.id))
+    .filter((x) => !eligibilite.refus(m, x))
     .map((x) => [evaluer(m, x).note, x])
     .filter(([n]) => n >= 30)
     .sort((a, b) => b[0] - a[0] || (a[1].id < b[1].id ? -1 : 1))
@@ -722,7 +738,7 @@ function debaucher(m) {
   const r = banc.reputation(m),
     [c] = [...m.clubs.values()]
       .filter((x) => x.ligue && x.id !== moi.id && !x.interim && x.siege?.alerte && !banc.quitteRecemment(m, x.id))
-      .filter((x) => x.niveau > moi.niveau && x.niveau <= Math.min(moi.niveau + 7, r + 2))
+      .filter((x) => x.niveau > moi.niveau && x.niveau <= Math.min(moi.niveau + 7, r + 2) && !eligibilite.refus(m, x))
       .sort((a, b) => b.niveau - a.niveau || (a.id < b.id ? -1 : 1));
   if (c) inviter(m, c, 'approche', { plus: 12, confidentiel: true });
 }

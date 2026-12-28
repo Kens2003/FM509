@@ -326,6 +326,8 @@ export function refusCandidature(m, clubId) {
   if (!c?.interim || !c.ligue || clubId === m.moi || quitteRecemment(m, clubId))
     return 'Ce poste n’est plus disponible.';
   if (protege(m)) return 'Un défi en cours ne permet pas de changer de club.';
+  const ferme = carriere.eligibilite.refus(m, c);
+  if (ferme) return ferme;
   if (m.carriere.pause) return 'Vous êtes en pause. Mettez-y fin pour candidater.';
   if (m.poste.candidatures.some((x) => x.clubId === clubId)) return 'Votre candidature est déjà envoyée.';
   if (carriere.emplois.dossierDuClub(m, clubId)) return 'Vous êtes déjà en discussion avec ce club.';
@@ -353,19 +355,21 @@ function candidatures(m) {
       plus = x.publique ? 6 : 0,
       juge = carriere.emplois.evaluer(m, c, { baisse: x.baisse, plus }),
       /* un entretien s'obtient plus facilement qu'un contrat */
-      chance = carriere.emplois.probabilite(juge.note + 8);
-    x.reponse = !c.interim ? 'pourvu' : R() < chance ? 'oui' : 'non';
+      chance = carriere.emplois.probabilite(juge.note + 8),
+      /* envoyée avant que le club ne change de catégorie, ou dans une ancienne sauvegarde */
+      ferme = carriere.eligibilite.refus(m, c);
+    x.reponse = !c.interim ? 'pourvu' : !ferme && R() < chance ? 'oui' : 'non';
     if (x.reponse === 'oui') {
       carriere.emplois.inviter(m, c, 'candidature', { baisse: x.baisse, public: x.publique, plus });
     } else {
       const frein = juge.raisons.find((y) => y.v < -3);
-      if (x.publique && x.reponse === 'non') carriere.emplois.echecPublic(m, c, x.date);
+      if (x.publique && x.reponse === 'non' && !ferme) carriere.emplois.echecPublic(m, c, x.date);
       vie.poster(m, {
         ...{ type: 'club', de: c.nom, objet: `${c.nom} ne retient pas votre candidature` },
         corps: [
           x.reponse === 'pourvu'
             ? 'Le poste vient d’être pourvu.'
-            : (frein?.texte ?? 'Les dirigeants ont préféré un autre profil.'),
+            : (ferme ?? frein?.texte ?? 'Les dirigeants ont préféré un autre profil.'),
         ],
       });
     }
@@ -374,7 +378,7 @@ function candidatures(m) {
 }
 /** Un club qui vient de se séparer de son entraîneur peut s'intéresser au manager humain. */
 function proposer(m, c) {
-  if (!m.carriere || protege(m) || m.carriere.pause) return;
+  if (!m.carriere || protege(m) || m.carriere.pause || carriere.eligibilite.refus(m, c)) return;
   const moi = m.clubs.get(m.moi),
     r = reputation(m),
     R = generateur(m.graine, c.id, m.date, 'poste');
@@ -384,7 +388,10 @@ function proposer(m, c) {
   if (m.messages.some((x) => x.decision?.poste && !x.decision.reponse && joursEntre(x.date, m.date) < 12)) return;
   carriere.emplois.offrir(m, c, 'Le club cherche un manager et pense à vous.', 'approche');
 }
-/** Une carrière ne s'arrête jamais : après six semaines sans club ni offre, une équipe modeste se manifeste. */
+/**
+ * Une carrière ne s'arrête jamais : après six semaines sans club ni offre, une équipe modeste se manifeste, parmi les seuls
+ * clubs que le diplôme ouvre. Sans diplôme, personne n'écrit, et l'attente ne commence qu'à son obtention.
+ */
 function relancerCarriere(m) {
   const { libreDepuis } = m.poste;
   if (m.moi || !libreDepuis || !m.carriere || m.carriere.pause || joursEntre(libreDepuis, m.date) < 42) return;
@@ -395,9 +402,10 @@ function relancerCarriere(m) {
   if (passes.some((x) => joursEntre(x.date, m.date) < 30)) return;
   const r = reputation(m),
     dernier = m.poste.historique.at(-1)?.clubId,
-    possibles = [...m.clubs.values()].filter((x) => x.ligue && x.id !== dernier),
+    possibles = [...m.clubs.values()].filter((x) => x.ligue && x.id !== dernier && !carriere.eligibilite.refus(m, x)),
+    niveaux = possibles.map((x) => x.niveau).sort((a, b) => a - b),
     /* un inconnu ne trouve personne à sa portée : restent les clubs les plus modestes */
-    portee = Math.max(r, possibles.map((x) => x.niveau).sort((a, b) => a - b)[7]),
+    portee = Math.max(r, niveaux[Math.min(7, niveaux.length - 1)] ?? 0),
     [c] = possibles
       .filter((x) => x.niveau <= portee)
       .sort(
@@ -691,6 +699,8 @@ export function changerDeClub(m, vers) {
     ancien = m.moi ? m.clubs.get(m.moi) : null,
     moi = ancien?.coach ?? m.poste.coach;
   if (!nouveau?.ligue || vers === m.moi) throw new Error('Ce poste n’est plus disponible.');
+  const ferme = carriere.eligibilite.refus(m, nouveau);
+  if (ferme) throw new Error(ferme);
   const dossier = carriere.emplois.dossierDuClub(m, vers),
     offre = dossier?.etape === 'offre' ? dossier.offre : null;
   if (ancien) {

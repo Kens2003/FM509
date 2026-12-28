@@ -25,6 +25,7 @@ import * as J from './joueurs.js';
 import { statutPour } from './marche.js';
 import { nouvelExercice, rejoindreDivision } from './finances.js';
 import { bilanEntraineurs, sortirDuJeu } from './banc.js';
+import { figer } from './manager/eligibilite.js';
 import { bilanDeSaison } from './manager/parcours.js';
 import { lire } from './manager/reputation.js';
 import { fixerObjectifs } from './objectifs.js';
@@ -405,6 +406,7 @@ export function changerDeSaison(m) {
   formation.ete(m);
   for (const c of nouveaux) rejoindreDivision(c.fin, m.masse(c.id));
   for (const c of m.clubs.values()) m.mesurer(c.id);
+  figer(m);
   m.operations = new Set([...m.operations].filter((x) => m.futurs.some((f) => f.id === x)));
   m.transferts = m.transferts.filter((t) => t.annee >= m.annee - 1 || t.vers === m.moi || t.de === m.moi);
   /* la forme d'une division reste celle du règlement, quels que soient les mouvements */

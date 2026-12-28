@@ -3,22 +3,31 @@ import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
 import { date, euros, ordinal } from '../noyau/format.js';
-import { bouton, fiche, nomClub, puce, vide } from './elements.js';
+import { bouton, fiche, jauge, nomClub, puce, vide } from './elements.js';
 
 const REPONSES = {
   oui: ['Le club veut vous rencontrer', 'bon'],
   non: ['Candidature refusée', 'mauvais'],
   pourvu: ['Poste pourvu', ''],
 };
+const NOMS = { C: 'Diplôme C', B: 'Diplôme B', A: 'Diplôme A', PRO: 'Diplôme Pro' };
 const TONS = { Bonnes: 'bon', Moyennes: 'moyen', Faibles: 'mauvais' };
-const chances = (o) => puce(`Chances : ${o.chances.toLowerCase()}`, TONS[o.chances]);
+/** Un banc fermé par le diplôme ne montre pas de chances : elles ne voudraient rien dire. */
+const chances = (o) =>
+  o.acces.refus
+    ? puce(`${NOMS[o.acces.requis]} requis`, 'moyen', 'faLock')
+    : puce(`Chances : ${o.chances.toLowerCase()}`, TONS[o.chances]);
+const versFormations = () =>
+  bouton('Voir les formations', { href: lien('professionnel?onglet=formations'), genre: 'petit', icone: 'faMedal' });
 const etat = (s, o) =>
   o.candidature
     ? puce(...(REPONSES[o.candidature.reponse] ?? ['Candidature envoyée', 'accent']))
-    : bouton('Postuler', {
-        ...{ action: 'postuler', id: o.clubId, genre: 'petit', icone: 'faPaperPlane' },
-        raison: s.refus('postuler', { clubId: o.clubId }),
-      });
+    : o.acces.refus
+      ? versFormations()
+      : bouton('Postuler', {
+          ...{ action: 'postuler', id: o.clubId, genre: 'petit', icone: 'faPaperPlane' },
+          raison: s.refus('postuler', { clubId: o.clubId }),
+        });
 /** Raisons d'une chance, avec un signe lisible sans la couleur. */
 export const raisons = (l) =>
   l?.length > 0 &&
@@ -46,6 +55,7 @@ export const postesDetailles = (s, max) =>
         const c = s.club(o.clubId);
         return h`<li class="fiche-poste"><header>${nomClub(c, { taille: 40 })}<small>${s.competition(c.comp)?.nom ?? ''}</small>${chances(o)}</header>${fiche(
           [
+            ['Catégorie', o.acces.categorie],
             ['Classement', rang(o)],
             ['Départ', o.motif],
             ['Direction', o.direction],
@@ -54,10 +64,26 @@ export const postesDetailles = (s, max) =>
             ['Salaire', fourchette(o)],
             ['Choix attendu', date(o.jusque)],
           ],
-        )}${raisons(o.raisons)}<footer>${etat(s, o)}</footer></li>`;
+        )}${o.acces.refus ? h`<p class="doux">${o.acces.refus}</p>` : raisons(o.raisons)}<footer>${etat(s, o)}</footer></li>`;
       })}</ul>`
     : AUCUN();
 
+/** Diplôme détenu, postes ouverts et étape suivante : le même encart sur Emplois et au quartier général. */
+export function encartDiplome(p) {
+  const { suivie, ouvert, acces, suivant, enCours } = p.diplomes;
+  if (!suivie) return '';
+  return h`<section class="carte encart-diplome ${ouvert ? '' : 'ferme'}" aria-label="Diplôme et postes accessibles"><div class="carte-corps"><span class="vide-ic">${icone(ouvert ? 'faMedal' : 'faLock')}</span><div><h2>${p.personne.diplome}</h2><p>${ouvert ? h`Postes accessibles : ${acces[0].toLowerCase() + acces.slice(1)}.` : 'Sans diplôme, aucun club ne peut vous engager comme entraîneur principal.'}</p>${
+    enCours
+      ? jauge(enCours.nom, enCours.part, { texte: `Obtention le ${date(enCours.fin)}`, ton: 'accent', cls: 'mot' })
+      : ''
+  }${suivant ? h`<p class="doux">Étape suivante : ${suivant.nom}, ${suivant.mois} mois. Il ouvre : ${suivant.acces[0].toLowerCase() + suivant.acces.slice(1)}.</p>` : ''}</div>${
+    suivant && !enCours
+      ? bouton('Commencer une formation', {
+          ...{ href: lien('professionnel?onglet=formations'), genre: ouvert ? '' : 'fort', icone: 'faSeedling' },
+        })
+      : ''
+  }</div></section>`;
+}
 /** Action commune aux écrans qui montrent ces listes : ce que l'on risque est dit avant l'envoi. */
 export const postuler = (ctx) => async (b) => {
   const { s } = ctx,

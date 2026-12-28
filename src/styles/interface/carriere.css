@@ -1213,3 +1213,27 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Diplôme détenu et postes ouverts */
+.encart-diplome {
+  margin-block-end: 1rem;
+}
+.encart-diplome > .carte-corps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.25rem;
+}
+.encart-diplome .carte-corps > div {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.encart-diplome h2 {
+  margin: 0;
+}
+.encart-diplome p {
+  margin: 0.25rem 0 0;
+}
+.encart-diplome.ferme {
+  border-inline-start: 4px solid var(--ambre-texte);
+}

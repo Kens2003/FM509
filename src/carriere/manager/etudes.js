@@ -10,6 +10,7 @@ import * as vie from '../vie.js';
 import { capacite } from './contrat.js';
 import { operer, payerAuMieux } from './compte.js';
 import { bourseDe, moisPlusTard } from './patrimoine.js';
+import * as eligibilite from './eligibilite.js';
 import { apprendre } from './personne.js';
 import * as K from './reglages.js';
 
@@ -211,18 +212,34 @@ export function jour(m) {
     e.enCours = e.enCours.filter((y) => y !== x);
     e.finies.push(x);
     apprendre(m, f.gains, 0.6 ** deja);
+    const sansAcces = !eligibilite.peutTravailler(m);
     if (estDiplome(x.id)) p.diplome = x.id;
+    /* la recherche d'emploi commence aujourd'hui : les semaines sans droit d'entraîner ne comptent pas */
+    if (sansAcces && eligibilite.peutTravailler(m) && !m.moi) m.poste.libreDepuis = m.date;
     if (x.langue) p.langues[x.langue] = Math.min(3, (p.langues[x.langue] ?? 0) + 1);
     vie.poster(m, {
-      ...{ type: 'club', de: 'Centre de formation des entraîneurs', lien: 'professionnel?onglet=formations' },
-      objet: `${f.nom} : terminé`,
+      ...{ type: 'club', de: 'Centre de formation des entraîneurs', cle: `etude-${x.ref}` },
+      lien: estDiplome(x.id) && !m.moi ? 'emplois' : 'professionnel?onglet=formations',
+      objet: estDiplome(x.id) ? `${f.nom} obtenu` : `${f.nom} : terminé`,
       corps: [
         x.langue
           ? `${K.LANGUES[x.langue]} : ${K.MAITRISES[p.langues[x.langue]].toLowerCase()}.`
           : `Vos progrès : ${gainsEnMots(f)}.`,
+        ...(estDiplome(x.id) ? debouches(m) : []),
       ],
     });
   }
+}
+/** Le jour d'un diplôme : ce qu'il ouvre, et ce que le marché offre vraiment aujourd'hui. */
+function debouches(m) {
+  if (!eligibilite.suivie(m)) return [];
+  const n = [...m.clubs.values()].filter((c) => c.ligue && c.interim && !eligibilite.refus(m, c)).length;
+  return [
+    `Postes accessibles désormais : ${eligibilite.DEBOUCHES[m.carriere.personne.diplome].toLowerCase()}.`,
+    n
+      ? `${n} poste${n > 1 ? 's correspondent' : ' correspond'} aujourd’hui à votre diplôme. Réputation, expérience et résultats décideront ensuite.`
+      : 'Aucun poste ne correspond aujourd’hui. Des bancs se libèrent toute la saison, et ces clubs peuvent maintenant vous contacter.',
+  ];
 }
 export const gainsEnMots = (f) =>
   Object.keys(f.gains)
