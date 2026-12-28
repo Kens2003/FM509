@@ -6,7 +6,9 @@ Jeu de gestion de football, dans le navigateur. Projet à deux, chacun avec son 
 
 ## Suivi des modifications à deux
 
-Avant de reprendre le travail, consultez les [rapports de modification](docs/rapports/). Chaque nom de fichier indique la date UTC, le responsable et le sujet. Ouvrez l’historique du fichier pour retrouver le commit et son diff.
+Consultez les rapports par responsable : **[Jerry](docs/rapports/Jerry/)** · **[Kensley](docs/rapports/Kensley/)**.
+
+Chaque dossier a sa propre série, à partir de `001`. Le numéro précède la date et l’heure UTC, le pseudo et le sujet. Par exemple, `002-20261229-093000Z-jerry-mercato.md` est le deuxième rapport de Jerry. L’historique du fichier permet de retrouver le commit.
 
 Pour chaque modification, la personne qui pilote la session fait ajouter un rapport dans le même commit. Le rapport distingue le responsable humain de l’outil utilisé, précise qui a fait quoi et signale les fichiers partagés, les tests et les points à reprendre. Si Claude ne connaît pas votre prénom ou pseudo, indiquez-le une fois en début de session.
 

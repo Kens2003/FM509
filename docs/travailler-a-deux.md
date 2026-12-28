@@ -6,9 +6,9 @@ Sur GitHub : **Settings → Collaborators → Add people**. Il accepte l'invitat
 
 ## Chaque tâche
 
-1. Demander à Claude de partir de la dernière version de `main`, de consulter les [rapports récents](rapports/) et de confirmer qui pilote la session si nécessaire.
+1. Demander à Claude de partir de la dernière version de `main`, de consulter les rapports de [Jerry](rapports/Jerry/) et de [Kensley](rapports/Kensley/) et de confirmer qui pilote la session si nécessaire.
 2. Tester le jeu en local avec `npm run dev`.
-3. Claude lance les vérifications et ajoute un rapport par modification dans le même commit, selon le [modèle commun](../CLAUDE.md#rapport-obligatoire-pour-chaque-modification).
+3. Claude lance les vérifications et ajoute au même commit un rapport dans le dossier du responsable, avec le prochain numéro de sa propre série, selon le [modèle commun](../CLAUDE.md#rapport-obligatoire-pour-chaque-modification).
 4. Claude pousse directement sur `main`, contrôle le résultat sur GitHub et donne les liens du rapport et du commit.
 
 Pas de branche ni de pull request, sauf demande contraire. Les règles complètes sont dans [CLAUDE.md](../CLAUDE.md).
