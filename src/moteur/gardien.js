@@ -179,7 +179,8 @@ export const Gardien = (Base) =>
               p.sp = 0;
               return;
             }
-            const g = this.R() < 0.55 ? Math.sign(q.y - CY) : -Math.sign(q.y - CY);
+            /* le gardien part avant la frappe : il devine un côté, un peu mieux s'il a de bons réflexes */
+            const g = this.R() < C.penalty.lecture + p.ref * 0.004 ? Math.sign(q.y - CY) : -Math.sign(q.y - CY);
             q = { x: p.x, y: CY + (g || 1) * (1.6 + this.R() * 1.3), t: 0.4 };
           }
           if (q) {

@@ -922,6 +922,10 @@ export class SourceCarriere extends SourceBase {
         );
       case 'rappel':
         return N.refusRappel(m, x.joueurId);
+      case 'leverOption':
+        return N.refusOption(m, x.joueurId);
+      case 'leverOption':
+        return N.refusOption(m, x.joueurId);
       case 'suivre':
         return E.refusSuivi(m, x.joueurId);
       case 'habitude':
@@ -1087,6 +1091,9 @@ export class SourceCarriere extends SourceBase {
         break;
       case 'rappel':
         N.rappeler(m, x.joueurId);
+        break;
+      case 'leverOption':
+        N.leverOption(m, x.joueurId);
         break;
       case 'suivre':
         E.suivre(m, x.joueurId);

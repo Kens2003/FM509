@@ -217,7 +217,9 @@ export function vieillir(j, date, part, graine, { rythme = 1, decalage = [] } = 
   j.niveau = (j.niveau ?? avant) + (j.moy - avant);
   j.potentiel = Math.max(j.potentiel, j.moy);
   if (j.cote) j.cote = 1 + (j.cote - 1) * 0.8;
-  return R() < probabiliteRetraite(age, j.retraiteVers ?? 36);
+  /* l'âge tiré à la création n'est qu'un repère : un joueur encore fort continue, un joueur diminué s'arrête plus tôt */
+  if (age < 33 && j.moy >= 75) return false;
+  return R() < probabiliteRetraite(age, (j.retraiteVers ?? 36) + Math.max(-1, Math.min(3, (j.moy - 78) / 4)));
 }
 
 /* ---------- Vers les écrans et le moteur ---------- */
@@ -298,6 +300,7 @@ const MOBILES = [
   'suivi',
   'cours',
   'sansSuite',
+  'sansClub',
   /* prix affiché par le manager, étude d'un remplaçant, club quitté en fin de contrat */
   'prixListe',
   'releve',

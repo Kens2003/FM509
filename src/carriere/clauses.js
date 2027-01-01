@@ -20,6 +20,7 @@ export const PRIMES_JOUEUR = {
   titres: 'Prime de titre',
 };
 export const REVENTE_MAX = 40;
+const CLOSES_GARDEES = 400;
 
 const montants = (cles, x) => {
   const r = {};
@@ -138,7 +139,11 @@ export function finDeSaison(m) {
     const s = m.effectif(c.id).reduce((t, j) => t + (j.pret ? 0 : (j.contrat?.primes?.fidelite ?? 0)), 0);
     if (s) mouvement(c.fin, -s, 'Primes des joueurs');
   }
-  m.clauses = m.clauses.filter((c) => c.etat === 'encours' || c.doit === m.moi || c.recoit === m.moi).slice(-400);
+  /* une clause vivante est une dette : jamais tronquée ; seul l'historique des clauses closes est borné */
+  const closes = new Set(
+    m.clauses.filter((c) => c.etat !== 'encours' && (c.doit === m.moi || c.recoit === m.moi)).slice(-CLOSES_GARDEES),
+  );
+  m.clauses = m.clauses.filter((c) => c.etat === 'encours' || closes.has(c));
 }
 /** Bonus que notre club devra peut-être payer, et ceux qu'il pourrait toucher. */
 export const enSuspens = (m, club) => {

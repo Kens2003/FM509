@@ -31,6 +31,7 @@ export const RAISONS = {
   mineur: 'Un joueur mineur ne peut pas changer de pays dans ces conditions.',
   maillots: 'Il a déjà joué pour le nombre maximal de clubs cette saison.',
   interdit: 'Les achats payants sont suspendus tant que la trésorerie est négative.',
+  promis: 'Ce joueur est déjà promis dans un échange.',
   forfait: 'Il ne resterait pas assez de joueurs disponibles pour la prochaine rencontre.',
 };
 export const EFFECTIF_MIN = 18;
@@ -73,6 +74,8 @@ export function controler(op, monde) {
     refuser = (k) => r.push(k);
   if (monde.operations.has(op.id)) return ['deja'];
   if (!j || j.retraite) return ['joueur'];
+  /* un joueur promis en échange ne peut plus partir ailleurs avant l'exécution de l'accord */
+  if (monde.futurs?.some((f) => f.contrepartie?.joueurId === op.joueurId)) return ['promis'];
   for (const v of [op.montant ?? 0, op.salaire ?? 0]) if (!Number.isSafeInteger(v) || v < 0) return ['montant'];
   if (op.duree !== undefined && !(Number.isInteger(op.duree) && op.duree >= 1 && op.duree <= 5)) refuser('duree');
   const acheteur = monde.clubs.get(op.vers),

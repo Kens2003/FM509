@@ -142,6 +142,10 @@ export function joueur(j, contrat, date) {
     numero: p.numero,
     poste,
     autresPostes: postes.filter((x) => x !== poste),
+    /* pour la note au poste : les mêmes données que le calcul sportif */
+    posteBase: p.postePrincipal,
+    secondaires: p.postesSecondaires ?? [],
+    notes: j.caracteristiques ? replier(j.caracteristiques) : null,
     age: calculerAge(i.dateNaissance, date),
     naissance: i.dateNaissance,
     nationalite: codePays(i.nationalites?.[0]),

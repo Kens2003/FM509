@@ -38,8 +38,9 @@ export const familiarite = (j, poste) => {
 };
 /** Rendement sur 100 à un poste de formation : qualités pour ce poste, réduites s'il n'y est pas habitué. */
 export function aptitudeAu(j, poste) {
+  const cle = `${j.poste}|${(j.secondaires ?? []).join()}`;
   let t = memoire.get(j.notes);
-  if (!t || t.poste !== j.poste) memoire.set(j.notes, (t = { poste: j.poste, v: {} }));
+  if (!t || t.cle !== cle) memoire.set(j.notes, (t = { cle, v: {} }));
   if (poste in t.v) return t.v[poste];
   const m = maitrisesDe(j);
   let v = 0;

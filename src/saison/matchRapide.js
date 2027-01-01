@@ -171,6 +171,8 @@ function plan(e, cle, camp) {
  * `equipes` : domicile d'abord. `regle` : { prolongation, tab, cumul: [buts déjà marqués par le club qui reçoit, par
  * l'autre] } pour un match à élimination ; rien pour un match de championnat.
  */
+/** Un joueur averti se retient : poids de son second avertissement dans le tirage. */
+const PRUDENCE_AVERTI = 0.25;
 export function jouerRapide(cle, equipes, regle = {}) {
   const R = generateur(...cle, 'rapide'),
     entre = (a, b) => a + Math.floor(R() * (b - a + 1)),
@@ -330,6 +332,7 @@ export function jouerRapide(cle, equipes, regle = {}) {
       attendus[camp] += lambda;
       t.lambda = lambda;
     });
+    const present = (x, min) => x.debut < min && (x.fin === null || min <= x.fin);
     /* exclusion d'abord : les événements de la période en tiennent compte */
     for (const t of T)
       if (R() < REGLAGES.rouges * duree) {
@@ -340,11 +343,34 @@ export function jouerRapide(cle, equipes, regle = {}) {
         x.fin = entre(a + 1, b);
         faits.push({ min: x.fin, type: 'red', camp: t.camp, x });
       }
-    const present = (x, min) => x.debut < min && (x.fin === null || min <= x.fin);
+    /* cartons avant les buts : un expulsé ne marque plus. Un second avertissement reste rare, mais possible */
+    for (const t of T)
+      for (let k = poisson(REGLAGES.jaunes * duree * (0.7 + t.consignes.pression / 170)); k > 0; k--) {
+        const min = entre(a + 1, b),
+          x = tirer(
+            t.feuille.filter((y) => present(y, min) && !y.rouge && !(y.jaunes && (min <= y.averti || y.poste === 'G'))),
+            (y) => (y.poste === 'G' ? 0.2 : DERRIERE.has(y.poste) ? 1.6 : 1) * (y.jaunes ? PRUDENCE_AVERTI : 1),
+          );
+        if (!x) continue;
+        /* pas de seconde exclusion qui laisserait l'équipe sous le minimum réglementaire */
+        if (x.jaunes && terrain(t).length <= 7) continue;
+        x.jaunes++;
+        x.averti = min;
+        faits.push({ min, type: 'yellow', camp: t.camp, x });
+        if (x.jaunes === 2) {
+          x.rouge = true;
+          x.fin = min;
+          faits.push({ min, type: 'red', camp: t.camp, x });
+        }
+      }
+    const prises = new Set();
     for (const t of T)
       for (let k = poisson(t.lambda); k > 0 && score[t.camp] < 9; k--) {
-        const min = entre(a + 1, b),
-          note = (x, c) => (x.j.notes[RANG[c]] / 60) ** 2,
+        /* chaque but a sa propre minute : après un but il faut engager, deux buts ne se confondent pas */
+        let min = entre(a + 1, b);
+        for (let essai = 0; prises.has(min) && essai < 200; essai++) min = entre(a + 1, b);
+        prises.add(min);
+        const note = (x, c) => (x.j.notes[RANG[c]] / 60) ** 2,
           l = t.feuille.filter((x) => present(x, min)),
           pen = R() < 0.09,
           /* un penalty revient au meilleur tireur présent ; sinon chacun marque à sa façon : devant le but, de loin, de la tête */
@@ -402,17 +428,6 @@ export function jouerRapide(cle, equipes, regle = {}) {
                 )
               : null;
         faits.push({ min, type: 'goal', camp: t.camp, x, passeur, avant, pen, genre, origine });
-      }
-    for (const t of T)
-      for (let k = poisson(REGLAGES.jaunes * duree * (0.7 + t.consignes.pression / 170)); k > 0; k--) {
-        const min = entre(a + 1, b),
-          x = tirer(
-            t.feuille.filter((y) => present(y, min) && !y.jaunes),
-            (y) => (y.poste === 'G' ? 0.2 : DERRIERE.has(y.poste) ? 1.6 : 1),
-          );
-        if (!x) continue;
-        x.jaunes = 1;
-        faits.push({ min, type: 'yellow', camp: t.camp, x });
       }
     for (const t of T)
       for (const x of terrain(t)) {

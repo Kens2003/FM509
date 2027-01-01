@@ -9,6 +9,7 @@ import { CLES_ATTRIBUTS } from './attributs.js';
 export const POSTE_PRINCIPAL_REFERENCE = {
   P00000480: 'LW', // Bradley Barcola : ailier gauche, avant-centre à l'occasion
   P00000016: 'CM', // Mikel Merino : milieu, avant-centre de secours
+  P00001618: 'CB', // Eric Garcia : défenseur central, milieu ou latéral à l'occasion
 };
 /** Postes ajoutés pour les joueurs les plus connus ; ils remplacent la règle générale, jamais les postes de la base. */
 export const POSTES_REFERENCE = {
@@ -43,7 +44,7 @@ export const POSTES_REFERENCE = {
   P00003083: ['LM', 'RW'], // Khvicha Kvaratskhelia
   P00000480: ['ST', 'RW', 'LM'], // Bradley Barcola
   P00000016: ['ST', 'DM', 'AM'], // Mikel Merino
-  P00001618: ['CB', 'RB'], // Eric Garcia
+  P00001618: ['DM', 'CM', 'RB'], // Eric Garcia
   P00003091: ['DM', 'AM'], // Vitinha
   P00001615: ['DM'], // Frenkie de Jong
   P00001610: ['CM'], // Rodri

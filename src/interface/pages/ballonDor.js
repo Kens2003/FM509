@@ -97,6 +97,14 @@ function accueil(ctx, e, editions) {
             h`<ul class="bo-nommes">${e.nommes.map((n) => h`<li class="${s.clubId && s.joueur(n.id)?.clubId === s.clubId ? 'nous' : ''}">${ecusson(s.club(n.clubs[0].id), 34)}<div><b>${nomDe(s, n)}</b><small>${poste(n)}</small>${clubs(s, n, false)}<p>${n.faits.slice(0, 3).join(', ')}</p></div></li>`)}</ul>`,
             { ic: 'faListUl', sous: 'Ordre alphabétique' },
           )
+    }${
+      fini && e.coachs?.length
+        ? carte(
+            'Coach de l’année',
+            h`<ol class="simple">${e.coachs.map((c, i) => h`<li><time>${i + 1}</time><span><b>${c.nom}</b> · ${c.club}</span><small>${c.rang === 1 ? '1er' : `${c.rang}e`} · ${c.points} pts en ${c.matchs} matchs</small></li>`)}</ol>`,
+            { ic: 'faTrophy', id: 'coach' },
+          )
+        : ''
     }${autresPrix(s, e)}${
       editions.length > 1 &&
       carte(

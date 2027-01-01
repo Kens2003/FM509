@@ -129,7 +129,7 @@
 }
 /* sur un téléphone étroit, l'état normal se tait à l'œil mais reste lu ; un échec s'affiche toujours */
 @media (max-width: 430px) {
-  .barre-sauvegarde:not([data-etat='echec']) {
+  .barre-sauvegarde:not([data-etat='echec'], [data-etat='conflit']) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -137,6 +137,7 @@
     clip-path: inset(50%);
   }
 }
+.barre-sauvegarde[data-etat='conflit'],
 .barre-sauvegarde[data-etat='echec'] {
   color: var(--orange-texte);
   font-weight: 650;

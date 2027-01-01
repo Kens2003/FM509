@@ -3,6 +3,8 @@
  * relève. La saison terminée est archivée avant toute remise à zéro ; relancer le passage ne change rien. Aucun accès à
  * la page.
  */
+import { coachDeLaSaison } from './recompenses/coach.js';
+import * as negociations from './negociations.js';
 import { ajouterJours } from '../donnees/services/calculAge.js';
 import { deplier } from '../donnees/configuration/attributs.js';
 import { estimerPotentiel } from '../donnees/services/calculPotentiel.js';
@@ -364,12 +366,15 @@ export function changerDeSaison(m) {
     places = qualifies(m),
     supers = [m.epreuves.UCL.vainqueur, m.epreuves.UEL.vainqueur],
     coupes = Object.fromEntries(COUPES.map((c) => [c.pays + (c.secondaire ? '2' : ''), m.epreuves[c.id].vainqueur])),
-    finals = Object.fromEntries(Object.keys(m.divisions).map((l) => [l, classementDe(m, l).map((x) => x.clubId)]));
+    finals = Object.fromEntries(Object.keys(m.divisions).map((l) => [l, classementDe(m, l).map((x) => x.clubId)])),
+    /* jugé avant les limogeages de fin de saison */
+    coachs = coachDeLaSaison(m, finals);
   bilanEntraineurs(m, finals);
   bilanDeSaison(m, mv);
   archive.mouvements = mv;
   m.archives.push(archive);
-  ballonOr.cloturer(m, { montent: mv.montent });
+  const edition = ballonOr.cloturer(m, { montent: mv.montent });
+  if (edition) edition.coachs = coachs;
   vie.finSaison(m, archive);
   for (const [ligue, l] of Object.entries(finals))
     if (m.base.championnats.get(ligue).niveau === 1) for (const c of clauses.titre(m, l[0])) vie.clausePayee(m, c);
@@ -451,6 +456,7 @@ function evoluer(m) {
       if (j.clubId === m.moi) vie.retraite(m, j);
       const de = j.clubId;
       j.retraite = m.date;
+      negociations.fermerPour(m, j.id);
       m.liberer(j);
       if (de) m.consigner({ joueurId: j.id, de, vers: null, type: 'Retraite', montant: 0 });
     }

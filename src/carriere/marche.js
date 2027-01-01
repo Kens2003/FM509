@@ -17,16 +17,18 @@ const borner = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
 /* ---------- La place d'un joueur dans un club ---------- */
 /** Places que ses postes occupent dans la formation d'un club. */
-function placesPour(club, poste) {
-  const f = FORMATIONS[club.coach.formation].postes;
-  return Math.max(1, f.filter((p) => VERS_BASE[p.poste][0] === poste || VERS_BASE[p.poste].includes(poste)).length);
+function placesPour(club, j) {
+  const f = FORMATIONS[club.coach.formation].postes,
+    compter = (poste) => f.filter((p) => VERS_BASE[p.poste].includes(poste)).length;
+  /* aucun rôle pour son poste dans ce système : ses autres postes, et sinon aucune place promise */
+  return compter(j.poste) || Math.max(0, ...(j.secondaires ?? []).map(compter));
 }
 /** Statut réaliste, d'après la concurrence au poste. */
 export function statutPour(m, j, clubId) {
   const club = m.clubs.get(clubId),
     rivaux = m.effectif(clubId).filter((x) => x.id !== j.id && x.poste === j.poste),
     devant = rivaux.filter((x) => x.moy > j.moy || (x.moy === j.moy && x.id < j.id)).length,
-    n = placesPour(club, j.poste),
+    n = placesPour(club, j),
     age = ageDe(j, m.date);
   /* un joueur au-dessus du onze moyen trouve toujours sa place */
   if (devant < n || (age > 20 && j.moy >= club.niveau + 1))
@@ -122,6 +124,9 @@ export function avisDuJoueur(m, j, clubId, proposee) {
   if (vise.projet < 14 - Math.max(0, nom) * 1.5 && ecart < 12)
     return { reponse: 'non', motif: `Refus : ${PHRASES.projet} ne lui convient pas.` };
   const connu = nom >= 2 ? ' Votre nom a compté.' : '';
+  /* des primes, même énormes, ne remplacent pas un salaire fixe dérisoire */
+  if (proposee.salaire !== undefined && proposee.salaire < attendu * 0.6)
+    return { reponse: 'contre', salaire: attendu, motif: 'Le salaire fixe proposé est bien trop bas.' };
   if (offre.salaire < attendu * 0.93 && ecart > -14)
     return { reponse: 'contre', salaire: attendu, motif: 'Il demande un salaire plus élevé.' };
   if (ecart >= 1.5) return { reponse: 'oui', motif: `Il accepte de rejoindre le club.${connu}` };

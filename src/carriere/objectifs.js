@@ -4,25 +4,69 @@ import { rangAttendu } from './banc.js';
 import { caractere } from './confiance.js';
 import { ageDe } from './joueurs.js';
 
-const ORDINAL = (n) => (n === 1 ? 'première place' : `${n}e place ou mieux`);
+const ORDINAL = (n) => (n === 1 ? 'jouer le titre' : `${n}e place ou mieux`);
 /** Objectifs fixés au 1er juillet, gardés tels quels toute la saison. */
 export function fixerObjectifs(m) {
   const c = m.clubs.get(m.moi);
   if (!c?.ligue) return (m.objectifs = null);
   const n = m.divisions[c.ligue].length,
-    attendu = rangAttendu(m, c.id),
-    vise = attendu <= 2 ? attendu : Math.min(n - 3, attendu + 2),
+    { rang: attendu, favori } = capacite(m, c),
+    /* un prétendant vise le titre ; un petit effectif vise d'abord le maintien */
+    vise = favori ? 1 : attendu > n * 0.7 ? n - 3 : Math.min(n - 3, attendu + (attendu <= 6 ? 0 : 2)),
     europe = m.europeDe(c.id);
   const marge = Math.max(1, Math.round(n * 0.12)),
     type = caractere(m, c);
   m.objectifs = {
     ...{ annee: m.annee, clubId: c.id, ligue: c.ligue, vise, europe, coupe: `K-${c.pays}` },
+    /* figés au 1er juillet : les grands à battre ne changent pas en cours de route */
+    grands: [...classer6(m, { ligue: c.ligue })],
+    /* un quart de finale de coupe n'est pas demandé à un effectif de bas de tableau */
+    coupeVisee: attendu <= Math.ceil(n / 2),
     /* où la direction nous voit vraiment, ce qu'elle n'accepterait pas, et ce qui la ferait rêver */
     attendu: [Math.max(1, attendu - marge), Math.min(n, attendu + marge)],
-    minimum: Math.min(n, Math.max(vise, attendu + marge * 2)),
+    minimum: favori ? 3 : Math.min(n, Math.max(vise, attendu + marge * 2)),
     ambition: Math.max(1, attendu - marge * 2),
     secondaires: SECONDAIRES[type] ?? ['jeunes', 'comptes'],
   };
+}
+/** Poids de la capacité sportive d'un club face à ses concurrents. */
+const CAPACITE = { onze: 0.35, profondeur: 0.2, recent: 0.2, ressources: 0.25 };
+/** Écart de capacité au premier sous lequel un club est tenu de jouer le titre. */
+const PORTEE_DU_TITRE = 0.12;
+/** Place que l'effectif, les résultats récents et les moyens permettent, et droit de viser le titre. */
+function capacite(m, c) {
+  const clubs = m.divisions[c.ligue],
+    moyenne = (l) => l.reduce((s, j) => s + j.moy, 0) / Math.max(1, l.length),
+    notes = new Map(
+      clubs.map((id) => {
+        const l = [...m.effectif(id)].sort((a, b) => b.moy - a.moy),
+          club = m.clubs.get(id),
+          avant = m.archives.at(-1)?.classements?.[c.ligue]?.findIndex((x) => x[0] === id) ?? -1;
+        return [
+          id,
+          {
+            onze: moyenne(l.slice(0, 11)),
+            profondeur: moyenne(l.slice(11, 20)),
+            recent: avant >= 0 ? clubs.length - avant : (club.niveau ?? 0),
+            ressources: club.fin.revenus,
+          },
+        ];
+      }),
+    ),
+    bornes = Object.fromEntries(
+      Object.keys(CAPACITE).map((k) => {
+        const v = [...notes.values()].map((x) => x[k]);
+        return [k, [Math.min(...v), Math.max(...v)]];
+      }),
+    ),
+    score = (id) =>
+      Object.entries(CAPACITE).reduce((s, [k, p]) => {
+        const [a, b] = bornes[k];
+        return s + p * (b > a ? (notes.get(id)[k] - a) / (b - a) : 0.5);
+      }, 0),
+    l = [...clubs].sort((a, b) => score(b) - score(a) || (a < b ? -1 : 1)),
+    rang = l.indexOf(c.id) + 1;
+  return { rang, favori: rang <= 3 && score(l[0]) - score(c.id) <= PORTEE_DU_TITRE };
 }
 /** Deux attentes en plus du classement, selon le caractère de la direction. */
 const SECONDAIRES = {
@@ -59,7 +103,7 @@ const LIRE = {
     };
   },
   grands(m, o) {
-    const forts = classer6(m, o),
+    const forts = o.grands ? new Set(o.grands) : classer6(m, o),
       l = m.saison.championnats
         .get(o.ligue)
         .matchs.filter((x) => x.score && [x.dom, x.ext].includes(m.moi) && forts.has(x.dom === m.moi ? x.ext : x.dom)),
@@ -106,7 +150,9 @@ export function lireObjectifs(m) {
         ...{ id: 'ob1', nom: `Championnat : ${ORDINAL(o.vise)}`, importance: 'Essentiel', comp: o.ligue },
         echeance: m.saison.championnats.get(o.ligue).matchs.reduce((d, y) => (y.date > d ? y.date : d), ''),
         statut: !x.mj ? null : x.place <= o.vise ? (fini ? 'atteint' : 'bonnevoie') : fini ? 'manque' : 'surveiller',
-        detail: x.mj ? `Place actuelle : ${x.place} sur ${cl.length}.` : 'Le championnat n’a pas commencé.',
+        detail: !x.mj
+          ? 'Le championnat n’a pas commencé.'
+          : `Place actuelle : ${x.place} sur ${cl.length}${x.place > 1 ? `, à ${cl[0].pts - x.pts} points du premier` : ''}.`,
         /* absents d'une ancienne sauvegarde jusqu'à la saison suivante */
         ...(o.attendu ? { attendu: o.attendu, minimum: o.minimum, ambition: o.ambition } : {}),
       },
@@ -131,7 +177,8 @@ export function lireObjectifs(m) {
   };
   if (o.europe)
     parcours(o.europe, 'Atteindre les huitièmes de finale européens', ['Huitièmes', 'Quarts', 'Demi', 'Finale']);
-  parcours(o.coupe, 'Atteindre les quarts de finale de la coupe', ['Quarts', 'Demi', 'Finale']);
+  if (o.coupeVisee ?? true)
+    parcours(o.coupe, 'Atteindre les quarts de finale de la coupe', ['Quarts', 'Demi', 'Finale']);
   const f = m.clubs.get(m.moi).fin,
     masse = m.masse(m.moi);
   r.push({

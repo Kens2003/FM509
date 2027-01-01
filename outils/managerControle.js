@@ -90,6 +90,8 @@ export const SITUATIONS = {
             offre: { ...o, ...x(o) },
           });
         };
+      /* la situation annonce deux offres : une approche spontanée antérieure n'en fait pas partie */
+      manager.emplois.toutFermer(w, 'Dossier clos.');
       let stable;
       offrir(c2, (o) => ({ ans: 4, indemniteMois: 18, salaire: (stable = o.salaire) }));
       offrir(c1, () => ({ ans: 1, indemniteMois: 3, salaire: Math.round((stable * 1.5) / 1e5) * 1e5 }));

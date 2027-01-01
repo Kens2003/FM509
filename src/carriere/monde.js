@@ -671,7 +671,14 @@ export class Monde {
     for (const c of this.clubs.values()) echeancesDuJour(c.fin, this.date);
     if (this.date.endsWith('-01')) {
       const mois = ajouterJours(this.date, -1).slice(0, 7);
-      for (const c of this.clubs.values()) if (c.ligue) this.cloturer(c, mois);
+      for (const c of this.clubs.values())
+        if (c.ligue)
+          try {
+            this.cloturer(c, mois);
+          } catch (e) {
+            /* l'erreur d'un club ne prive pas les autres de leur clôture */
+            this.incidents.push({ date: this.date, type: 'clôture refusée', clubId: c.id, raisons: [e.message] });
+          }
       this.prolonger();
       valeurs.reviser(this);
       for (const c of this.clubs.values()) if (c.ligue) this.mesurer(c.id);
@@ -776,6 +783,7 @@ export class Monde {
   liberer(j) {
     const de = j.clubId;
     this.deplacer(j, null);
+    j.sansClub = this.date;
     Object.assign(j, { contrat: null, pret: null, proprietaireId: null, liste: false, prixListe: null });
     return de;
   }
@@ -870,6 +878,7 @@ export class Monde {
     const role = j.contrat?.statut ?? null;
     if (op.montant) payer(a.fin, v?.fin, op.montant, this.date, op.versements ?? 1, op.tranches ?? null);
     this.deplacer(j, op.vers);
+    j.sansClub = null;
     j.apprend = null;
     Object.assign(j, { liste: false, prixListe: null, releve: null });
     j.recrute = this.date;
@@ -920,6 +929,10 @@ export class Monde {
   /** Accord signé hors période : l'arrivée attend l'ouverture, et l'argent reste réservé. */
   differer(op, date) {
     if (this.futurs.some((f) => f.joueurId === op.joueurId)) return ['periode'];
+    if (op.contrepartie) {
+      const bloque = controler(op.contrepartie, this).filter((r) => !['ferme', 'periode'].includes(r));
+      if (bloque.length) return bloque;
+    }
     if (this.masseLe(op.vers, date) + (op.salaire ?? 0) > plafondAutorise(this, op.vers)) return ['salaire'];
     const reserve = (op.montant ?? 0) + (op.primes?.signature ?? 0);
     if (reserve && !reserver(this.clubs.get(op.vers).fin, reserve)) return ['budget'];
@@ -939,11 +952,15 @@ export class Monde {
     for (const f of this.futurs.filter((x) => x.arrivee <= this.date)) {
       const j = this.joueurs.get(f.joueurId);
       if (!peutEnregistrer(this.date, this.marcheDe(f.vers), !j.clubId || f.libre)) continue;
-      const { arrivee, libre, ...op } = f;
+      const { arrivee, libre, contrepartie, ...op } = f;
       void arrivee;
       if (libre && j.clubId) this.liberer(j);
-      const refus = this.appliquer({ ...op, de: j.clubId, signe: true });
+      /* retiré avant le contrôle : la contrepartie promise ne doit pas se bloquer elle-même */
       this.futurs.splice(this.futurs.indexOf(f), 1);
+      const retour = contrepartie && { ...contrepartie, signe: true },
+        bloque = retour ? controler(retour, this).filter((r) => r !== 'salaire') : [],
+        refus = bloque.length ? bloque : this.appliquer({ ...op, de: j.clubId, signe: true });
+      if (retour && !refus.length) this.appliquer(retour);
       if (refus.length) {
         liberer(this.clubs.get(f.vers).fin, f.reserve);
         this.incidents.push({ date: this.date, type: 'arrivée annulée', joueurId: f.joueurId, raisons: refus });

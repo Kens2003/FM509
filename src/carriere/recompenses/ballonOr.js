@@ -265,6 +265,8 @@ export function vuePublique(r, date) {
   if (fini || ETAPES[r.etape].nom === 'finalistes')
     v.finalistes = r.nommes.filter((n) => r.classement.slice(0, 3).some((x) => x.id === n.id)).map(presenter);
   if (fini) v.laureat = v.devoiles[0];
+  /* absent des éditions d'anciennes sauvegardes : aucun palmarès inventé */
+  if (fini) v.coachs = r.coachs ?? [];
   if (fini && t) Object.assign(v, { prix: t.prix, onze: t.onze });
   return v;
 }

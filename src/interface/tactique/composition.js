@@ -4,7 +4,7 @@
  * Place = { zone: 'xi' | 'banc', i } ; `banc` contient tous les autres joueurs disponibles.
  */
 import { FORMATIONS, LIGNES_POSTES, formationActuelle } from './formations.js';
-import { pistonCompatible } from '../../tactique/onze.js';
+import { VERS_BASE, aptitudeAu, pistonCompatible } from '../../tactique/onze.js';
 import { consigneConnue } from '../../tactique/individuelles.js';
 import { AXES, AXES_FINS, NEUTRES, consignesDe } from '../../tactique/styles.js';
 
@@ -55,6 +55,7 @@ export const vierge = (formation = '4-3-3') => ({
   individuelles: {},
   prevus: [],
 });
+const MIROIR = { AD: 'AG', AG: 'AD', MD: 'MG', MG: 'MD' };
 const PROCHES = {
   DD: ['MD', 'DC'],
   DG: ['MG', 'DC'],
@@ -79,6 +80,8 @@ export function aptitude(j, place) {
   if (j.poste === poste) return 100;
   if (j.autresPostes?.includes(poste)) return 85;
   if (j.poste === 'G' || poste === 'G') return 5;
+  /* l'aile opposée est compatible : un ailier ou un milieu de côté change de flanc sans se perdre */
+  if (MIROIR[j.poste] === poste) return 85;
   if (PROCHES[j.poste]?.includes(poste)) return 60;
   return LIGNES_POSTES[j.poste] === LIGNES_POSTES[poste] ? 45 : 25;
 }
@@ -87,7 +90,20 @@ const COULOIR = { DD: 'd', MD: 'd', DG: 'g', MG: 'g' };
 export const pistonDe = (j, poste) =>
   ['DD', 'DG'].some((p) => COULOIR[p] === COULOIR[poste] && (j.poste === p || j.autresPostes?.includes(p))) &&
   pistonCompatible(j);
-export const inhabituel = (j, place) => aptitude(j, place) < 85;
+/** Seules les incompatibilités fortes méritent une alerte ; une adaptation plausible reste discrète. */
+export const inhabituel = (j, place) => aptitude(j, place) < 60;
+/**
+ * Note à cette place, calculée par le même service que les coachs et le calcul des matchs : la note de référence,
+ * réduite dans la proportion où le rendement baisse par rapport au poste naturel. La note du joueur ne change pas.
+ */
+export function noteAu(j, place) {
+  if (!j?.moy || !j.notes?.length) return j?.moy ?? null;
+  const naturel = Object.keys(VERS_BASE).find((p) => VERS_BASE[p][0] === j.posteBase),
+    poste = place.poste ?? place,
+    reference = naturel && aptitudeAu({ ...j, poste: j.posteBase }, naturel);
+  if (!reference || naturel === poste) return j.moy;
+  return Math.min(j.moy, Math.round((j.moy * aptitudeAu({ ...j, poste: j.posteBase }, poste)) / reference));
+}
 /** Ce que l'écran dit d'un joueur à cette place, ou null quand il n'y a rien à dire. */
 export const mentionDePlace = (j, place) =>
   inhabituel(j, place)

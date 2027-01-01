@@ -45,6 +45,8 @@ export function renseignement(m, j) {
       if (!x.score || (x.dom !== j.clubId && x.ext !== j.clubId)) continue;
       if ((debut && x.date >= debut) || x.dom === m.moi || x.ext === m.moi) vus++;
     }
+  /* un match de son club ne prouve rien s'il est resté sur le banc ou à l'infirmerie : compte sa présence réelle */
+  if (vus && j.matchsEquipe) vus = Math.round(vus * Math.min(1, (j.minutes ?? 0) / (90 * j.matchsEquipe)));
   /* un joueur libre ou à vendre fait connaître sa position */
   if (!vus && (!j.clubId || j.liste)) vus = 1;
   /* de meilleurs recruteurs complètent un dossier en moins de matchs */

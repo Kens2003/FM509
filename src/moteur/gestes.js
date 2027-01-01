@@ -222,7 +222,7 @@ export const Gestes = (Base) =>
         wp = m.head ? 1.5 : ext || talon ? 1.1 : autre ? this.footPenalty(p, this.fx(t, L), CY) : 1;
       const sig =
         (C.shot.sigma + C.shot.sigmaSkill * (1 - sk / 20)) *
-        (m.pen ? 0.7 : (1 + 0.7 * p.press + 0.03 * v + 0.3 * (1 - p.st)) * wp * (m.volee ? 1.25 : 1)) *
+        (m.pen ? C.penalty.dispersion : (1 + 0.7 * p.press + 0.03 * v + 0.3 * (1 - p.st)) * wp * (m.volee ? 1.25 : 1)) *
         p.forme *
         /* placer son tir ou l'appuyer : la précision et la vitesse s'échangent */
         (1 - p.e.place) *
@@ -259,7 +259,7 @@ export const Gestes = (Base) =>
         plonge = m.head && vz0 < 1.55 && v > 3.5 && p.q.detente > 12 && R() < 0.35;
       const gy = g ? this.fy(t, g.y) : CY,
         side = (gy > CY + 0.4 ? -1 : gy < CY - 0.4 ? 1 : R() < 0.5 ? -1 : 1) * (R() < 0.78 ? 1 : -1),
-        ay = pan ? CY + this.gauss() * 0.3 : CY + side * (1.7 + R() * 1.5),
+        ay = pan ? CY + this.gauss() * 0.3 : CY + side * (m.pen ? C.penalty.ecart + R() * 0.9 : 1.7 + R() * 1.5),
         ah = m.head ? 0.4 + R() * 1.3 : 0.3 + R() * R() * 2;
       const sp = pan
           ? 11.5

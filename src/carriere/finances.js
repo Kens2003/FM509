@@ -141,18 +141,20 @@ export function engagements(f, jusque = null) {
  */
 export function cloturerMois(f, mois, masse, detail) {
   if (f.dernier === mois) return false;
-  f.dernier = mois;
+  const { staff = 0, reference = 0, economie = 0 } = detail ?? {};
+  /* rapproché avant toute écriture : une clôture refusée ne laisse aucune trace et peut être relancée */
+  const enCours = Object.values(f.courant).reduce((s, v) => s + v, 0),
+    ouverture = f.solde ?? soldeAncien(f, mois) ?? f.caisse - enCours;
+  if (ouverture + enCours !== f.caisse)
+    throw new Error('Rapprochement impossible : la caisse ne suit pas les mouvements.');
   for (const [nom, v] of Object.entries(f.recettes))
     if (v && !(detail && nom === 'Billetterie')) mouvement(f, v / 12, nom);
   mouvement(f, -masse / 12, 'Salaires');
-  const { staff = 0, reference = 0, economie = 0 } = detail ?? {};
   if (staff) mouvement(f, -staff / 12, 'Staff');
   mouvement(f, -(Math.max(0, f.charges - reference) * (1 - economie)) / 12, 'Fonctionnement');
   const lignes = Object.entries(f.courant),
     total = lignes.reduce((s, [, v]) => s + v, 0);
   if (detail) {
-    const avant = f.mois.at(-1)?.tresorerie ?? f.caisse - total;
-    if (avant + total !== f.caisse) throw new Error('Rapprochement impossible : la caisse ne suit pas les mouvements.');
     f.mois.push({
       mois,
       recettes: Object.fromEntries(lignes.filter(([, v]) => v > 0)),
@@ -164,7 +166,18 @@ export function cloturerMois(f, mois, masse, detail) {
     if (f.mois.length > 24) f.mois.shift();
   }
   f.courant = {};
+  /* base comptable, tenue pour tous les clubs, dirigés ou non : distincte de l'historique affiché */
+  f.solde = f.caisse;
+  f.dernier = mois;
   return true;
+}
+/**
+ * Ancienne sauvegarde sans solde : le dernier mois détaillé n'est une base que s'il précède immédiatement celui qu'on
+ * clôture. Un mois détaillé d'un passage précédent dans le club ne dit rien de la caisse d'aujourd'hui.
+ */
+function soldeAncien(f, mois) {
+  const dernier = f.mois.at(-1);
+  return dernier && dernier.mois === f.dernier ? dernier.tresorerie : null;
 }
 /** Un club qui rejoint une division professionnelle en touche les droits : ses recettes couvrent au moins ses salaires. */
 export function rejoindreDivision(f, masse) {

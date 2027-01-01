@@ -60,6 +60,12 @@ export function verifier(objet) {
     refuser('Cette sauvegarde est endommagée.');
   if (typeof s.id !== 'string' || !/^[\w-]{4,60}$/.test(s.id)) refuser('Cette sauvegarde est endommagée.');
   s.donnees = s.donnees && typeof s.donnees === 'object' ? s.donnees : {};
+  const monde = s.donnees.monde,
+    estObjet = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
+  if (monde != null && !(estObjet(monde) && estObjet(monde.joueurs) && estObjet(monde.clubs)))
+    refuser('Cette sauvegarde est endommagée : les joueurs ou les clubs de la carrière manquent.');
+  if (monde != null && !Object.keys(monde.clubs).length)
+    refuser('Cette sauvegarde ne contient aucun club ni aucun joueur : elle n’a pas été importée.');
   s.tempsJeu = Number.isFinite(s.tempsJeu) && s.tempsJeu > 0 ? s.tempsJeu : 0;
   return s;
 }

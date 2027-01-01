@@ -2,7 +2,15 @@
 import { h, brut } from './noyau/html.js';
 import { icone } from './noyau/icones.js';
 import { appliquer, preferences, regler, mouvementReduit } from './noyau/preferences.js';
-import { etatEcriture, preparerStockage, signalerEchec, suivreEtat } from './noyau/stockage.js';
+import * as sauvegardes from './noyau/sauvegardes.js';
+import {
+  ecrituresFinies,
+  etatEcriture,
+  preparerStockage,
+  signalerConflit,
+  signalerEchec,
+  suivreEtat,
+} from './noyau/stockage.js';
 import { creerRouteur, lien } from './noyau/routeur.js';
 import * as f from './noyau/fenetres.js';
 import { date, nombre, cle, euros, ans, pluriel } from './noyau/format.js';
@@ -79,6 +87,7 @@ export async function demarrer(el) {
   appliquer();
   signalerEchec(() => f.avis('Sauvegarde impossible : exportez votre carrière avant de fermer la page.', 'mauvais'));
   suivreEtat(majEtatSauvegarde);
+  signalerConflit(resoudreConflit);
   await preparerStockage();
   routeur = creerRouteur(afficher);
   brancher();
@@ -366,8 +375,31 @@ const ETATS_SAUVEGARDE = {
   cours: 'Sauvegarde en cours',
   ok: 'Enregistrée',
   echec: 'Échec de sauvegarde',
+  conflit: 'Conflit de sauvegarde',
 };
 /** Libellé court près de la date ; il suit l'écriture durable, pas seulement la copie en mémoire. */
+let conflitOuvert = false;
+/** Un autre onglet a pris de l'avance : charger sa version, ou garder la nôtre sous une nouvelle carrière. */
+async function resoudreConflit(cle) {
+  if (conflitOuvert) return;
+  conflitOuvert = true;
+  const copie = await f.confirmer({
+    titre: 'Version plus récente',
+    texte: 'Cette carrière a été modifiée dans un autre onglet.',
+    oui: 'Garder ma version en copie',
+    non: 'Charger la version récente',
+  });
+  if (copie) {
+    try {
+      sauvegardes.dupliquer(cle.replace('carriere.', ''));
+      await ecrituresFinies();
+    } catch (e) {
+      conflitOuvert = false;
+      return f.avis(e.message, 'mauvais');
+    }
+  }
+  location.reload();
+}
 function majEtatSauvegarde() {
   const z = racine.querySelector('.barre-sauvegarde');
   if (!z) return;

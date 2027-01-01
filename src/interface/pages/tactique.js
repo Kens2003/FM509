@@ -173,7 +173,7 @@ export function tactique(ctx) {
       e.setAttribute('aria-pressed', String(choisi));
       e.setAttribute('aria-label', etiquette(j, p));
       const inh = C.inhabituel(j, p);
-      e.innerHTML = h`${maillot(s.monClub?.tenue, j.numero, { taille: 46 })}${indisponible(j) ? h`<i class="signal grave" title="Indisponible">${icone('faKitMedical')}</i>` : inh ? h`<i class="signal" title="Poste inhabituel">${icone('faTriangleExclamation')}</i>` : ''}<b>${j.court || j.nom}</b><small>${p.poste}${j.moy ? h` · ${j.moy}` : ''}</small>`;
+      e.innerHTML = h`${maillot(s.monClub?.tenue, j.numero, { taille: 46 })}${indisponible(j) ? h`<i class="signal grave" title="Indisponible">${icone('faKitMedical')}</i>` : inh ? h`<i class="signal" title="Poste inhabituel">${icone('faTriangleExclamation')}</i>` : ''}<b>${j.court || j.nom}</b><small>${p.poste}${j.moy ? h` · ${C.noteAu(j, p)}` : ''}</small>`;
     });
     for (const [id, e] of pions)
       if (!vus.has(id)) {
@@ -196,7 +196,7 @@ export function tactique(ctx) {
           ? h`<span class="ton-mauvais">${icone('faCircleExclamation')}</span><p><b>Composition incomplète.</b> ${erreurs.slice(0, 2).join(' ')}</p>`
           : avis.length
             ? h`<span class="ton-moyen">${icone('faTriangleExclamation')}</span><p><b>${pluriel(avis.length, 'poste inhabituel', 'postes inhabituels')}.</b> ${avis.slice(0, 2).join(' ')}</p>`
-            : h`<span class="ton-bon">${icone('faCheck')}</span><p><b>Onze complet.</b> Chaque joueur occupe un poste qu’il connaît.</p>`;
+            : h`<span class="ton-bon">${icone('faCheck')}</span><p><b>Onze complet.</b> Aucun joueur n’est placé à un poste qui lui est très éloigné.</p>`;
   }
   /* consignes à un seul joueur et changements prévus, donnés depuis le menu du joueur */
   const plans = () => {
