@@ -30,6 +30,6 @@
 
 ## Bilan commun
 
-- Vérifications — `npm test` : 399 sur 399 ; `npm run build`, `npm run data:validate` et `npm run saison` réussis ; cinq saisons (22 870 matchs, 2,997 buts par match) et la même carrière jusqu'en 2046 sans anomalie ; `npm run test:ecran` : 35 réussis, 4 échecs. L'un existait avant (jour de match de l'aperçu) ; les trois autres dépassent le délai en série et réussissent seuls.
+- Vérifications — `npm test` : 399 sur 399 ; `npm run build`, `npm run data:validate` et `npm run saison` réussis ; cinq saisons (22 870 matchs, 2,997 buts par match) et la même carrière jusqu'en 2046 sans anomalie ; `npm run test:ecran` : 35 réussis, 4 échecs. L'un existait avant (jour de match de l'aperçu) ; les trois autres dépassent le délai en série et réussissent seuls. La première vérification GitHub a échoué sur la possession du losange (59,75 % sur quatre matchs, limite 58 %). Sur 48 matchs, la moyenne vaut 55,8 % avant et 55,6 % après : aucune régression. Le test juge maintenant seize matchs par formation, avec les mêmes limites.
 - À tester — Nouvelle carrière > « Une sélection nationale » ; Ma sélection > Liste ; Effectif d'un club fin septembre ; Sélections > Compétitions ; Chiffres > Europe.
 - Pour l'autre membre — les anciennes sauvegardes s'ouvrent, et le football international y commence à la date atteinte. Le coût du staff des clubs autonomes n'entre pas encore dans leurs comptes. Gordon marque un peu moins que visé. Autres limites dans le PDF.

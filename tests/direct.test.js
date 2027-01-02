@@ -329,8 +329,10 @@ test('temps forts : après un ordre, on ne remontre rien et le temps déjà vu c
 test('à effectif égal, aucune formation ne confisque le ballon', async () => {
   const neutre = consignesDe(),
     systemes = ['5-3-2', '4-4-2 losange'].filter((f) => f in FORMATIONS),
+    /* la possession varie de six points d'un match à l'autre : quatre matchs ne suffisaient pas pour juger une moyenne */
+    n = 16,
     taches = systemes.flatMap((f) =>
-      [0, 1, 2, 3].map((i) => {
+      Array.from({ length: n }, (_, i) => {
         const choix = [
           { formation: f, consignes: neutre },
           { formation: '4-3-3', consignes: neutre },
@@ -346,8 +348,8 @@ test('à effectif égal, aucune formation ne confisque le ballon', async () => {
     r = await jouerTout(taches);
   assert.ok(systemes.length === 2, 'formations connues');
   for (const [k, f] of systemes.entries()) {
-    const l = r.slice(k * 4, k * 4 + 4).map((x, i) => x.stats[i % 2].possPct),
-      m = l.reduce((s, v) => s + v, 0) / 4;
+    const l = r.slice(k * n, k * n + n).map((x, i) => x.stats[i % 2].possPct),
+      m = l.reduce((s, v) => s + v, 0) / n;
     /* avant correction : 61 % à cinq défenseurs, 70 % en losange */
     assert.ok(m > 38 && m < 58, `${f} : ${m} %`);
   }
