@@ -73,6 +73,8 @@ function ouvrir(m, participants) {
   m.tirages();
   europe.ouvrir(m);
   m.espacer();
+  /* repère de progression d'effectif, jugé en fin de saison */
+  for (const c of m.clubs.values()) c.niveauDepart = c.niveau;
 }
 const parForce = (m, l) => [...l].sort((a, b) => m.clubs.get(b).niveau - m.clubs.get(a).niveau || (a < b ? -1 : 1));
 function divisionsTriees(m, ordre) {

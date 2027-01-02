@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ouvrirBase } from '../src/donnees/services/lecteurNode.js';
 import { Monde } from '../src/carriere/monde.js';
 import { fixerObjectifs } from '../src/carriere/objectifs.js';
-import { coachDeLaSaison } from '../src/carriere/recompenses/coach.js';
+import { coachDeLaSaison, POIDS } from '../src/carriere/recompenses/coach.js';
 
 const base = await ouvrirBase(),
   contrats = new Map();
@@ -39,4 +39,30 @@ test('coach de l’année : mêmes faits, même podium, et jamais sans assez de 
   assert.equal(podium.length, 5);
   assert.deepEqual(coachDeLaSaison(m, finals), podium);
   assert.ok(podium[0].merite >= podium[1].merite);
+});
+
+test('coach de l’année : six critères qui comptent, dont l’effectif et la discipline', () => {
+  assert.equal(Object.keys(POIDS).length, 6);
+  assert.equal(Math.round(Object.values(POIDS).reduce((s, p) => s + p, 0) * 100), 100);
+  const ligue = parNom('Barcelona').ligue,
+    finals = { [ligue]: [...m.divisions[ligue]] },
+    premier = coachDeLaSaison(m, finals)[0],
+    club = m.clubs.get(premier.clubId);
+  club.niveauDepart = club.niveau - 2;
+  const apres = coachDeLaSaison(m, finals).find((x) => x.clubId === premier.clubId);
+  assert.ok(apres.merite > premier.merite);
+});
+
+test('classement de départ : le PSG devant, puis le Barça au-dessus du Real, Arsenal à leur niveau', () => {
+  const neuf = new Monde({ base, contrats, graine: 7, date: '2026-07-01', moi: 'C000048' }),
+    force = (nom) => {
+      const c = [...neuf.clubs.values()].find((x) => x.nom === nom);
+      neuf.mesurer(c.id);
+      return c.force;
+    },
+    psg = force('Paris Saint-Germain'),
+    barca = force('Barcelona'),
+    real = force('Real Madrid');
+  assert.ok(psg > barca && barca - real >= 0.4 && barca - real <= 1.5);
+  assert.ok(Math.abs(force('Arsenal') - real) < 1);
 });

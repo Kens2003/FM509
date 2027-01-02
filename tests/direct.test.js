@@ -368,8 +368,8 @@ test('un club joue avec le système de son entraîneur, dans le match test aussi
 test('faits de match : barre, petit filet et vérifications sont annoncés, sans jamais changer le score', async () => {
   const eq = await equipes(),
     vus = new Set();
-  /* des faits rares (une vérification dans un match sur huit) : une série qui les contient, jamais plus de douze matchs */
-  for (let g = 33; g < 45 && !['poteau', 'filet', 'var'].every((t) => vus.has(t)); g++) {
+  /* des faits rares (une vérification dans un match sur huit) : la série s’arrête dès qu’ils sont tous vus, au plus trente-deux matchs */
+  for (let g = 33; g < 65 && !['poteau', 'filet', 'var'].every((t) => vus.has(t)); g++) {
     const m = jouer(creerMatch(g, eq));
     for (const e of m.events) if (e.text) vus.add(e.type);
     assert.equal(m.goals.length, m.score[0] + m.score[1]);

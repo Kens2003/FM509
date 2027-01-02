@@ -9,62 +9,62 @@ export const DATE_REFERENCES = '2026-12-27';
 export const MOY_REFERENCE = {
   P00005624: 96, // Harry Kane
   P00000502: 95, // Erling Haaland
-  P00001937: 95, // Kylian Mbappé
-  P00001604: 95, // Lamine Yamal
+  P00001937: 94, // Kylian Mbappé
+  P00001604: 96, // Lamine Yamal
   P00003083: 91, // Khvicha Kvaratskhelia
-  P00003086: 93, // Ousmane Dembélé
+  P00003086: 95, // Ousmane Dembélé
   P00005628: 89, // Michael Olise
-  P00001934: 93, // Vinícius Júnior
-  P00003079: 89, // Achraf Hakimi
-  P00003095: 88, // Nuno Mendes
+  P00001934: 92, // Vinícius Júnior
+  P00003079: 92, // Achraf Hakimi
+  P00003095: 91, // Nuno Mendes
   P00000467: 86, // Florian Wirtz
   P00005625: 88, // Jamal Musiala
-  P00003102: 89, // João Neves
-  P00001932: 91, // Jude Bellingham
+  P00003102: 92, // João Neves
+  P00001932: 90, // Jude Bellingham
   P00001605: 96, // Raphinha
-  P00001610: 91, // Rodri
+  P00001610: 93, // Rodri
   P00000464: 89, // Virgil van Dijk
-  P00003091: 93, // Vitinha
-  P00003101: 88, // Willian Pacho
-  P00000007: 89, // Bukayo Saka
+  P00003091: 95, // Vitinha
+  P00003101: 91, // Willian Pacho
+  P00000007: 91, // Bukayo Saka
   P00000187: 89, // Cole Palmer
-  P00000001: 87, // David Raya
-  P00000022: 89, // Declan Rice
+  P00000001: 89, // David Raya
+  P00000022: 91, // Declan Rice
   P00003089: 89, // Désiré Doué
-  P00001935: 89, // Federico Valverde
-  P00000006: 88, // Gabriel Magalhães
+  P00001935: 87, // Federico Valverde
+  P00000006: 90, // Gabriel Magalhães
   P00000496: 87, // Gianluigi Donnarumma
-  P00003081: 87, // Marquinhos
-  P00001928: 90, // Thibaut Courtois
-  P00000002: 89, // William Saliba
+  P00003081: 90, // Marquinhos
+  P00001928: 88, // Thibaut Courtois
+  P00000002: 91, // William Saliba
   P00004037: 88, // Alessandro Bastoni
   P00000461: 87, // Alisson Becker
   P00000536: 88, // Bruno Fernandes
   P00005618: 87, // Dayot Upamecano
   P00005621: 89, // Joshua Kimmich
   P00005627: 88, // Luis Díaz
-  P00001599: 86, // Pau Cubarsí
-  P00001602: 88, // Pedri
+  P00001599: 88, // Pau Cubarsí
+  P00001602: 90, // Pedri
   P00000517: 87, // Phil Foden
   P00000497: 87, // Rúben Dias
   P00000469: 86, // Alexander Isak
   P00000470: 86, // Alexis Mac Allister
-  P00001941: 86, // Aurélien Tchouaméni
-  P00000021: 85, // Bruno Guimarães
+  P00001941: 84, // Aurélien Tchouaméni
+  P00000021: 87, // Bruno Guimarães
   P00000468: 86, // Dominik Szoboszlai
   P00000179: 88, // Emiliano Martínez
-  P00003084: 87, // Fabián Ruiz
+  P00003084: 90, // Fabián Ruiz
   P00004034: 86, // Federico Dimarco
   P00001576: 88, // Jan Oblak
-  P00001595: 89, // Joan Garcia
+  P00001595: 91, // Joan Garcia
   P00000186: 85, // João Pedro
   P00005620: 86, // Jonathan Tah
   P00001582: 88, // Julián Alvarez
   P00004021: 87, // Lautaro Martínez
   P00004020: 85, // Marcus Thuram
-  P00000008: 87, // Martin Ødegaard
+  P00000008: 89, // Martin Ødegaard
   P00000538: 85, // Matheus Cunha
-  P00003099: 89, // Matvey Safonov
+  P00003099: 92, // Matvey Safonov
   P00004158: 86, // Mike Maignan
   P00000196: 84, // Moisés Caicedo
   P00004029: 87, // Nicolò Barella
@@ -73,23 +73,23 @@ export const MOY_REFERENCE = {
   P00004155: 86, // Adrien Rabiot
   P00005639: 85, // Aleksandar Pavlović
   P00001585: 87, // Álex Grimaldo
-  P00001611: 85, // Anthony Gordon
-  P00001942: 89, // Arda Güler
+  P00001611: 87, // Anthony Gordon
+  P00001942: 88, // Arda Güler
   P00000546: 84, // Bryan Mbeumo
   P00001584: 86, // Cristian Romero
-  P00001614: 87, // Dani Olmo
-  P00000009: 84, // Eberechi Eze
+  P00001614: 89, // Dani Olmo
+  P00000009: 86, // Eberechi Eze
   P00001930: 85, // Éder Militão
   P00000506: 87, // Enzo Fernández
-  P00001601: 87, // Fermín López
+  P00001601: 89, // Fermín López
   P00001615: 87, // Frenkie de Jong
   P00004047: 86, // Gleison Bremer
   P00004026: 85, // Hakan Çalhanoğlu
   P00000476: 86, // Hugo Ekitike
   P00000504: 87, // Jérémy Doku
-  P00000010: 85, // Jurriën Timber
+  P00000010: 87, // Jurriën Timber
   P00004054: 85, // Kenan Yıldız
-  P00001944: 87, // Marc Cucurella
+  P00001944: 86, // Marc Cucurella
   P00000499: 85, // Marc Guéhi
   P00000020: 84, // Martín Zubimendi
   P00004315: 85, // Mile Svilar
@@ -98,9 +98,9 @@ export const MOY_REFERENCE = {
   P00001938: 87, // Rodrygo
   P00000670: 85, // Sandro Tonali
   P00004219: 84, // Scott McTominay
-  P00001939: 86, // Trent Alexander-Arnold
+  P00001939: 85, // Trent Alexander-Arnold
   P00001531: 86, // Unai Simón
-  P00000012: 86, // Viktor Gyökeres
+  P00000012: 88, // Viktor Gyökeres
   P00001575: 85, // Ademola Lookman
   P00001574: 84, // Álex Baena
   P00005629: 87, // Alphonso Davies
@@ -108,20 +108,20 @@ export const MOY_REFERENCE = {
   P00000515: 84, // Antoine Semenyo
   P00001949: 85, // Antonio Rüdiger
   P00000143: 85, // Bart Verbruggen
-  P00001947: 87, // Bernardo Silva
+  P00001947: 85, // Bernardo Silva
   P00000480: 86, // Bradley Barcola
   P00001948: 85, // Brahim Díaz
   P00004154: 85, // Christian Pulisic
   P00001931: 85, // Dean Huijsen
-  P00001933: 87, // Eduardo Camavinga
+  P00001933: 86, // Eduardo Camavinga
   P00000498: 85, // Elliot Anderson
-  P00000013: 85, // Ezri Konsa
+  P00000013: 87, // Ezri Konsa
   P00005259: 85, // Gregor Kobel
-  P00001943: 88, // Ibrahima Konaté
+  P00001943: 87, // Ibrahima Konaté
   P00001578: 84, // Jonathan David
   P00000305: 85, // Jordan Pickford
   P00000509: 86, // Joško Gvardiol
-  P00001617: 86, // Jules Koundé
+  P00001617: 88, // Jules Koundé
   P00005633: 84, // Konrad Laimer
   P00000534: 84, // Lisandro Martínez
   P00001577: 84, // Marcos Llorente
@@ -131,11 +131,11 @@ export const MOY_REFERENCE = {
   P00000185: 85, // Pedro Neto
   P00000676: 85, // Pedro Porro
   P00000195: 86, // Reece James
-  P00000019: 85, // Riccardo Calafiori
+  P00000019: 87, // Riccardo Calafiori
   P00000482: 86, // Ronald Araújo
   P00005265: 87, // Serhou Guirassy
   P00000662: 86, // Xavi Simons
-  P00001597: 86, // Alejandro Balde
+  P00001597: 88, // Alejandro Balde
   P00004216: 84, // Alessandro Buongiorno
   P00001945: 84, // Álvaro Carreras
   P00000543: 83, // Amad Diallo
@@ -148,7 +148,7 @@ export const MOY_REFERENCE = {
   P00001936: 85, // Endrick
   P00000206: 84, // Estêvão
   P00004295: 84, // Evan Ndicka
-  P00001600: 84, // Gavi
+  P00001600: 86, // Gavi
   P00001923: 86, // Isco
   P00000283: 84, // Jean-Philippe Mateta
   P00000481: 86, // Jeremie Frimpong
@@ -157,7 +157,7 @@ export const MOY_REFERENCE = {
   P00004220: 85, // Kevin De Bruyne
   P00000542: 84, // Leny Yoro
   P00000184: 84, // Levi Colwill
-  P00003087: 84, // Maghnes Akliouche
+  P00003087: 87, // Maghnes Akliouche
   P00004300: 85, // Manu Koné
   P00000183: 84, // Maxence Lacroix
   P00000016: 84, // Mikel Merino
@@ -193,7 +193,7 @@ export const MOY_REFERENCE = {
   P00001618: 85, // Eric Garcia
   P00000472: 84, // Federico Chiesa
   P00000160: 83, // Ferdi Kadıoğlu
-  P00003085: 85, // Ferran Torres
+  P00003085: 88, // Ferran Torres
   P00002990: 84, // Folarin Balogun
   P00002041: 83, // Georges Mikautadze
   P00004229: 83, // Giovanni Di Lorenzo
@@ -206,13 +206,13 @@ export const MOY_REFERENCE = {
   P00000277: 83, // Ismaïla Sarr
   P00005274: 83, // Joey Veerman
   P00005327: 83, // Jonathan Burkardt
-  P00001608: 85, // Karim Adeyemi
+  P00001608: 87, // Karim Adeyemi
   P00004062: 83, // Khéphren Thuram
   P00005619: 85, // Kim Min-jae
   P00000044: 83, // Leon Goretzka
   P00004296: 83, // Lorenzo Pellegrini
-  P00003097: 85, // Lucas Chevalier
-  P00003092: 85, // Lucas Hernandez
+  P00003097: 88, // Lucas Chevalier
+  P00003092: 88, // Lucas Hernandez
   P00004022: 83, // Luis Henrique
   P00000572: 83, // Malick Thiaw
   P00000197: 84, // Malo Gusto
@@ -252,7 +252,7 @@ export const MOY_REFERENCE = {
   P00003885: 83, // Trevoh Chalobah
   P00000084: 83, // Tyler Adams
   P00000477: 83, // Víctor Muñoz
-  P00003098: 83, // Warren Zaïre-Emery
+  P00003098: 86, // Warren Zaïre-Emery
   P00000181: 83, // Wesley Fofana
   P00003880: 83, // Yan Couto
   P00001952: 86, // Yan Diomande

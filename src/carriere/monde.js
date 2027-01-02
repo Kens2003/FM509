@@ -980,6 +980,7 @@ export class Monde {
         ...{ coach: c.coach, culture: c.culture, interim: c.interim, fin: c.fin, bilan: c.bilan ?? null },
         /* absents tant que rien ne s'est passé, et dans les anciennes sauvegardes */
         ...(c.siege ? { siege: c.siege } : {}),
+        ...(c.niveauDepart ? { niveauDepart: c.niveauDepart } : {}),
         ...(c.bancs ? { bancs: c.bancs } : {}),
         ...(c.elan ? { elan: c.elan } : {}),
         ...(c.doute === undefined ? {} : { doute: c.doute }),
