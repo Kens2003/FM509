@@ -8,6 +8,8 @@ import { CONFIG as C } from './config.js';
 import { egaliser, seanceFinie } from '../saison/tirsAuBut.js';
 
 const POINT = L - 11;
+/** Nombre fixe entre 0 et 1 pour varier la mise en scène : il ne touche jamais au hasard du match. */
+const variation = (k, sel) => ((((k + 1) * 0.618034 + sel * 0.414214) % 1) + 1) % 1;
 export const TirsAuBut = (Base) =>
   class extends Base {
     ouvrirTab() {
@@ -33,10 +35,22 @@ export const TirsAuBut = (Base) =>
     installerTir() {
       const s = this.tab,
         k = s.tirs[0].length + s.tirs[1].length,
-        camp = (s.premier + k) % 2;
+        camp = (s.premier + k) % 2,
+        /* tir décisif : marqué ou manqué, il peut finir la séance */
+        decisif = [true, false].some((but) => seanceFinie(s.tirs.map((t, i) => (i === camp ? [...t, but] : t))));
       Object.assign(s, {
         camp,
-        etat: 'attente',
+        etat: 'annonce',
+        decisif,
+        /* le rythme varie : l'un part vite, l'autre prend son temps ; plus la séance avance, plus on respire */
+        scene: {
+          annonce: decisif ? 1.1 : 0.4 + variation(k, 1) * 0.4,
+          marche: decisif ? 5.2 : 6.6 + variation(k, 2) * 1.4,
+          souffle: (decisif ? 1.3 : 0.5) + variation(k, 3) * (k > 7 ? 1.5 : 1),
+          recul: 2.4 + variation(k, 4) * 2.2,
+          cote: variation(k, 5) < 0.5 ? -1 : 1,
+          course: 4.6 + variation(k, 6) * 1.8,
+        },
         tireur: s.ordre[camp][s.tirs[camp].length % s.ordre[camp].length],
         gardien: this.T[1 - camp].ps.find((p) => p.gk) ?? this.T[1 - camp].ps[0],
       });
@@ -49,13 +63,11 @@ export const TirsAuBut = (Base) =>
           p.dive = p.down = 0;
           p.dvx = p.dvy = 0;
           const [x, y] =
-            p === s.tireur
-              ? [POINT - 3.2, CY - 1.2]
-              : p === s.gardien
-                ? [L - 0.4, CY]
-                : p.gk
-                  ? [L - 3, CY + 22]
-                  : [L / 2 - 1.5, CY + (T.t ? 1 : -1) * (3 + 2.1 * i++)];
+            p === s.gardien
+              ? [L - 0.4, CY]
+              : p.gk
+                ? [L - 3, CY + 22]
+                : [L / 2 - 1.5, CY + (T.t ? 1 : -1) * (3 + 2.1 * i++)];
           Object.assign(p, { tx: x, ty: y });
         }
       }
@@ -79,17 +91,34 @@ export const TirsAuBut = (Base) =>
       this.phaseT += dt;
       this.fade = Math.max(0, this.fade - dt);
       this.stepLeavers(dt);
+      const S = s.scene,
+        allure = { annonce: 8, marche: S.marche, recul: 2.2, souffle: 2.2, elan: S.course }[s.etat] ?? 8;
       let loin = 0;
       for (const p of this.pl) {
         if (p === s.gardien && s.etat === 'vol') continue;
-        const d = this.marcher(p, dt, p === s.tireur && s.etat === 'elan' ? 5.5 : 8);
+        const d = this.marcher(p, dt, p === s.tireur ? allure : 8);
         if (p === s.tireur || p === s.gardien) loin = Math.max(loin, d);
       }
-      if (s.etat === 'attente') {
-        if (loin < 0.2 && this.phaseT > 1.6) {
-          s.etat = 'elan';
-          Object.assign(s.tireur, { tx: POINT - 0.3, ty: CY - 0.1 });
-        }
+      const passer = (etat, tx, ty) => {
+        Object.assign(s, { etat });
+        this.phaseT = 0;
+        if (tx !== undefined) Object.assign(s.tireur, { tx, ty });
+      };
+      /* il quitte le groupe du rond central, marche jusqu'au ballon, recule, respire, puis s'élance */
+      if (s.etat === 'annonce') {
+        if (this.phaseT > S.annonce) passer('marche', POINT - 0.8, CY - 0.5 * S.cote);
+        return;
+      }
+      if (s.etat === 'marche') {
+        if (loin < 0.2) passer('recul', POINT - S.recul, CY - 1.2 * S.cote);
+        return;
+      }
+      if (s.etat === 'recul') {
+        if (loin < 0.2) passer('souffle');
+        return;
+      }
+      if (s.etat === 'souffle') {
+        if (this.phaseT > S.souffle) passer('elan', POINT - 0.3, CY - 0.1 * S.cote);
         return;
       }
       if (s.etat === 'elan') {
@@ -154,7 +183,7 @@ export const TirsAuBut = (Base) =>
       }
       /* le ballon finit sa course dans le filet ou à côté */
       if (b.x < L + 1.7) b.x += b.vx * dt * 0.4;
-      if (this.phaseT < 1.6) return;
+      if (this.phaseT < (seanceFinie(s.tirs) ? 4 : 1.6)) return;
       if (seanceFinie(s.tirs)) this.terminer();
       else this.installerTir();
     }
@@ -163,6 +192,15 @@ export const TirsAuBut = (Base) =>
       s.tirs[s.camp].push(but);
       s.etat = 'fini';
       this.phaseT = 0;
+      /* séance gagnée : les vainqueurs courent vers leur héros, tireur ou gardien */
+      if (seanceFinie(s.tirs)) {
+        const gagne = but ? s.camp : 1 - s.camp,
+          heros = but ? s.tireur : s.gardien;
+        this.T[gagne].ps.forEach((p, i) => {
+          const a = (i * 2 * Math.PI) / 11;
+          if (p !== heros) Object.assign(p, { tx: heros.x - 2.5 + Math.cos(a) * 2, ty: heros.y + Math.sin(a) * 2.4 });
+        });
+      }
       this.ev('tir', `${s.tireur.name} ${but ? 'marque' : 'manque'} son tir au but`, s.camp);
       this.events.at(-1).but = but;
     }
