@@ -47,6 +47,7 @@ Les deux membres suivent la [règle et le modèle dans CLAUDE.md](CLAUDE.md#un-r
 | Avance jusqu'à une date, un match, un diplôme ou le mercato, avec arrêts et reprise                                                                                                                           | V1.1, en test                                                 |
 | Thème sombre                                                                                                                                                                                                  | V1, en test                                                   |
 | Monde vivant : histoire des clubs, rivalités, soins et reprise limitée, rapport d'analyste, rotation conseillée, reports de matchs, approches du staff, plan à trois saisons ([détail](docs/monde-vivant.md)) | Fonctionne, en test                                           |
+| Football international : 211 sélections, qualifications, tournois, Coupe du monde, marché des sélectionneurs, carrière de sélectionneur ([détail](docs/selections.md))                                        | Fonctionne, en test                                           |
 
 L'aperçu (« Voir l'interface ») montre tous les écrans à la tête de Barcelona, avec les vrais clubs et joueurs de la base ; les résultats, blessures, offres, comptes mensuels, membres du staff et jeunes de l'académie y sont simulés. Il est ouvert à tout le monde, y compris sur le site construit, et ne touche jamais aux carrières.
 
@@ -85,6 +86,7 @@ src/
   donnees/     base de données, notes sur 100, carrières, lien avec le moteur
   saison/      calendrier, résultats rapides, classement, sans aucun accès à la page
   competitions/ coupes, Europe, tirages, repos entre les matchs
+  selections/  football international : viviers, listes, compétitions, fédérations, sans aucun accès à la page
   carriere/    monde de la carrière : effectifs, marché, finances, vie du club, saisons
   tactique/    formations, styles, consignes, entraîneurs, sans aucun accès à la page
   interface/   menus, carrière et écrans de gestion
