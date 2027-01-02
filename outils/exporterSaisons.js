@@ -400,6 +400,11 @@ for (let k = 0; k < +n; k++) {
     effectifMin: Math.min(...effectifs.map((l) => l.length)),
     effectifMax: Math.max(...effectifs.map((l) => l.length)),
     sansGardien: effectifs.filter((l) => !l.some((j) => j.poste === 'GK')).length,
+    europeSuivante: Object.fromEntries(
+      w.saison.matchs
+        .filter((x) => w.epreuves[x.comp]?.type === 'europe')
+        .flatMap((x) => [x.dom, x.ext].map((c) => [nom(c), w.epreuves[x.comp].nom])),
+    ),
   };
   fiche.ballonDor = (prix.classement ?? []).map((x) => [
     x.position,

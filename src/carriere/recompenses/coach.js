@@ -83,7 +83,9 @@ export function coachDeLaSaison(m, finals) {
           humain: borner(((associes - 14) / 10) * 50 + 100 - (cartons / joues) * 20),
         };
       candidats.push({
-        ...{ id: c.coach.id, nom: nomDe(m, c.coach.id), clubId: id, club: c.nom, rang, matchs: joues, points },
+        /* un entraîneur sans fiche est désigné par son club, jamais laissé sans nom */
+        ...{ id: c.coach.id, nom: nomDe(m, c.coach.id) ?? `Entraîneur de ${c.nom}`, clubId: id, club: c.nom },
+        ...{ rang, matchs: joues, points },
         attendu: attendu.get(id),
         merite: Math.round(Object.entries(POIDS).reduce((s, [k, p]) => s + d[k] * p, 0) * 100) / 100,
         ...{ sportif: d.resultats, surperformance: d.surperformance },

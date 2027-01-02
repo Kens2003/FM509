@@ -8,6 +8,8 @@ import * as analyste from '../src/carriere/analyste.js';
 import * as rotation from '../src/carriere/rotation.js';
 import * as personnel from '../src/carriere/personnel.js';
 import * as reports from '../src/competitions/reports.js';
+import { coachsDesChampionnats } from '../src/carriere/recompenses/coach.js';
+import { classementDe } from '../src/carriere/saisons.js';
 import { REPOS_MINIMAL, instant } from '../src/competitions/espacement.js';
 import { ajouterJours } from '../src/donnees/services/calculAge.js';
 
@@ -123,4 +125,13 @@ test('staff : une seule approche à la fois, départ sans double emploi', () => 
   assert.ok(!s.membres.some((p) => p.id === id));
   personnel.laisser(m);
   assert.equal(s.anciens.length, 1);
+});
+
+test('entraîneur de l’année : jamais sans nom, même sans fiche', () => {
+  const m = jusque(relire(socle), '2027-03-15');
+  m.profils = new Map();
+  const finals = Object.fromEntries(Object.keys(m.divisions).map((l) => [l, classementDe(m, l).map((x) => x.clubId)]));
+  const l = coachsDesChampionnats(m, finals);
+  assert.ok(l.length > 0);
+  assert.ok(l.every((x) => x.nom));
 });
