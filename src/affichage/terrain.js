@@ -1,5 +1,6 @@
 /** Dessine le terrain, les joueurs, le ballon et les noms sur un canvas. */
 import { L, W } from '../moteur/outils.js';
+import { SECOUSSE, ballonDansLeFilet, dessinerCage, fondCage, impactDe } from './filet.js';
 
 export function creerTerrain(cv) {
   const g = cv.getContext('2d');
@@ -11,6 +12,11 @@ export function creerTerrain(cv) {
     cw = 0,
     ch = 0,
     field = null;
+  /* secousse du filet : un dessin déclenché par un but compté, sans effet sur le match */
+  let buts = 0,
+    impact = null,
+    age = SECOUSSE,
+    suivi = null;
   const names = [
     { p: null, a: 0, t: 9 },
     { p: null, a: 0, t: 9 },
@@ -26,7 +32,7 @@ export function creerTerrain(cv) {
     cv.height = Math.round(ch * d);
     g.setTransform(d, 0, 0, d, 0, 0);
     up = ch > cw;
-    const mg = 2.6,
+    const mg = 2.8,
       w = up ? W : L,
       h = up ? L : W;
     S = Math.min(cw / (w + 2 * mg), ch / (h + 2 * mg));
@@ -42,6 +48,7 @@ export function creerTerrain(cv) {
   const X = (x, y) => (up ? ox + y * S : ox + x * S),
     Y = (x, y) => (up ? oy + (L - x) * S : oy + y * S),
     ang = (a) => (up ? a - Math.PI / 2 : a);
+  const P = (x, y) => [X(x, y), Y(x, y)];
   function rect(k, x, y, w, h, fill) {
     const a = X(x, y),
       b = Y(x, y),
@@ -53,7 +60,7 @@ export function creerTerrain(cv) {
   }
   function drawField(k) {
     k.fillStyle = '#2f6d3f';
-    rect(k, -2.6, -2.6, L + 5.2, W + 5.2, true);
+    rect(k, -2.8, -2.8, L + 5.6, W + 5.6, true);
     for (let i = 0; i < 14; i++) {
       k.fillStyle = i % 2 ? '#357a47' : '#3b834d';
       rect(k, i * 7.5, 0, 7.5, W, true);
@@ -83,35 +90,7 @@ export function creerTerrain(cv) {
       dot(x(11), 34);
       const c = ang(s ? Math.PI : 0);
       circ(x(11), 34, 9.15, c - q, c + q);
-      k.save();
-      k.fillStyle = 'rgba(255,255,255,.25)';
-      rect(k, s ? L : -2, 30.34, 2, 7.32, true);
-      k.lineWidth = Math.max(1.5, S * 0.22);
-      /* filet : mailles fines, puis cadre et montants bien visibles */
-      k.strokeStyle = 'rgba(255,255,255,.45)';
-      k.lineWidth = Math.max(0.5, S * 0.05);
-      k.beginPath();
-      const maille = (a, b, c, d) => {
-        k.moveTo(X(x(a), b), Y(x(a), b));
-        k.lineTo(X(x(c), d), Y(x(c), d));
-      };
-      for (let i = 1; i < 4; i++) maille(-i * 0.5, 30.34, -i * 0.5, 37.66);
-      for (let i = 1; i < 12; i++) maille(0, 30.34 + i * 0.61, -2, 30.34 + i * 0.61);
-      k.stroke();
-      k.strokeStyle = '#fff';
-      k.lineWidth = Math.max(1.5, S * 0.2);
-      rect(k, s ? L : -2, 30.34, 2, 7.32);
-      k.lineWidth = Math.max(2.2, S * 0.34);
-      k.beginPath();
-      maille(0, 30.34, 0, 37.66);
-      k.stroke();
-      k.fillStyle = '#fff';
-      for (const y of [30.34, 37.66]) {
-        k.beginPath();
-        k.arc(X(x(0), y), Y(x(0), y), Math.max(2.4, S * 0.36), 0, 7);
-        k.fill();
-      }
-      k.restore();
+      fondCage(k, P, S, s);
       for (const y of [0, W]) {
         const a0 = s ? (y ? Math.PI : Math.PI / 2) : y ? -Math.PI / 2 : 0;
         circ(x(0), y, 1, ang(a0), ang(a0) + Math.PI / 2);
@@ -172,6 +151,20 @@ export function creerTerrain(cv) {
     const R = Math.max(6.6, Math.min(15, S * 1.32)),
       b = m.b,
       own = b.owner;
+    /* un autre match, ou un saut des temps forts qui dépasse le but : rien à rejouer */
+    const total = m.goals.length;
+    if (suivi !== m) {
+      suivi = m;
+      buts = total;
+      age = SECOUSSE;
+    } else if (total !== buts) {
+      if (total === buts + 1 && m.mode === 'dead' && m.t - m.rs.t0 < 1) {
+        impact = impactDe(b);
+        age = 0;
+      }
+      buts = total;
+    } else if (age < SECOUSSE) age += dt;
+    for (const cote of [0, 1]) dessinerCage(g, P, S, cote, impact, age);
     if (m.arbitre && m.phase !== 'tab') {
       /* l'arbitre : plus petit, sans numéro, pour ne jamais passer pour un joueur */
       const a = m.arbitre,
@@ -189,14 +182,15 @@ export function creerTerrain(cv) {
     for (const p of m.pl) if (p !== own) disc(p, k, R, 1);
     if (own) disc(own, k, R, 1);
     /* ballon */
-    const bx = b.px + (b.x - b.px) * k,
-      by = b.py + (b.y - b.py) * k,
+    const dans = age < SECOUSSE && m.mode === 'dead' && !m.rs.spot,
+      vu = { x: b.px + (b.x - b.px) * k, y: b.py + (b.y - b.py) * k },
+      { x: bx, y: by } = dans ? ballonDansLeFilet(vu.x, vu.y, impact, age) : vu,
       z = b.pz + (b.z - b.pz) * k,
       r = Math.max(2.9, S * 0.5) * (1 + Math.min(z, 12) * 0.1),
       sx = X(bx, by),
       sy = Y(bx, by),
       o = b.held ? 0 : z * S * 0.3;
-    g.globalAlpha = b.show;
+    g.globalAlpha = dans ? 1 : b.show;
     g.fillStyle = 'rgba(0,0,0,.38)';
     g.beginPath();
     g.arc(sx + o + r * 0.2, sy + o + r * 0.3, r, 0, 7);
@@ -259,11 +253,14 @@ export function creerTerrain(cv) {
     }
   }
 
-  const reset = () =>
+  const reset = () => {
+    suivi = null;
+    age = SECOUSSE;
     names.forEach((n) => {
       n.p = null;
       n.a = 0;
       n.t = 9;
     });
+  };
   return { resize, draw, reset };
 }
