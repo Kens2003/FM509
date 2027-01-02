@@ -10,6 +10,7 @@ import { poster, publier } from '../vie.js';
 import { datesDuPrix } from './calendrier.js';
 import { VERSION_MODELE, noterSaisons } from './notation.js';
 import { relever } from './releve.js';
+import { noter } from '../chronique.js';
 import { annoncerPrix, annoncerSoulier, attribuer, tropheesDe } from './trophees.js';
 import { bulletins, depouiller } from './scrutin.js';
 
@@ -197,6 +198,10 @@ function reveler(m, r) {
     ],
   });
   annoncerPrix(m, r);
+  noter(m, {
+    ...{ cle: `prix-ballon-${r.annee}`, genre: 'prix', prix: LIBELLES.prix, annee: r.annee },
+    ...{ clubs: [club.id], joueurs: [un.id], poids: 4 },
+  });
   const nous = podium.filter((n) => m.moi && (n.clubJour?.id === m.moi || clubPrincipal(n).id === m.moi));
   if (!nous.length) return;
   const gagne = nous.includes(un);
@@ -250,7 +255,14 @@ export function vuePublique(r, date) {
     par = new Map(r.nommes.map((n) => [n.id, n])),
     t = r.trophees;
   /* les buts et les championnats sont publics dès l'été ; les autres prix attendent la cérémonie */
-  if (t) Object.assign(v, { soulier: t.soulier, championnats: t.championnats, prix: null, onze: null });
+  if (t)
+    Object.assign(v, {
+      soulier: t.soulier,
+      championnats: t.championnats,
+      europe: t.europe ?? [],
+      prix: null,
+      onze: null,
+    });
   if (['incomplet', 'prepare'].includes(r.etat)) return v;
   v.nommes = r.nommes.map(presenter);
   if (r.etat === 'nommes') return v;
@@ -266,8 +278,8 @@ export function vuePublique(r, date) {
     v.finalistes = r.nommes.filter((n) => r.classement.slice(0, 3).some((x) => x.id === n.id)).map(presenter);
   if (fini) v.laureat = v.devoiles[0];
   /* absent des éditions d'anciennes sauvegardes : aucun palmarès inventé */
-  if (fini) v.coachs = r.coachs ?? [];
-  if (fini && t) Object.assign(v, { prix: t.prix, onze: t.onze });
+  if (fini) Object.assign(v, { coachs: r.coachs ?? [], coachsLigues: r.coachsLigues ?? [] });
+  if (fini && t) Object.assign(v, { prix: t.prix, onze: t.onze, golden: t.golden ?? null });
   return v;
 }
 /** Prix publiés d'un joueur : place sur le podium ou nomination, puis les autres trophées de la saison. */

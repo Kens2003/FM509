@@ -29,6 +29,7 @@ export const vueDe = (f) => ({
   poste: f.profilSportif.postePrincipal,
   secondaires: f.profilSportif.postesSecondaires ?? [],
   notes: f.notes ?? replier(f.caracteristiques),
+  limite: f.limite ?? null,
 });
 /**
  * Équipe au format du moteur. `base` : nom, code et couleurs. `plan` : { formation, consignes, onze: [{ poste, id }],

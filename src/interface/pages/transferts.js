@@ -27,7 +27,7 @@ import { PARTS } from '../../carriere/prets.js';
 import { STATUTS } from '../../carriere/joueurs.js';
 import { COLONNES } from './effectif.js';
 import { actionsMarche, marche } from './marche.js';
-import { listeMandats } from './mandats.js';
+import { carteProjet, listeMandats } from './mandats.js';
 import { mouvements } from './mouvements.js';
 
 const ONGLETS = [
@@ -84,7 +84,7 @@ export function transferts(ctx) {
     C = COLONNES(s);
   const vues = {
     marche: () => marche(ctx, C),
-    mandats: () => listeMandats(s),
+    mandats: () => h`${carteProjet(s)}${listeMandats(s)}`,
     mouvements: () => mouvements(s),
     offres() {
       const V = [
@@ -177,6 +177,10 @@ export function transferts(ctx) {
         });
         if (!oui) return;
         await ctx.agir('avancer', { journee: true });
+        ctx.redessiner();
+      },
+      scenario: async (b) => {
+        await ctx.agir('projet', { choix: b.dataset.id });
         ctx.redessiner();
       },
       annulerMandat: async (b) => {

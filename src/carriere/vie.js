@@ -306,7 +306,7 @@ export function apresMatch(m, x) {
   const chez = x.dom === m.moi,
     adverse = chez ? x.ext : x.dom,
     c = m.clubs.get(m.moi),
-    derby = c.rivaux.includes(adverse);
+    derby = c.rivaux.includes(adverse) || (m.chronique.rivalites[[m.moi, adverse].sort().join('|')]?.s ?? 0) >= 12;
   poster(m, {
     ...{
       type: 'match',

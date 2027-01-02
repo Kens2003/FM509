@@ -167,16 +167,27 @@ const ENDURANCE = (() => {
   const v = deplier(Array.from({ length: 58 }, (_, i) => i));
   return v.physiques.endurance;
 })();
+/** Trois semaines de reprise : le protocole choisi pèse sur le risque de rechute. */
+const repriseApres = (b, date) => ({
+  debut: date,
+  jusque: ajouterJours(date, 21),
+  limite: b.limite ?? null,
+  facteur: { prudent: 0.7, anticipe: 1.8 }[b.protocole] ?? 1,
+});
 /** Une nuit de repos. */
 export function repos(j, date) {
   if (j.charges.length && joursEntre(j.charges[0][0], date) > 28) j.charges.shift();
-  if (j.cond >= 99 && !j.blessure) return;
+  if (j.cond >= 99 && !j.blessure && !j.reprise) return;
   const lourd = charge(j, date, 14) > 420 ? 0.75 : 1;
   j.cond = Math.min(
     j.blessure ? 88 : 99,
     Math.round((j.cond + (j.blessure ? 1.5 : 7 - Math.max(0, j.cond - 70) * 0.09) * lourd) * 10) / 10,
   );
-  if (j.blessure && j.blessure.fin <= date) j.blessure = null;
+  if (j.blessure && j.blessure.fin <= date) {
+    j.reprise = repriseApres(j.blessure, date);
+    j.blessure = null;
+  }
+  if (j.reprise && j.reprise.jusque <= date) j.reprise = null;
 }
 /** Risque de blessure sur un match : base, fatigue, âge et enchaînement. */
 export const risque = (j, date, minutes) =>
@@ -184,7 +195,9 @@ export const risque = (j, date, minutes) =>
   (minutes / 90) *
   (1 + Math.max(0, 80 - j.cond) / 30) *
   (1 + Math.max(0, ageDe(j, date) - 29) * 0.05) *
-  (charge(j, date, 7) > 200 ? 1.35 : 1);
+  (charge(j, date, 7) > 200 ? 1.35 : 1) *
+  (j.reprise?.facteur ?? 1) *
+  (j.reprise?.limite && minutes > j.reprise.limite + 5 ? 2 : 1);
 /** `soins` : durée de l'absence, 1 pour un suivi habituel. */
 export function blesser(j, date, R, soins = 1) {
   const t = BLESSURES.reduce((s, b) => s + b[4], 0);
@@ -200,6 +213,7 @@ export function blesser(j, date, R, soins = 1) {
     retourMax: ajouterJours(date, max),
     fin: ajouterJours(date, min + Math.floor(R() * (max - min + 1))),
   };
+  j.reprise = null;
   return j.blessure;
 }
 
@@ -277,6 +291,7 @@ const MOBILES = [
   'forme',
   'charges',
   'blessure',
+  'reprise',
   'jaunes',
   'suspensions',
   'liste',

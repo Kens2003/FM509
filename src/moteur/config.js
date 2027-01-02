@@ -25,7 +25,7 @@ export const CONFIG = {
   /* `base` : France – Brésil ; `club` : tous les matchs entre clubs */
   /* penaltys, moteur détaillé : réglés sur des tentatives isolées (environ 80 % de réussite) */
   penalty: { dispersion: 0.2, ecart: 2.25, lecture: 0.1 },
-  keeper: { reach: 1.62, dive: 8.2, react: 0.15, base: 0.8, club: 0.826, reflex: 0.022 },
+  keeper: { reach: 1.62, dive: 8.2, react: 0.15, base: 0.8, club: 0.905, reflex: 0.022 },
   ball: {
     ...{ rayon: 0.11, k0: 0.8, k1: 0.25, bounce: 0.56, drag: 0.0075, post: 0.17, postE: 0.62 },
     /* largeur du petit filet vu de l'extérieur, et marge sous laquelle un hors-jeu se vérifie à la vidéo (m) */

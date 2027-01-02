@@ -39,6 +39,11 @@ import { prendreClub } from './defis.js';
 import { fixerObjectifs } from './objectifs.js';
 import { controler, horizon, peutEnregistrer } from './regles.js';
 import * as europe from './europe.js';
+import * as chronique from './chronique.js';
+import * as analyste from './analyste.js';
+import * as medical from './medical.js';
+import * as projet from './projet.js';
+import * as reports from '../competitions/reports.js';
 import * as climat from './climat.js';
 import * as reglement from './reglement.js';
 import * as negociations from './negociations.js';
@@ -150,6 +155,14 @@ export class Monde {
     this.recompenses = ballonOr.lirePrix(etat?.recompenses);
     /* médias, supporters, déclarations retenues et entretiens : une ancienne sauvegarde part d'une page blanche */
     this.presse = { ...presseNeuve(), ...structuredClone(etat?.presse ?? {}) };
+    /* mémoire du monde : trajectoires, rivalités, grands faits */
+    this.chronique = chronique.neuve(etat?.chronique);
+    /* observations des entraîneurs, matchs reportés et plan à trois saisons : vides dans une ancienne sauvegarde */
+    this.memoireTactique = structuredClone(etat?.memoireTactique ?? {});
+    this.reports = structuredClone(etat?.reports ?? {});
+    this.projet = structuredClone(etat?.projet ?? null);
+    /* entraîneurs venus de notre staff */
+    this.nomsCoachs = new Map(etat?.nomsCoachs ?? []);
     /* contrat, parcours et candidatures du manager : complétés tout seuls dans une ancienne sauvegarde */
     this.poste = { ...posteNeuf(), ...structuredClone(etat?.poste ?? {}) };
     /* réputation, compétences, argent, emplois et parcours : ouverts une fois dans une ancienne sauvegarde */
@@ -489,6 +502,31 @@ export class Monde {
     });
   }
 
+  annoncerReport(x) {
+    const r = this.reports[x.id];
+    chronique.noter(this, {
+      ...{
+        cle: `report-${x.id}-${this.annee}`,
+        genre: 'report',
+        clubs: [x.dom, x.ext],
+        motif: r.motif,
+        poids: 1,
+        nonResolu: Boolean(r.nonResolu),
+      },
+    });
+    if (x.dom === this.moi || x.ext === this.moi)
+      vie.poster(this, {
+        ...{ type: 'club', de: 'Organisation des compétitions', lien: 'calendrier' },
+        cle: `report-${x.id}-${this.annee}`,
+        objet: r.nonResolu ? 'Report non résolu' : 'Match reporté',
+        corps: [
+          r.nonResolu
+            ? `Aucun autre créneau : [[c:${x.dom}]] – [[c:${x.ext}]] reste fixé au ${r.date} (${r.motif}).`
+            : `[[c:${x.dom}]] – [[c:${x.ext}]] est reporté au ${r.date} (${r.motif}).`,
+        ],
+      });
+  }
+
   /* ---------- Un match ---------- */
   plan(club, m, forces) {
     const c = this.clubs.get(club),
@@ -503,6 +541,7 @@ export class Monde {
         },
         ...qualites(j),
         flair: flair(this, j),
+        limite: j.reprise?.limite ?? null,
         priorite: { icone: 1.6, pilier: 1, titulaire: 0.5, espoir: 0.3 }[j.contrat?.statut] ?? 0,
       });
     let l = tous.filter((j) => J.disponible(j, m.comp));
@@ -519,8 +558,10 @@ export class Monde {
     }
     const e = this.epreuves[m.comp],
       importance = !e ? 0.6 : m.neutre ? 1 : e.type === 'europe' ? 0.85 : (m.journee ?? 1) < 3 ? 0.25 : 0.7;
+    const adverse = m.dom === club ? m.ext : m.dom,
+      prevu = preparer(c.coach, l.map(vue), { importance, cle: [this.graine, m.id], forces });
     return {
-      ...preparer(c.coach, l.map(vue), { importance, cle: [this.graine, m.id], forces }),
+      ...(club === this.moi ? prevu : analyste.ajuster(prevu, analyste.contrePlan(this, c.coach, adverse))),
       coach: c.coach,
       doute: climat.poids(c),
     };
@@ -574,6 +615,8 @@ export class Monde {
   apresMatch(m, feuilles) {
     const R = generateur(this.graine, m.id, 'suites');
     climat.apresMatch(this, m);
+    chronique.apresMatch(this, m);
+    analyste.observer(this, m);
     europe.apresMatch(this, m);
     [m.dom, m.ext].forEach((club, camp) => {
       const joue = new Map(feuilles[camp].map((x) => [x.id, x]));
@@ -692,6 +735,12 @@ export class Monde {
     direction.jour(this);
     if (new Date(`${this.date}T00:00:00Z`).getUTCDay() === 1) tempsDeJeu.semaine(this);
     banc(this);
+    medical.jour(this);
+    const deplaces = reports.jour(this);
+    for (const x of deplaces) this.annoncerReport(x);
+    /* un nouveau club a droit à son propre plan ; l'ancien reste dans l'histoire */
+    if (this.date.endsWith('-07-10')) projet.proposer(this);
+    else if (this.moi && this.projet && this.projet.clubId !== this.moi) projet.proposer(this, 'Nouveau club');
     carriere.jour(this);
     formation.jour(this);
     suites.jour(this);
@@ -847,6 +896,7 @@ export class Monde {
   }
   /** Contrôle puis applique une opération en une fois. Rend les raisons du refus, ou une liste vide. */
   appliquer(op) {
+    if (op.type === 'soin') return medical.soigner(this, op);
     /* `signe` : contrat déjà signé, le salaire a été contrôlé ce jour-là */
     const refus = controler(op, this).filter(
       (r) => !(op.horsPeriode && ['ferme', 'periode'].includes(r)) && !(op.signe && r === 'salaire'),
@@ -1019,6 +1069,11 @@ export class Monde {
         pourparlers: this.pourparlers,
         recompenses: this.recompenses,
         presse: this.presse,
+        chronique: this.chronique,
+        memoireTactique: this.memoireTactique,
+        reports: this.reports,
+        projet: this.projet,
+        nomsCoachs: [...this.nomsCoachs],
         poste: this.poste,
         carriere: this.carriere,
         formation: this.formation,

@@ -8,6 +8,7 @@ import { generateur } from '../donnees/services/hasard.js';
 import { mouvement } from './finances.js';
 import { peut } from './manager/contrat.js';
 import { pertinente } from './manager/reputation.js';
+import { creerCoach } from '../tactique/coach.js';
 import * as vie from './vie.js';
 
 /** `cout` : salaire du métier par rapport aux autres. `role` : ce que le poste change dans le jeu. */
@@ -180,7 +181,84 @@ export function separer(m, id) {
 export function debutDeMois(m) {
   const s = equipe(m);
   if (!s) return;
+  /* une approche restée sans réponse un mois : la personne part */
+  if (s.approche && s.approche.le < m.date) laisser(m);
+  approcher(m);
   for (const p of s.membres)
     if (p.contrat.fin < m.date) p.contrat.fin = `${+p.contrat.fin.slice(0, 4) + 1}${p.contrat.fin.slice(4)}`;
   if (m.date.endsWith('-01')) s.pris = s.pris.filter((id) => id.includes(`-${m.date.slice(0, 7)}-`));
+}
+
+/* ---------- Les autres clubs ---------- */
+const CHANCE_APPROCHE = 0.1,
+  HAUSSE = 1.25;
+/** Un club plus huppé vise le meilleur élément de notre staff ; une seule approche à la fois. */
+export function approcher(m, chance = CHANCE_APPROCHE) {
+  const s = equipe(m);
+  if (!s || s.approche) return null;
+  const R = generateur(m.graine, m.moi, m.date.slice(0, 7), 'approche');
+  if (R() >= chance) return null;
+  const p = s.membres.filter((x) => qualite(x) >= 66).sort((a, b) => qualite(b) - qualite(a))[0],
+    nous = m.clubs.get(m.moi),
+    clubs = [...m.clubs.values()].filter((c) => c.ligue && c.id !== m.moi && c.niveau >= nous.niveau - 2);
+  if (!p || !clubs.length) return null;
+  /* un adjoint reconnu peut prendre un banc resté sans entraîneur */
+  const vacants = p.metier === 'adjoint' && qualite(p) >= 70 ? clubs.filter((c) => c.interim) : [],
+    liste = vacants.length ? vacants : clubs,
+    c = liste[Math.floor(R() * liste.length)],
+    offre = Math.round((p.contrat.salaire * HAUSSE) / 100_000) * 100_000;
+  s.approche = { id: p.id, clubId: c.id, salaire: offre, le: m.date, principal: Boolean(vacants.length) };
+  vie.poster(m, {
+    ...{ type: 'club', de: 'Direction', lien: 'personnel', important: true },
+    cle: `approche-${p.id}-${m.date}`,
+    objet: `${c.nom} veut recruter ${p.nom}`,
+    corps: [
+      s.approche.principal
+        ? `[[c:${c.id}]] propose à ${p.nom} le poste d’entraîneur principal.`
+        : `[[c:${c.id}]] propose à ${p.nom} (${METIERS[p.metier].nom.toLowerCase()}) ${vie.euros(offre)} par an.`,
+    ],
+    decision: {
+      ...{ staff: p.id, bloquante: false, reponse: null, echeance: null },
+      options: [
+        { id: 'retenir', nom: `Retenir (${vie.euros(offre)} par an)` },
+        { id: 'laisser', nom: 'Laisser partir' },
+      ],
+    },
+  });
+  return s.approche;
+}
+export function refusRetenir(m) {
+  const s = equipe(m),
+    p = s?.membres.find((x) => x.id === s.approche?.id);
+  if (!p) return 'Cette proposition n’est plus valable.';
+  return cout(m) - p.contrat.salaire + s.approche.salaire > plafondStaff(m)
+    ? `La direction limite le budget du staff à ${vie.euros(plafondStaff(m))} par an.`
+    : null;
+}
+export function retenir(m) {
+  const non = refusRetenir(m);
+  if (non) throw new Error(non);
+  const s = equipe(m),
+    p = s.membres.find((x) => x.id === s.approche.id);
+  Object.assign(p.contrat, { salaire: s.approche.salaire, debut: m.date, fin: `${annee(m) + 2}-06-30` });
+  s.approche = null;
+}
+/** La personne change de club et garde sa carrière ; un banc vacant peut lui revenir. */
+export function laisser(m) {
+  const s = equipe(m),
+    a = s?.approche;
+  if (!a) return;
+  s.approche = null;
+  const p = s.membres.find((x) => x.id === a.id),
+    c = m.clubs.get(a.clubId);
+  if (!p || !c) return;
+  s.membres = s.membres.filter((x) => x !== p);
+  const principal = a.principal && c.interim;
+  if (principal) {
+    m.nomsCoachs.set(p.id, p.nom);
+    c.coach = { ...creerCoach(p.id, null, { formation: c.coach.formation }), maitrise: 45 };
+    c.interim = null;
+  }
+  s.anciens = [...(s.anciens ?? []), { nom: p.nom, metier: p.metier, vers: c.id, le: m.date, principal }].slice(-20);
+  vie.staff(m, p, METIERS[p.metier].nom, false);
 }

@@ -3,7 +3,7 @@
  * relève. La saison terminée est archivée avant toute remise à zéro ; relancer le passage ne change rien. Aucun accès à
  * la page.
  */
-import { coachDeLaSaison } from './recompenses/coach.js';
+import { coachDeLaSaison, coachsDesChampionnats } from './recompenses/coach.js';
 import * as negociations from './negociations.js';
 import { ajouterJours } from '../donnees/services/calculAge.js';
 import { deplier } from '../donnees/configuration/attributs.js';
@@ -22,6 +22,7 @@ import { classerPhase } from '../competitions/tirage.js';
 import { classer } from '../saison/classement.js';
 import { moyenne } from '../donnees/services/calculMoyenne.js';
 import { etatDefi, minutesJeune } from './defis.js';
+import * as chronique from './chronique.js';
 import * as clauses from './clauses.js';
 import * as J from './joueurs.js';
 import { statutPour } from './marche.js';
@@ -370,13 +371,15 @@ export function changerDeSaison(m) {
     coupes = Object.fromEntries(COUPES.map((c) => [c.pays + (c.secondaire ? '2' : ''), m.epreuves[c.id].vainqueur])),
     finals = Object.fromEntries(Object.keys(m.divisions).map((l) => [l, classementDe(m, l).map((x) => x.clubId)])),
     /* jugé avant les limogeages de fin de saison */
-    coachs = coachDeLaSaison(m, finals);
+    coachs = coachDeLaSaison(m, finals),
+    coachsLigues = coachsDesChampionnats(m, finals);
+  chronique.finDeSaison(m, finals, mv, (l) => classementDe(m, l));
   bilanEntraineurs(m, finals);
   bilanDeSaison(m, mv);
   archive.mouvements = mv;
   m.archives.push(archive);
   const edition = ballonOr.cloturer(m, { montent: mv.montent });
-  if (edition) edition.coachs = coachs;
+  if (edition) Object.assign(edition, { coachs, coachsLigues });
   vie.finSaison(m, archive);
   for (const [ligue, l] of Object.entries(finals))
     if (m.base.championnats.get(ligue).niveau === 1) for (const c of clauses.titre(m, l[0])) vie.clausePayee(m, c);
@@ -433,6 +436,7 @@ export function changerDeSaison(m) {
     divisions = divisionsTriees(m, ordre);
   ouvrir(m, { europe: places, divisions, supercoupes: supercoupes(divisions, coupes, supers) });
   sortirDuJeu(m);
+  m.reports = {};
   fixerObjectifs(m);
   etatDefi(m);
   vie.nouvelleSaison(m);
@@ -472,6 +476,8 @@ function evoluer(m) {
 }
 const PROMOTION = 'GK CB CB LB RB DM CM CM AM LW RW ST ST'.split(' ');
 /** Nouveaux jeunes, et garantie d'un effectif suffisant pour jouer. */
+/** Taille d'effectif au-delà de laquelle le centre ne fait plus monter personne d'office. */
+const PLEIN = 34;
 function releve(m) {
   for (const c of m.clubs.values()) {
     if (!c.ligue) continue;
@@ -480,9 +486,14 @@ function releve(m) {
       besoin = [];
     const compte = (p) => l.filter((j) => j.poste === p).length;
     for (let k = compte('GK'); k < 2; k++) besoin.push('GK');
+    /* un effectif déjà plein ne reçoit aucun jeune de plus */
+    const plein = l.length >= PLEIN;
     for (let k = l.length + besoin.length; k < 22; k++) besoin.push(PROMOTION[Math.floor(R() * PROMOTION.length)]);
     /* le club dirigé a son centre : ses jeunes montent quand le manager ou le groupe en a besoin */
-    const n = Math.max(besoin.length, c.id === m.formation?.clubId ? 0 : 1 + (R() < (c.jeunes ?? 50) / 100 ? 1 : 0));
+    const n = Math.max(
+      besoin.length,
+      c.id === m.formation?.clubId || plein ? 0 : 1 + (R() < (c.jeunes ?? 50) / 100 ? 1 : 0),
+    );
     for (let k = 0; k < n; k++) appelerJeune(m, c, besoin[k] ?? PROMOTION[Math.floor(R() * PROMOTION.length)], R);
     m.mesurer(c.id);
   }

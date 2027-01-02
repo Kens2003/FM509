@@ -29,7 +29,12 @@ const vide = (o) => !Object.keys(o).length;
 export function rafraichir(m, j, u) {
   Object.assign(u, {
     ...{ clubId: j.clubId, numero: j.numero, age: ageDe(j, m.date), condition: Math.round(j.cond) },
-    ...{ enPret: Boolean(j.pret), proprietaireId: j.pret ? j.proprietaireId : null, blessure: j.blessure },
+    ...{
+      enPret: Boolean(j.pret),
+      proprietaireId: j.pret ? j.proprietaireId : null,
+      blessure: j.blessure,
+      limite: j.reprise?.limite ?? null,
+    },
     /* au centre de formation : jeune de la maison, ou joueur du groupe écarté */
     ...{ jeune: j.equipe === 'jeunes', ecarte: Boolean(j.sanction), intransferable: Boolean(j.intransferable) },
     sansSuite: Boolean(j.sansSuite),

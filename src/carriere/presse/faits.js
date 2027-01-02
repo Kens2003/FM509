@@ -7,6 +7,7 @@ import { lire as lireTemps } from '../tempsDeJeu.js';
 import { ajouterJours, joursEntre } from '../../donnees/services/calculAge.js';
 import { classer } from '../../saison/classement.js';
 import { rangAttendu } from '../banc.js';
+import { estRival } from '../chronique.js';
 import { ageDe, statut } from '../joueurs.js';
 import { lireObjectifs } from '../objectifs.js';
 import { ecartSupporters } from './relations.js';
@@ -54,7 +55,7 @@ function duMatch(m, x, dire) {
     k = joues.indexOf(x),
     passes = joues.slice(0, k).map((y) => vueDe(m, y)),
     e = m.epreuves[x.comp],
-    derby = c.rivaux.includes(adv);
+    derby = estRival(m, m.moi, adv);
   /* le résultat lui-même */
   if (Math.abs(a - b) >= 3) dire(a > b ? 'victoireLarge' : 'defaiteLourde', 9, { ...ici, n: Math.abs(a - b) });
   dire(issue > 0 ? 'victoire' : issue < 0 ? 'defaite' : 'nul', 6, ici);
@@ -227,7 +228,7 @@ function avantLeMatch(m, x, dire) {
     cl = c.ligue && x.comp === c.ligue ? classementDuClub(m, c.ligue) : null,
     y = cl?.find((z) => z.clubId === adv);
   dire('avantMatch', 6, { adv, ...(y?.mj ? { placeAdv: ordinal(y.place) } : {}) });
-  if (c.rivaux.includes(adv)) dire('avantDerby', 12, { adv });
+  if (estRival(m, m.moi, adv)) dire('avantDerby', 12, { adv });
   if (x.tour === 'Finale') dire('avantFinale', 14, { adv });
   if (/^Demi/.test(x.tour ?? '')) dire('avantDemi', 12, { adv });
   if (m.europeDe(m.moi) === x.comp) dire('europe', 7, { comp: x.comp });

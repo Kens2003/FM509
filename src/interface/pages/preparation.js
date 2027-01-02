@@ -17,6 +17,7 @@ import {
   lienCarte,
   choix,
   filtres,
+  puce,
 } from '../composants/elements.js';
 import { filtrePoste, auPoste } from './effectif.js';
 import { evolution, gravite, plage, travailler } from './joueur.js';
@@ -100,6 +101,37 @@ export function preparation(ctx) {
         ? vide('faKitMedical', 'Suivi médical non disponible.')
         : vide('faHeartCircleCheck', 'Aucun blessé.')
   }`;
+  const soins = () => {
+    const limites = (id, actuelle) =>
+        h`<select data-a-change="limite" data-id="${id}" aria-label="Minutes à la reprise"><option value="">Sans limite</option>${[15, 30].map((n) => h`<option value="${n}"${actuelle === n ? brut(' selected') : ''}>${n} min</option>`)}</select>`,
+      l = s.medical.filter((x) => s.joueur(x.joueurId)?.clubId === s.clubId && x.phase),
+      r = s.reprises ?? [];
+    return h`${
+      l.length
+        ? carte(
+            'Décisions de soins',
+            h`<ul class="simple">${l.map((x) => h`<li>${ligneJoueur(s, s.joueur(x.joueurId), { sous: `${x.phase} · rechute : risque ${x.risque}` })}<div class="rang">${['normal', 'prudent', 'anticipe'].map((k) => bouton({ normal: 'Normal', prudent: 'Prudent', anticipe: 'Anticipé' }[k], { action: 'soin', id: `${x.joueurId}:${k}`, genre: (x.protocole ?? 'normal') === k ? 'petit fort' : 'petit', raison: k === 'anticipe' && !x.anticipable && x.protocole !== 'anticipe' ? 'Pas encore possible' : null }))}${limites(x.joueurId, x.limite)}</div></li>`)}</ul>`,
+            { ic: 'faHeartPulse' },
+          )
+        : ''
+    }${
+      r.length
+        ? carte(
+            'En reprise',
+            h`<ul class="simple">${r.map((x) => h`<li>${ligneJoueur(s, s.joueur(x.joueurId), { sous: `Jusqu’au ${date(x.jusque, 'courte')}` })}${limites(x.joueurId, x.limite)}</li>`)}</ul>`,
+            { ic: 'faHeartCircleCheck' },
+          )
+        : ''
+    }`;
+  };
+  const conseils = () =>
+    s.rotation?.length
+      ? carte(
+          'Rotation conseillée',
+          h`<ul class="simple">${s.rotation.map((x) => h`<li><time>${date(x.date, 'courte')}</time><span><b>${s.club(x.dom)?.nom ?? 'À désigner'} – ${s.club(x.ext)?.nom ?? 'À désigner'}</b><small>${x.menager.length ? x.menager.map((y) => `${s.joueur(y.id)?.nom ?? 'Un joueur'} (${y.raison})`).join(', ') : 'Rien à signaler'}</small></span>${puce(x.enjeu, x.enjeu === 'fort' ? 'accent' : '')}</li>`)}</ul>`,
+          { ic: 'faCalendarWeek' },
+        )
+      : '';
   const vues = {
     ensemble: () => {
       const suivi = ef.some((j) => j.condition !== null),
@@ -109,7 +141,7 @@ export function preparation(ctx) {
           .filter(([, v]) => v > 0)
           .sort((a, b) => b[1] - a[1])
           .slice(0, 4);
-      return h`${carte('La semaine', jours(true), { ic: 'faCalendarWeek', action: lienCarte('Détail', lien('preparation?onglet=entrainement')) })}<div class="grille"><div class="c4">${carte('Disponibilité', suivi ? h`<ul class="groupes-court">${g.map(([n, ic, t, l]) => h`<li><i class="${t}">${icone(ic)}</i><span>${n}</span><b>${l.length}</b></li>`)}</ul>` : vide('faHeartPulse', ef.length ? 'Condition des joueurs non disponible.' : 'Aucun effectif.'), { action: lienCarte('Condition', lien('preparation?onglet=condition')) })}</div><div class="c4">${carte('En progrès', p.length ? h`<ul class="simple">${p.map(([j, v]) => h`<li>${ligneJoueur(s, j, { sous: `${ans(j)}` })}<b class="ton-bon">${signe(v, 1)}</b></li>`)}</ul>` : vide('faArrowTrendUp', 'Aucune progression mesurée.'), { sous: 'Moyenne sur 100, depuis la saison passée', action: lienCarte('Tout voir', lien('preparation?onglet=progression')) })}</div><div class="c4">${carte('Prochaine échéance', m ? h`<p class="gros-texte">${ecartJours(s.date, m.date) ? `Dans ${pluriel(ecartJours(s.date, m.date), 'jour')}` : 'Aujourd’hui'}</p><p>${s.club(m.dom).nom} – ${s.club(m.ext).nom}</p>${lienCarte('Préparer', lien('match/' + m.id))}` : vide('faCalendarDays', 'Aucun match à venir.'))}</div></div>`;
+      return h`${carte('La semaine', jours(true), { ic: 'faCalendarWeek', action: lienCarte('Détail', lien('preparation?onglet=entrainement')) })}${conseils()}<div class="grille"><div class="c4">${carte('Disponibilité', suivi ? h`<ul class="groupes-court">${g.map(([n, ic, t, l]) => h`<li><i class="${t}">${icone(ic)}</i><span>${n}</span><b>${l.length}</b></li>`)}</ul>` : vide('faHeartPulse', ef.length ? 'Condition des joueurs non disponible.' : 'Aucun effectif.'), { action: lienCarte('Condition', lien('preparation?onglet=condition')) })}</div><div class="c4">${carte('En progrès', p.length ? h`<ul class="simple">${p.map(([j, v]) => h`<li>${ligneJoueur(s, j, { sous: `${ans(j)}` })}<b class="ton-bon">${signe(v, 1)}</b></li>`)}</ul>` : vide('faArrowTrendUp', 'Aucune progression mesurée.'), { sous: 'Moyenne sur 100, depuis la saison passée', action: lienCarte('Tout voir', lien('preparation?onglet=progression')) })}</div><div class="c4">${carte('Prochaine échéance', m ? h`<p class="gros-texte">${ecartJours(s.date, m.date) ? `Dans ${pluriel(ecartJours(s.date, m.date), 'jour')}` : 'Aujourd’hui'}</p><p>${s.club(m.dom).nom} – ${s.club(m.ext).nom}</p>${lienCarte('Préparer', lien('match/' + m.id))}` : vide('faCalendarDays', 'Aucun match à venir.'))}</div></div>`;
     },
     entrainement: () =>
       h`${jours(false)}${s.programme ? programme(s) : h`<p class="doux">Le staff organise les séances.</p>`}${s.enTravail && individuel(s, ef)}`,
@@ -121,7 +153,7 @@ export function preparation(ctx) {
         ? h`<div class="filtres">${filtrePoste(ctx.q)}</div><div class="colonnes-dispo">${groupes(l).map(([n, ic, t, x]) => carte(n, x.length ? h`<ul class="simple">${x.sort((a, b) => a.condition - b.condition).map((j) => h`<li>${ligneJoueur(s, j, { sous: j.blessure ? `Retour vers le ${date(j.blessure.retourMin, 'courte')}` : j.poste })}${condition(j)}</li>`)}</ul>` : h`<p class="doux">Personne.</p>`, { ic, sous: String(x.length), cls: `dispo ${t}` }))}</div>`
         : vide('faHeartPulse', 'Aucun effectif à suivre.');
     },
-    medical: () => carte('Blessés', blesses, { ic: 'faKitMedical' }),
+    medical: () => h`${carte('Blessés', blesses, { ic: 'faKitMedical' })}${s.reprises && soins()}`,
     progression: () => {
       const tous = [...ef, ...s.academie];
       if (!tous.length) return vide('faChartLine', 'Aucune progression à suivre.');
@@ -151,6 +183,15 @@ export function preparation(ctx) {
     titre: 'Préparation',
     corps: h`${onglets(ONGLETS, o)}${panneau(vues[o](), o)}`,
     actions: {
+      soin: async (b) => {
+        const [joueurId, protocole] = b.dataset.id.split(':');
+        await ctx.agir('soin', { joueurId, protocole });
+        ctx.redessiner();
+      },
+      limite: async (c) => {
+        await ctx.agir('soin', { joueurId: c.dataset.id, limite: c.value ? +c.value : null });
+        ctx.redessiner();
+      },
       seance: (c) => choisir(s.programme.map((k, i) => (i === +c.dataset.jour ? c.value : k))),
       habitude: async (b) => {
         const id = b.dataset.id ?? b.value;

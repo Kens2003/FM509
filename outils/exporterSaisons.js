@@ -6,6 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { CLUB, cibles, passerUnJour, preparer } from './saisonControle.js';
 import { anomalies } from './saisonsControle.js';
+import * as chronique from '../src/carriere/chronique.js';
 import * as direction from '../src/carriere/direction.js';
 import * as formation from '../src/carriere/formation.js';
 import { valeurDe } from '../src/carriere/joueurs.js';
@@ -84,7 +85,9 @@ for (let k = 0; k < +n; k++) {
     annee = m.annee,
     blessures = new Map(),
     nouvelles = new Map(),
-    demandes = new Map();
+    demandes = new Map(),
+    avant = new Set(m.joueurs.keys()),
+    retraitesAvant = [...m.joueurs.values()].filter((j) => j.retraite).length;
   const depart = new Set(m.transferts.map((t) => t.id));
   while (!saisonFinie(m) || m.date < `${annee + 1}-07-01`) {
     manager(m, notes);
@@ -376,6 +379,28 @@ for (let k = 0; k < +n; k++) {
   while (w.date < `${annee + 1}-11-05`) passerUnJour(w);
   const prix = w.recompenses.find((r) => r.annee === annee);
   fiche.trophees = R.trophees;
+  fiche.coachs = R.coachs ?? [];
+  fiche.coachsLigues = (R.coachsLigues ?? []).map((x) => ({ ...x, ligue: epreuve(x.ligue) }));
+  const actifs = [...w.joueurs.values()].filter((j) => !j.retraite),
+    effectifs = Object.values(w.divisions).flatMap((l) => l.map((c) => w.effectif(c))),
+    phases = {};
+  for (const c of Object.values(w.chronique.clubs)) if (c.phase) phases[c.phase] = (phases[c.phase] ?? 0) + 1;
+  fiche.monde = {
+    faits: w.chronique.faits.filter((x) => x.annee === annee).map((x) => [x.genre, chronique.enClair(w, x)]),
+    recits: chronique.recits(w, annee).map((x) => x.titre),
+    rivalites: Object.entries(w.chronique.rivalites)
+      .toSorted((a, b) => b[1].s - a[1].s)
+      .slice(0, 10)
+      .map(([k, v]) => [...k.split('|').map(nom), v.s]),
+    phases,
+    reports: Object.entries(w.reports).length,
+    actifs: actifs.length,
+    nouveaux: [...w.joueurs.keys()].filter((id) => !avant.has(id)).length,
+    retraites: w.joueurs.size - actifs.length - retraitesAvant,
+    effectifMin: Math.min(...effectifs.map((l) => l.length)),
+    effectifMax: Math.max(...effectifs.map((l) => l.length)),
+    sansGardien: effectifs.filter((l) => !l.some((j) => j.poste === 'GK')).length,
+  };
   fiche.ballonDor = (prix.classement ?? []).map((x) => [
     x.position,
     joueur(x.id),

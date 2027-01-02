@@ -101,3 +101,9 @@ export function coachDeLaSaison(m, finals) {
     .slice(0, NOMMES)
     .map(({ sportif, surperformance, ...x }) => x);
 }
+/** Le meilleur entraîneur de chaque championnat, avec les mêmes critères. */
+export const coachsDesChampionnats = (m, finals) =>
+  Object.entries(finals).flatMap(([ligue, classement]) => {
+    const [x] = coachDeLaSaison(m, { [ligue]: classement });
+    return x ? [{ ligue, nom: x.nom, id: x.id, club: x.club, clubId: x.clubId, rang: x.rang, points: x.points }] : [];
+  });

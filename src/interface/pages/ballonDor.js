@@ -7,7 +7,7 @@ import { mouvementReduit } from '../noyau/preferences.js';
 import { ballonOr, ecusson, miniTerrain } from '../composants/dessins.js';
 import { bouton, carte, lienJoueur, ligneJoueur, nomClub, puce, vide } from '../composants/elements.js';
 import { ETAPES, ETAPE_LAUREAT, LIBELLES } from '../../carriere/recompenses/ballonOr.js';
-import { PRIX, SOULIER } from '../../carriere/recompenses/trophees.js';
+import { GOLDEN, PRIX, SOULIER } from '../../carriere/recompenses/trophees.js';
 import { FORMATIONS } from '../../tactique/formations.js';
 import { POSTES } from '../../donnees/configuration/postes.js';
 import { joursEntre } from '../../donnees/services/calculAge.js';
@@ -155,17 +155,30 @@ function autresPrix(s, e) {
         { titre: `Équipe de l’année en ${e.onze.formation}`, cls: 'onze-annee' },
       ),
       { ic: 'faStar', sous: e.onze.formation },
-    )}</div><div class="c7">${carte('Les onze élus', h`<ul class="simple">${e.onze.joueurs.map((x) => h`<li class="${nous(x)}"><abbr>${x.place}</abbr>${laureat(s, x)}<small>${chiffresDe(x)}</small></li>`)}</ul>`)}${carte('Trophées de la saison', h`<ul class="simple">${Object.entries(PRIX).map(([k, nom]) => e.prix[k] && h`<li class="${nous(e.prix[k])}"><b class="nom-prix">${nom}</b>${laureat(s, e.prix[k], chiffresDe(e.prix[k]))}</li>`)}</ul>`, { ic: 'faTrophy' })}</div></div>`
-  }${carte(
+    )}</div><div class="c7">${carte('Les onze élus', h`<ul class="simple">${e.onze.joueurs.map((x) => h`<li class="${nous(x)}"><abbr>${x.place}</abbr>${laureat(s, x)}<small>${chiffresDe(x)}</small></li>`)}</ul>`)}${carte('Trophées de la saison', h`<ul class="simple">${Object.entries(PRIX).map(([k, nom]) => e.prix[k] && h`<li class="${nous(e.prix[k])}"><b class="nom-prix">${nom}</b>${laureat(s, e.prix[k], chiffresDe(e.prix[k]))}</li>`)}${e.golden && h`<li class="${nous(e.golden)}"><b class="nom-prix">${GOLDEN}</b>${laureat(s, e.golden, chiffresDe(e.golden))}</li>`}</ul>`, { ic: 'faTrophy' })}</div></div>`
+  }${europeens(s, e)}${carte(
     SOULIER,
     h`<ol class="rang-liste">${e.soulier.map((x, i) => h`<li class="${nous(x)}"><i>${i + 1}</i>${laureat(s, x)}<small>${pluriel(x.buts, 'but')}</small><b>${nombre(x.points, x.points % 1 ? 1 : 0)} pts</b></li>`)}</ol><p class="doux">Un but vaut 2 points dans les cinq championnats les plus relevés, 1,5 dans les autres et 1 en deuxième division.</p>`,
     { ic: 'faFutbol', sous: `Saison ${e.saison}` },
   )}${carte(
     'Récompenses des championnats',
-    h`<div class="tableau-cadre" tabindex="0" role="region" aria-label="Récompenses des championnats"><table class="tableau"><thead><tr><th>Championnat</th><th>Joueur de la saison</th><th>Meilleur buteur</th><th>Meilleur passeur</th><th>Meilleur gardien</th><th>Meilleur jeune</th></tr></thead><tbody>${e.championnats.map((c) => h`<tr><td><a href="${lien(`competition/${c.ligue}`)}">${c.nom}</a></td>${['joueur', 'buteur', 'passeur', 'gardien', 'jeune'].map((k) => h`<td>${c[k] ? h`${nomDe(s, c[k])}<small>${c[k].club}${k === 'buteur' ? `, ${c[k].buts}` : k === 'passeur' ? `, ${c[k].passes}` : ''}</small>` : '–'}</td>`)}</tr>`)}</tbody></table></div>`,
+    h`<div class="tableau-cadre" tabindex="0" role="region" aria-label="Récompenses des championnats"><table class="tableau"><thead><tr><th>Championnat</th><th>Joueur de la saison</th><th>Meilleur buteur</th><th>Meilleur passeur</th><th>Meilleur gardien</th><th>Meilleur jeune</th>${e.coachsLigues?.length ? h`<th>Entraîneur</th>` : ''}</tr></thead><tbody>${e.championnats.map((c) => h`<tr><td><a href="${lien(`competition/${c.ligue}`)}">${c.nom}</a></td>${['joueur', 'buteur', 'passeur', 'gardien', 'jeune'].map((k) => h`<td>${c[k] ? h`${nomDe(s, c[k])}<small>${c[k].club}${k === 'buteur' ? `, ${c[k].buts}` : k === 'passeur' ? `, ${c[k].passes}` : ''}</small>` : '–'}</td>`)}${e.coachsLigues?.length ? h`<td>${coachDe(e, c.ligue)}</td>` : ''}</tr>`)}</tbody></table></div>`,
     { ic: 'faMedal' },
   )}`;
 }
+
+const coachDe = (e, ligue) => {
+  const x = e.coachsLigues.find((c) => c.ligue === ligue);
+  return x ? h`${x.nom}<small>${x.club}</small>` : '–';
+};
+const europeens = (s, e) =>
+  e.europe?.length
+    ? carte(
+        'Récompenses européennes',
+        h`<div class="tableau-cadre" tabindex="0" role="region" aria-label="Récompenses européennes"><table class="tableau"><thead><tr><th>Compétition</th><th>Meilleur joueur</th><th>Meilleur buteur</th><th>Meilleur passeur</th></tr></thead><tbody>${e.europe.map((c) => h`<tr><td>${c.nom}</td>${['joueur', 'buteur', 'passeur'].map((k) => h`<td>${c[k] ? h`${nomDe(s, c[k])}<small>${c[k].club}${k === 'buteur' ? `, ${c[k].buts}` : k === 'passeur' ? `, ${c[k].passes}` : ''}</small>` : '–'}</td>`)}</tr>`)}</tbody></table></div>`,
+        { ic: 'faTrophy' },
+      )
+    : '';
 
 /* ---------- Cérémonie ---------- */
 /** Une seule étape à l'écran ; l'étape atteinte est enregistrée, on la retrouve après un rechargement. */

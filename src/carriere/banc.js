@@ -2,6 +2,7 @@
  * Le marché des entraîneurs : jugements, départs, intérims, candidats comparés, nominations, et tout ce qui touche au
  * poste du manager humain. Les raisons sont toujours enregistrées. Aucun accès à la page.
  */
+import { phase } from './chronique.js';
 import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { GRADES, creerCoach } from '../tactique/coach.js';
@@ -498,7 +499,9 @@ function juger(m, c, p) {
     )
   )
     s.conflit = Math.min(12, s.conflit + 5);
-  if (p.menace && R() < d.risque * (p.grave ? 1.8 : 1)) return separer(m, c, motifDe(p));
+  /* un projet de reconstruction demande du temps : la direction patiente davantage */
+  const patience = ['reconstruction', 'redressement'].includes(phase(m, c.id)) ? 0.65 : 1;
+  if (p.menace && R() < d.risque * patience * (p.grave ? 1.8 : 1)) return separer(m, c, motifDe(p));
   if (p.fragile && !s.alerte && p.joues >= 5) {
     s.alerte = m.date;
     /* mis sous pression, un entraîneur souple change son système ; un autre insiste */

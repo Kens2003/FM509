@@ -512,9 +512,16 @@ kbd {
   .barre-date {
     font-size: 0.8rem;
   }
+  .barre-d {
+    min-width: 0;
+  }
   .barre-d .btn.continuer {
+    min-width: 0;
     padding-inline: 9px;
     font-size: 0.85rem;
+    /* un long libellé (« Jour de match ») passe sur deux lignes au lieu de déborder */
+    white-space: normal;
+    line-height: 1.15;
   }
 }
 .en-match :is(.lateral, .barre, .ruban) {

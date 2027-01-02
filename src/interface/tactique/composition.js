@@ -92,6 +92,8 @@ export const pistonDe = (j, poste) =>
   pistonCompatible(j);
 /** Seules les incompatibilités fortes méritent une alerte ; une adaptation plausible reste discrète. */
 export const inhabituel = (j, place) => aptitude(j, place) < 60;
+/* `notes` n'est pas énumérable sur les copies d'écran : l'étalement seul la perdrait */
+const auNaturel = (j) => ({ ...j, notes: j.notes, poste: j.posteBase });
 /**
  * Note à cette place, calculée par le même service que les coachs et le calcul des matchs : la note de référence,
  * réduite dans la proportion où le rendement baisse par rapport au poste naturel. La note du joueur ne change pas.
@@ -100,9 +102,9 @@ export function noteAu(j, place) {
   if (!j?.moy || !j.notes?.length) return j?.moy ?? null;
   const naturel = Object.keys(VERS_BASE).find((p) => VERS_BASE[p][0] === j.posteBase),
     poste = place.poste ?? place,
-    reference = naturel && aptitudeAu({ ...j, poste: j.posteBase }, naturel);
+    reference = naturel && aptitudeAu(auNaturel(j), naturel);
   if (!reference || naturel === poste) return j.moy;
-  return Math.min(j.moy, Math.round((j.moy * aptitudeAu({ ...j, poste: j.posteBase }, poste)) / reference));
+  return Math.min(j.moy, Math.round((j.moy * aptitudeAu(auNaturel(j), poste)) / reference));
 }
 /** Ce que l'écran dit d'un joueur à cette place, ou null quand il n'y a rien à dire. */
 export const mentionDePlace = (j, place) =>
@@ -200,6 +202,7 @@ export function controler(compo, joueurDe, indisponible) {
     const j = joueurDe(id),
       p = postesDe(compo)[i];
     if (indisponible(j)) erreurs.push(`${j.nom} est indisponible.`);
+    else if (j.limite) erreurs.push(`${j.nom} reprend : ${j.limite} minutes au plus, pas titulaire.`);
     else if (inhabituel(j, p)) avis.push(`${j.nom} : poste inhabituel (${p.poste}).`);
   });
   return { erreurs, avis };

@@ -8,6 +8,7 @@ import { joursEntre } from '../donnees/services/calculAge.js';
 import { empreinte, generateur } from '../donnees/services/hasard.js';
 import { arrondirMontant } from '../donnees/services/calculValeur.js';
 import { familiarite } from '../tactique/onze.js';
+import { estRival, phase } from './chronique.js';
 import { disponible } from './finances.js';
 import { ageDe, statut, valeurDe } from './joueurs.js';
 import {
@@ -136,7 +137,9 @@ function noterCible(m, j, c, besoin) {
     0.18 * familiarite(j, besoin.poste) +
     0.14 * borner(60 + (c.niveau - j.moy) * 8 + (j.liste ? 20 : 0)) +
     0.1 * borner((j.potentiel - j.moy) * 8 + (27 - age) * 4) +
-    0.1 * besoin.score
+    0.1 * besoin.score +
+    /* en crise ou en reconstruction, on préfère la jeunesse aux noms installés */
+    (['crise', 'reconstruction'].includes(phase(m, c.id)) ? borner(28 - age, -6, 8) * 1.2 : 0)
   );
 }
 /** Un club cherche un renfort. Rend l'opération réussie, ou null. `voulu` : départ à remplacer. */
@@ -172,6 +175,13 @@ export function recruter(m, c, R, { libres = false, voulu = null } = {}) {
       chers++;
       continue;
     }
+    /* déjà deux joueurs au moins aussi bons à ce poste : l'achat n'apporterait rien, sauf pour l'avenir */
+    if (
+      !voulu &&
+      ageDe(j, m.date) > 23 &&
+      m.effectif(c.id).filter((x) => x.poste === j.poste && x.moy >= j.moy).length >= 2
+    )
+      continue;
     cibles.push(j);
   }
   if (!cibles.length) {
@@ -202,7 +212,7 @@ function vendeurOuvert(m, c, j) {
   const v = m.clubs.get(j.clubId),
     tire = (empreinte(`${m.graine}|${v.id}|${j.id}|${c.id}|${fenetre(m)}|vente`) % 1000) / 1000,
     part = statut(j.contrat?.statut ?? statutPour(m, j, v.id)).part;
-  if (v.rivaux?.includes(c.id) || c.rivaux?.includes(v.id)) return part < 0.42 ? tire < 0.3 : tire < 0.01;
+  if (estRival(m, v.id, c.id)) return part < 0.42 ? tire < 0.3 : tire < 0.01;
   if (j.liste || part < 0.42) return true;
   const perdus = m.transferts.filter(
     (t) => t.annee === m.annee && t.de === v.id && t.type === 'Transfert' && t.role >= 0.42,

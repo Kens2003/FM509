@@ -18,6 +18,10 @@ export const PRIX = {
   jeune: 'Trophée Kopa',
 };
 export const SOULIER = 'Soulier d’or FM509';
+export const GOLDEN = 'Golden Boy FM509';
+const AGE_GOLDEN = 20,
+  MINUTES_GOLDEN = 900,
+  MATCHS_EUROPE = 6;
 const LIGNES = {
   ...{ gardien: 'gardien', central: 'defenseur', lateral: 'defenseur', recuperateur: 'milieu', relayeur: 'milieu' },
   buteur: 'attaquant',
@@ -53,6 +57,8 @@ export function attribuer(m, notes, parId) {
     onze: onzeDeLannee(m, notes, lauriers),
     soulier: soulier(m, parId, lauriers),
     championnats: championnats(m, parId, lauriers),
+    europe: europeennes(m, parId, lauriers),
+    golden: premier((j) => ageDe(j, m.date) <= AGE_GOLDEN && (parId.get(j.id)?.faits.minutes ?? 0) >= MINUTES_GOLDEN),
   };
 }
 
@@ -155,6 +161,34 @@ function championnats(m, parId, lauriers) {
   });
 }
 
+/* ---------- Chaque compétition européenne ---------- */
+function europeennes(m, parId, lauriers) {
+  return Object.values(m.epreuves ?? {})
+    .filter((e) => e.type === 'europe')
+    .map((e) => {
+      const l = [...parId.values()].flatMap((x) => {
+          const d = x.detail.get(e.id);
+          return d ? [{ id: x.id, ...d }] : [];
+        }),
+        haut = (liste, f) => {
+          const x = [...liste].sort((a, b) => f(b) - f(a) || a.minutes - b.minutes || (a.id < b.id ? -1 : 1))[0];
+          return x && f(x) > 0
+            ? { ...lauriers(x), matchs: x.matchs, buts: x.buts, passes: x.passes, inviolables: x.inviolables }
+            : null;
+        };
+      return {
+        ...{ comp: e.id, nom: e.nom },
+        joueur: haut(
+          l.filter((x) => x.matchs >= MATCHS_EUROPE),
+          (x) => x.somme / x.matchs,
+        ),
+        buteur: haut(l, (x) => x.buts),
+        passeur: haut(l, (x) => x.passes),
+      };
+    })
+    .filter((x) => x.buteur || x.joueur);
+}
+
 /* ---------- Annonces ---------- */
 const cite = (x) => `[[j:${x.id}]] ([[c:${x.clubId}]])`;
 /** Fin juin : les buts sont comptés, rien n'est à voter. */
@@ -212,9 +246,18 @@ export function tropheesDe(r, id) {
   if (['revele', 'archive'].includes(r.etat)) {
     for (const [k, nom] of Object.entries(PRIX)) if (t.prix[k]?.id === id) l.push(a(nom));
     if (t.onze.joueurs.some((x) => x.id === id)) l.push(a('Équipe de l’année'));
+    if (t.golden?.id === id) l.push(a(GOLDEN));
   }
   if (t.soulier[0]?.id === id) l.push(a(SOULIER));
+  /* absentes des éditions d'anciennes sauvegardes */
+  for (const c of t.europe ?? []) {
+    if (c.joueur?.id === id) l.push(a(`Meilleur joueur, ${c.nom}`));
+    if (c.buteur?.id === id) l.push(a(`Meilleur buteur, ${c.nom}`));
+    if (c.passeur?.id === id) l.push(a(`Meilleur passeur, ${c.nom}`));
+  }
   for (const c of t.championnats) {
+    if (c.passeur?.id === id) l.push(a(`Meilleur passeur, ${c.nom}`));
+    if (c.jeune?.id === id) l.push(a(`Meilleur jeune, ${c.nom}`));
     if (c.joueur?.id === id) l.push(a(`Joueur de la saison, ${c.nom}`));
     if (c.buteur?.id === id) l.push(a(`Meilleur buteur, ${c.nom}`));
     if (c.gardien?.id === id) l.push(a(`Meilleur gardien, ${c.nom}`));

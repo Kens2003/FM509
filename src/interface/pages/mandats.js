@@ -1,9 +1,10 @@
 /** Mandats confiés au directeur sportif : la fenêtre qui fixe les limites, et leur suivi. */
+import { SCENARIOS } from '../../carriere/projet.js';
 import { h } from '../noyau/html.js';
 import { lien } from '../noyau/routeur.js';
 import { icone } from '../noyau/icones.js';
 import { date, euros, salaire } from '../noyau/format.js';
-import { bouton, ligneJoueur, puce, vide } from '../composants/elements.js';
+import { bouton, ligneJoueur, puce, vide, fiche } from '../composants/elements.js';
 import { STATUTS } from '../../carriere/joueurs.js';
 
 const TONS = { encours: 'accent', arbitrage: 'moyen', reussi: 'bon', echoue: 'mauvais', annule: '', expire: '' };
@@ -62,6 +63,25 @@ export async function confier(ctx, j) {
   ctx.redessiner();
 }
 
+const ETATS_PLAN = { attente: 'En attente', accepte: 'Accepté', rejete: 'Rejeté', reporte: 'Reporté' };
+/** Le plan à trois saisons : le manager choisit le scénario ; aucun achat ni vente n'en découle. */
+export const carteProjet = (s) => {
+  const p = s.projet;
+  if (!p) return '';
+  const noms = (l) =>
+    l
+      .map((id) => s.joueur(id)?.nom)
+      .filter(Boolean)
+      .join(', ') || '–';
+  return h`<div class="carte"><div class="carte-corps"><h3>Plan ${p.saison} ${puce(ETATS_PLAN[p.etat], p.etat === 'accepte' ? 'accent' : '')}</h3>${fiche(
+    [
+      ['Cadres de 32 ans ou plus', noms(p.constats.agees)],
+      ['Contrats à échéance', noms(p.constats.fins)],
+      ['Postes sans doublure', p.constats.doublures.join(', ') || '–'],
+      ['Joueurs de 21 ans ou moins', String(p.constats.jeunes)],
+    ],
+  )}<div class="rang">${Object.entries(SCENARIOS).map(([k, x]) => bouton(`${x.nom} · ${euros(p.couts[k])} · risque ${x.risque}`, { action: 'scenario', id: k, genre: p.choix === k ? 'petit fort' : 'petit' }))}</div></div></div>`;
+};
 export const listeMandats = (s) =>
   s.mandats.length
     ? h`<p class="doux">Deux mandats au même poste forment une cible et son repli : le second attend l’échec du premier.</p><ul class="mandats">${s.mandats.map(

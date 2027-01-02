@@ -2,6 +2,11 @@
  * Carrière réelle : la sauvegarde, la base de données et le monde vivant (src/carriere/monde.js). Les écrans lisent des
  * copies traduites ; toute décision passe par `agir`, qui rend une raison précise en cas de refus.
  */
+import * as analyste from '../../carriere/analyste.js';
+import * as medical from '../../carriere/medical.js';
+import * as projet from '../../carriere/projet.js';
+import * as rotation from '../../carriere/rotation.js';
+import * as chronique from '../../carriere/chronique.js';
 import { NON_INTEGRE } from './source.js';
 import { SourceBase } from './avecBase.js';
 import { conseils } from './conseils.js';
@@ -200,6 +205,11 @@ export class SourceCarriere extends SourceBase {
             return source.compteRendu(this);
           },
         });
+    for (const [id, r] of Object.entries(m.reports)) {
+      const x = m.saison.parId.get(id);
+      if (x && !r.nonResolu)
+        Object.assign(x, { dateInitiale: r.initiale, statut: x.score ? 'termine' : 'reprogramme' });
+    }
     this.matchs = m.saison.matchs;
     this.messages = m.messages;
     this.articles = m.articles;
@@ -253,11 +263,26 @@ export class SourceCarriere extends SourceBase {
           .filter((j) => j.jeuneDuClub === m.moi && ageDe(j, m.date) <= 21)
           .map((j) => this.joueur(j.id))
       : [];
+    this.reprises = m.moi
+      ? m
+          .effectif(m.moi)
+          .filter((j) => j.reprise)
+          .map((j) => ({ joueurId: j.id, ...j.reprise }))
+      : [];
+    this.rotation = rotation.conseils(m);
+    this.projet = m.projet?.clubId === m.moi ? m.projet : null;
     this.medical = this.effectif()
       .filter((j) => j.blessure)
       .map((j) => ({
         joueurId: j.id,
         ...j.blessure,
+        ...(m.joueurs.get(j.id)
+          ? {
+              phase: medical.phaseDe(m.joueurs.get(j.id), m.date),
+              risque: medical.risqueEnMots(m, m.joueurs.get(j.id)),
+              anticipable: medical.peutAnticiper(m, m.joueurs.get(j.id)),
+            }
+          : {}),
         progres: Math.min(
           98,
           Math.max(
@@ -696,6 +721,33 @@ export class SourceCarriere extends SourceBase {
     return Boolean(j && peutPreSigner(j, this.date));
   }
   /** Saisons archivées pour le musée, la plus récente en premier. */
+  /** Rapport de l'analyste sur un adversaire. */
+  rapportAdverse(clubId) {
+    return analyste.rapport(this.monde, clubId);
+  }
+  estRival(a, b) {
+    return chronique.estRival(this.monde, a, b);
+  }
+  /** Faits du monde en clair, rivalités et trajectoires. */
+  get chronique() {
+    return this.memo('chronique', () => {
+      const m = this.monde;
+      return {
+        faits: chronique.chercher(m).map((f) => ({
+          ...{ date: f.date, annee: f.annee, genre: f.genre, clubs: f.clubs, joueurs: f.joueurs },
+          texte: chronique.enClair(m, f),
+        })),
+        rivalites: Object.entries(m.chronique.rivalites)
+          .filter(([, r]) => r.s >= chronique.SEUIL_RIVAL)
+          .sort((a, b) => b[1].s - a[1].s)
+          .slice(0, 12)
+          .map(([k, r]) => ({ clubs: k.split('|'), force: r.s })),
+        trajectoires: Object.entries(m.chronique.clubs)
+          .filter(([, c]) => c.phase && c.phase !== 'stable')
+          .map(([id, c]) => ({ id, phase: chronique.PHASES[c.phase], titres: c.titres.length })),
+      };
+    });
+  }
   get musee() {
     return this.memo('musee', () => C.musee(this.monde));
   }
@@ -853,6 +905,10 @@ export class SourceCarriere extends SourceBase {
       case 'message':
       case 'evenementVu':
         return null;
+      case 'soin':
+        return medical.refusSoin(m, x);
+      case 'projet':
+        return projet.refusProjet(m, x);
       case 'parler':
         return echanges.refusEchange(m, x.joueurId);
       case 'avancer': {
@@ -993,6 +1049,12 @@ export class SourceCarriere extends SourceBase {
         break;
       case 'tactique':
         this.tactiques = donnees;
+        break;
+      case 'soin':
+        m.appliquer({ type: 'soin', joueurId: x.joueurId, protocole: x.protocole, limite: x.limite });
+        break;
+      case 'projet':
+        projet.repondre(m, x);
         break;
       case 'guide':
         this.guide = { ...this.guide, ...donnees };
@@ -1148,6 +1210,17 @@ export class SourceCarriere extends SourceBase {
     if (x.decision.suite) suites.repondre(this.monde, x.decision.suite, reponse);
     if (x.decision.reunion) bancs.repondreReunion(this.monde, reponse);
     if (x.decision.prolongation) bancs.repondreProlongation(this.monde, x, reponse);
+    if (x.decision.staff) {
+      /* une ancienne proposition ne réactive rien */
+      if (personnel.equipe(this.monde)?.approche?.id !== x.decision.staff) reponse = 'expire';
+      else if (reponse === 'retenir') personnel.retenir(this.monde);
+      else personnel.laisser(this.monde);
+    }
+    if (x.decision.projet) {
+      const p = this.monde.projet;
+      if (p?.saison !== x.decision.projet || p.clubId !== this.monde.moi) reponse = 'expire';
+      else projet.repondre(this.monde, { reponse });
+    }
     Object.assign(x, { lu: true });
     x.decision.reponse = reponse;
   }

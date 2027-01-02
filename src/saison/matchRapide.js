@@ -15,8 +15,8 @@ import { FORMATIONS } from '../tactique/formations.js';
 import { seance } from './tirsAuBut.js';
 
 export const REGLAGES = {
-  butsDomicile: 1.52,
-  butsExterieur: 1.2,
+  butsDomicile: 1.575,
+  butsExterieur: 1.245,
   /** effet d'un point d'écart entre l'attaque de l'un et la défense de l'autre sur les buts attendus */
   ecart: 0.058,
   jaunes: 1.9,

@@ -20,6 +20,7 @@ import {
   onglets,
   ongletActif,
   panneau,
+  jauge,
 } from '../composants/elements.js';
 import { meilleursListe } from './competitions.js';
 import { bandeauBallonDor } from './ballonDor.js';
@@ -92,6 +93,42 @@ export function article(ctx) {
     corps: h`<article class="article"><header>${trace()}${visuel(s, a, 120)}</header><p class="doux">${puce(a.categorie, 'accent')} ${date(a.date, 'longue')}</p><h1 tabindex="-1">${a.titre}</h1><blockquote>${a.resume}</blockquote><p>${riche(s, chapo)}</p>${suite.map((p) => h`<p>${riche(s, p)}</p>`)}${a.lien && h`<p>${bouton('Ouvrir la page', { href: lien(a.lien), icone: 'faArrowRight' })}</p>`}<footer>${(a.joueurs || []).map((id) => h`<a class="encart" data-joueur="${id}" href="${lien('joueur/' + id)}">${maillot(s.club(s.joueur(id).clubId)?.tenue, s.joueur(id).numero, { taille: 42 })}<b>${s.joueur(id).nom}</b></a>`)}${(a.clubs || []).map((id) => h`<a class="encart" href="${lien('club/' + id)}">${ecusson(s.club(id), 42)}<b>${s.club(id).nom}</b></a>`)}</footer></article>`,
   };
 }
+/** Les faits enregistrés de la carrière, filtrés par club, joueur ou saison. */
+function histoireDuMonde(s, q) {
+  const h2 = s.chronique,
+    faits = h2.faits.filter(
+      (f) =>
+        (!q.club || f.clubs.includes(q.club)) &&
+        (!q.joueur || f.joueurs.includes(q.joueur)) &&
+        (!q.an || f.annee === +q.an),
+    ),
+    clubs = [...new Set(h2.faits.flatMap((f) => f.clubs))].filter((id) => s.club(id)),
+    joueurs = [...new Set(h2.faits.flatMap((f) => f.joueurs))].filter((id) => s.joueur(id)),
+    annees = [...new Set(h2.faits.map((f) => f.annee))];
+  return h`${filtres(
+    choix('club', [['', 'Tous les clubs'], ...clubs.map((id) => [id, s.club(id).nom])], q.club, 'Club'),
+    choix('joueur', [['', 'Tous les joueurs'], ...joueurs.map((id) => [id, s.joueur(id).nom])], q.joueur, 'Joueur'),
+    choix('an', [['', 'Toutes les saisons'], ...annees.map((a) => [String(a), `${a}-${a + 1}`])], q.an, 'Saison'),
+  )}<div class="grille"><div class="c8">${carte(
+    'Les faits',
+    faits.length
+      ? h`<ul class="simple">${faits.slice(0, 80).map((f) => h`<li><time>${date(f.date, 'courte')}</time><span>${f.texte}</span></li>`)}</ul>`
+      : vide('faClockRotateLeft', 'Aucun grand fait pour l’instant.'),
+    { ic: 'faClockRotateLeft' },
+  )}</div><div class="c4">${carte(
+    'Rivalités',
+    h2.rivalites.length
+      ? h`<ul class="simple">${h2.rivalites.map((r) => h`<li><span>${s.club(r.clubs[0])?.nom} – ${s.club(r.clubs[1])?.nom}</span>${jauge('', Math.round((r.force / 30) * 100), { texte: '', cls: 'courte' })}</li>`)}</ul>`
+      : vide('faBolt', 'Aucune nouvelle rivalité.'),
+    { ic: 'faTrophy' },
+  )}${carte(
+    'Trajectoires des clubs',
+    h2.trajectoires.length
+      ? h`<ul class="simple">${h2.trajectoires.slice(0, 20).map((x) => h`<li><span>${nomClub(s.club(x.id))}</span><b>${x.phase}</b></li>`)}</ul>`
+      : vide('faArrowTrendUp', 'Aucune trajectoire marquante.'),
+    { ic: 'faArrowTrendUp' },
+  )}</div></div>`;
+}
 export function palmares(ctx) {
   const { s, q } = ctx,
     O = [
@@ -99,6 +136,7 @@ export function palmares(ctx) {
       ['records', 'Records'],
       ...(s.musee ? [['musee', 'Musée']] : []),
       ...(s.ballonDor ? [['prix', 'Ballon d’or']] : []),
+      ...(s.chronique ? [['histoire', 'Histoire du monde']] : []),
     ],
     o = ongletActif(ctx, O),
     l = s.palmares.filter((p) => (!q.comp || p.comp === q.comp) && (!q.club || p.clubId === q.club)),
@@ -121,6 +159,7 @@ export function palmares(ctx) {
             )
           : vide('faTrophy', 'Aucun titre dans ce périmètre.')
       }`,
+    histoire: () => histoireDuMonde(s, q),
     musee: () =>
       s.musee.length
         ? h`${s.musee.map(

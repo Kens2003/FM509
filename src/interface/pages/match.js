@@ -2,6 +2,7 @@
  * Jour de match : avant, pendant et après. Le direct est la page match.html, inchangée,
  * affichée dans un cadre. L'interface la lit mais ne modifie jamais la simulation.
  */
+import { appliquerDelta } from '../../tactique/coach.js';
 import { h } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
@@ -97,6 +98,7 @@ function dossier(ctx, id) {
     clubs,
     nous,
     comp: s.competition(m.comp).nom,
+    rivalite: Boolean(s.estRival?.(m.dom, m.ext)),
     tour: m.tour || `${ordinal(m.journee, 're')} journée`,
     quand: `${date(m.date, 'longue')}${m.heure ? `, ${m.heure}` : ''}`,
     lieu: m.neutre ? 'Terrain neutre' : clubs[0].stade ? `${clubs[0].stade.nom}, ${clubs[0].ville}` : null,
@@ -126,7 +128,7 @@ export function jourDeMatch(ctx, id = ctx.id) {
   }
   const camp = (x, i) =>
     h`<div class="jm-club jm-${i ? 'ext' : 'dom'}">${blason(x, x.drapeau ? 132 : 128)}<h2>${nomDe(x)}</h2>${d.m && forme(s.forme(x.id))}</div>`;
-  const corps = h`<section class="jour-match"><svg class="jm-courbe" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true"><path d="M0 210Q600 380 1200 150V360H0Z" fill="var(--orange)"/><path d="M0 188Q600 358 1200 128" fill="none" stroke="var(--orange)" stroke-width="2"/></svg><p class="jm-comp">${icone('faTrophy')}${d.comp} · ${d.tour}${d.m && statutMatch(d.m)}</p><div class="jm-duel">${camp(d.clubs[0], 0)}<span class="jm-contre" aria-hidden="true">–</span>${camp(d.clubs[1], 1)}</div><p class="jm-infos">${[d.quand, d.lieu].filter(Boolean).map((x) => h`<span>${x}</span>`)}</p><footer>${d.m ? h`${bouton('Voir la composition', { action: 'voirCompo', icone: 'faShirt' })}${bouton('Préparer le match', { href: lien(`tactique?match=${id}`), icone: 'faChessBoard' })}` : ''}${bouton('Entrer sur le terrain', { href: lienDe(d, 'direct'), genre: 'fort grand', icone: 'faPlay', raison })}${d.m ? bouton('Résultat rapide', { action: 'simuler', icone: 'faForwardFast', genre: 'discret', raison }) : ''}</footer></section>${d.m ? avantMatch(ctx, d, c) : ''}`;
+  const corps = h`<section class="jour-match"><svg class="jm-courbe" viewBox="0 0 1200 360" preserveAspectRatio="none" aria-hidden="true"><path d="M0 210Q600 380 1200 150V360H0Z" fill="var(--orange)"/><path d="M0 188Q600 358 1200 128" fill="none" stroke="var(--orange)" stroke-width="2"/></svg><p class="jm-comp">${icone('faTrophy')}${d.comp} · ${d.tour}${d.m && statutMatch(d.m)}${d.rivalite && puce('Rivalité', 'alerte')}</p><div class="jm-duel">${camp(d.clubs[0], 0)}<span class="jm-contre" aria-hidden="true">–</span>${camp(d.clubs[1], 1)}</div><p class="jm-infos">${[d.quand, d.lieu].filter(Boolean).map((x) => h`<span>${x}</span>`)}</p><footer>${d.m ? h`${bouton('Voir la composition', { action: 'voirCompo', icone: 'faShirt' })}${bouton('Préparer le match', { href: lien(`tactique?match=${id}`), icone: 'faChessBoard' })}` : ''}${bouton('Entrer sur le terrain', { href: lienDe(d, 'direct'), genre: 'fort grand', icone: 'faPlay', raison })}${d.m ? bouton('Résultat rapide', { action: 'simuler', icone: 'faForwardFast', genre: 'discret', raison }) : ''}</footer></section>${d.m ? avantMatch(ctx, d, c) : ''}`;
   return {
     titre: `${d.clubs[0].court} – ${d.clubs[1].court}`,
     plein: !s,
@@ -138,10 +140,41 @@ export function jourDeMatch(ctx, id = ctx.id) {
         await ctx.agir(...(s.planMatch?.matchId === id ? ['planMatch', { matchId: id, compo: n }] : ['compo', n]));
         ctx.redessiner();
       },
+      suggestion: async (b) => {
+        const x = s.rapportAdverse(d.clubs[1 - d.nous].id).suggestions.find((y) => y.id === b.dataset.id);
+        if (!x) return;
+        if (avantSuggestion?.matchId !== id) avantSuggestion = { matchId: id, plan: s.planMatch };
+        await ctx.agir('planMatch', {
+          matchId: id,
+          compo: { ...structuredClone(c), consignes: appliquerDelta(c.consignes, x.delta) },
+        });
+        ctx.avis('Consigne appliquée pour ce match');
+        ctx.redessiner();
+      },
+      annulerSuggestion: async () => {
+        if (avantSuggestion?.matchId !== id) return;
+        await ctx.agir('planMatch', avantSuggestion.plan);
+        avantSuggestion = null;
+        ctx.redessiner();
+      },
       voirCompo: () => document.querySelector('#composition')?.scrollIntoView({ behavior: 'smooth' }),
       simuler: () => resultatRapide(ctx, d, id),
     },
   };
+}
+/** Le plan d'avant la dernière suggestion appliquée, pour pouvoir revenir en arrière. */
+let avantSuggestion = null;
+/** Rapport de l'analyste : faits, tendances, inconnues et réglages proposés. */
+function analyste(s, d, adv) {
+  if (!s.rapportAdverse || d.nous < 0) return '';
+  const r = s.rapportAdverse(adv.id),
+    liste = (titre, l) =>
+      l.length ? h`<h3>${titre}</h3><ul class="simple">${l.map((x) => h`<li>${x}</li>`)}</ul>` : '';
+  return carte(
+    'Rapport de l’analyste',
+    h`${liste('Faits', r.faits)}${liste('Tendances', r.tendances)}${liste('Inconnu', r.inconnues)}${r.suggestions.length ? h`<div class="rang">${r.suggestions.map((x) => bouton(x.texte, { action: 'suggestion', id: x.id, genre: 'petit' }))}${avantSuggestion?.matchId === d.id ? bouton('Annuler', { action: 'annulerSuggestion', genre: 'petit discret', icone: 'faRotateLeft' }) : ''}</div>` : ''}`,
+    { ic: 'faMagnifyingGlass', sous: `Fiabilité ${r.fiabilite}` },
+  );
 }
 function avantMatch(ctx, d, c) {
   const { s } = ctx,
@@ -165,7 +198,7 @@ function avantMatch(ctx, d, c) {
     )}</ul></div></div>${avis.length > 0 && h`<p class="alerte">${icone('faTriangleExclamation')}${pluriel(avis.length, 'joueur')} hors poste habituel. Le match peut se jouer.</p>`}<p class="doux">Avec le ballon : ${styleAttaque(c.consignes).nom}. Sans le ballon : ${styleDefense(c.consignes).nom}.</p><div class="rang">${c.xi.includes(null) ? bouton('Composition rapide', { action: 'composer', icone: 'faWandMagicSparkles' }) : ''}${bouton('Modifier la tactique', { href: lien(`tactique?match=${d.id}`), icone: 'faChessBoard' })}${bouton('Confirmer la composition', { href: lienDe(d, 'direct'), genre: 'fort', icone: 'faCheck', raison: d.m.date !== s.date ? `Le coup d’envoi est prévu le ${date(d.m.date)}.` : c.xi.includes(null) ? 'Une place reste vide.' : controler(c, de, indisponible).erreurs[0] })}</div>`,
     { ic: 'faShirt', sous: c.formation },
   )}</div>
-  <div class="c4">${carte('L’adversaire', h`<div class="adversaire">${ecusson(adv, 54)}<div><b>${nomDe(adv)}</b><p>${cl?.mj ? `${ordinal(cl.place, 'er')}, ${pluriel(cl.pts, 'point')}` : s.competition(adv.comp)?.nom}</p>${forme(s.forme(adv.id))}</div></div><h3>Joueurs clés</h3>${cles.length ? h`<ul class="simple">${cles.map((x) => h`<li>${maillot(adv.tenue, x.j.numero, { taille: 26 })}${lienJoueur(x.j)}<small>${x.j.poste}</small><small>${faitDeLaSaison(x)}</small></li>`)}</ul>` : h`<p class="doux">Personne ne s’est encore signalé.</p>`}<h3>Formation habituelle</h3><p>${f || ABSENT}</p>${a && b && h`<h3>Par match</h3>${duel('Buts marqués', a.bp / a.mj, b.bp / b.mj, { dec: 1 })}${duel('Buts encaissés', a.bc / a.mj, b.bc / b.mj, { dec: 1 })}${duel('Tirs', a.tirs / a.mj, b.tirs / b.mj, { dec: 1 })}`}`, { ic: 'faBinoculars' })}</div></div>`;
+  <div class="c4">${carte('L’adversaire', h`<div class="adversaire">${ecusson(adv, 54)}<div><b>${nomDe(adv)}</b><p>${cl?.mj ? `${ordinal(cl.place, 'er')}, ${pluriel(cl.pts, 'point')}` : s.competition(adv.comp)?.nom}</p>${forme(s.forme(adv.id))}</div></div><h3>Joueurs clés</h3>${cles.length ? h`<ul class="simple">${cles.map((x) => h`<li>${maillot(adv.tenue, x.j.numero, { taille: 26 })}${lienJoueur(x.j)}<small>${x.j.poste}</small><small>${faitDeLaSaison(x)}</small></li>`)}</ul>` : h`<p class="doux">Personne ne s’est encore signalé.</p>`}<h3>Formation habituelle</h3><p>${f || ABSENT}</p>${a && b && h`<h3>Par match</h3>${duel('Buts marqués', a.bp / a.mj, b.bp / b.mj, { dec: 1 })}${duel('Buts encaissés', a.bc / a.mj, b.bc / b.mj, { dec: 1 })}${duel('Tirs', a.tirs / a.mj, b.tirs / b.mj, { dec: 1 })}`}`, { ic: 'faBinoculars' })}${analyste(s, d, adv)}</div></div>`;
 }
 
 /* ---------- Pendant ---------- */

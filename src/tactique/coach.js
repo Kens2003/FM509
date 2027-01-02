@@ -110,7 +110,9 @@ export function preparer(coach, effectif, { adverse = null, importance = 0.6, cl
       POIDS_CHOIX.opposition * opposition * 1.6 +
       POIDS_CHOIX.familiarite * familiarite(j, poste) +
       POIDS_CHOIX.forme * (j.forme ?? 60) +
-      POIDS_CHOIX.rotation * rotation +
+      POIDS_CHOIX.rotation * rotation -
+      /* un joueur en reprise limitée ne débute que faute d'autre solution */
+      (j.limite ? 500 : 0) +
       (j.priorite ?? 0) +
       alea.get(j.id)
     );
@@ -313,6 +315,8 @@ export function relire(coach, s, cle = []) {
     options = [];
   if (s.derniere !== undefined && s.derniere !== null && s.minute - s.derniere < REPOS_DECISION)
     return { type: 'conserver', motif: 'Le dernier changement est trop récent.' };
+  /* un match plié en fin de partie ne se bouleverse plus */
+  if (Math.abs(s.ecart) >= 3 && s.minute >= 80) return { type: 'conserver', motif: 'Le match est joué.' };
   const ajouter = (type, gain, motif, plus = {}) => options.push({ type, gain: gain + R() * 0.8, motif, ...plus });
   const tard = borner((s.minute - 50) / 40, 0, 1);
   if (s.hommes < 11 && s.formation !== '4-4-1-1')
@@ -413,7 +417,8 @@ export const REMPLACEMENTS = { max: 5, fenetres: 3, banc: 12, prolongation: { ma
 export function remplacements(coach, { terrain, banc, minute, ecart, reste, cle = [], forces = false }) {
   if (!reste || (!forces && minute < 45)) return [];
   const R = generateur(coach.id, ...cle, minute, 'changements'),
-    libres = [...banc],
+    /* une reprise limitée interdit d'entrer trop tôt */
+    libres = banc.filter((b) => !b.limite || 90 - minute <= b.limite + 5),
     r = [];
   const envie = (x) =>
     (100 - x.energie) * 0.9 +
