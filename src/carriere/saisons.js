@@ -11,11 +11,12 @@ import { estimerPotentiel } from '../donnees/services/calculPotentiel.js';
 import { postesJouables } from '../donnees/configuration/postesProches.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { progression, travailNeuf } from './entrainement.js';
+import * as demographie from './demographie.js';
 import * as europe from './europe.js';
 import * as formation from './formation.js';
 import * as habitudes from './habitudes.js';
 import { effet } from './personnel.js';
-import { EXTERNES, inventer, noter, reserve } from '../competitions/externes.js';
+import { EXTERNES, noter, reserve } from '../competitions/externes.js';
 import { creerBarrage, creerEpreuves } from '../competitions/epreuves.js';
 import { COUPES, EUROPE, PARTICIPANTS_2026 } from '../competitions/formats.js';
 import { classerPhase } from '../competitions/tirage.js';
@@ -26,6 +27,7 @@ import * as chronique from './chronique.js';
 import * as clauses from './clauses.js';
 import * as J from './joueurs.js';
 import { statutPour } from './marche.js';
+import * as staffClubs from './staffClubs.js';
 import { nouvelExercice, rejoindreDivision } from './finances.js';
 import { bilanEntraineurs, sortirDuJeu } from './banc.js';
 import { figer } from './manager/eligibilite.js';
@@ -371,7 +373,8 @@ export function changerDeSaison(m) {
     coupes = Object.fromEntries(COUPES.map((c) => [c.pays + (c.secondaire ? '2' : ''), m.epreuves[c.id].vainqueur])),
     finals = Object.fromEntries(Object.keys(m.divisions).map((l) => [l, classementDe(m, l).map((x) => x.clubId)])),
     /* jugé avant les limogeages de fin de saison */
-    coachs = coachDeLaSaison(m, finals),
+    tousCoachs = coachDeLaSaison(m, finals, 12),
+    coachs = tousCoachs.slice(0, 5),
     coachsLigues = coachsDesChampionnats(m, finals);
   chronique.finDeSaison(m, finals, mv, (l) => classementDe(m, l));
   bilanEntraineurs(m, finals);
@@ -379,7 +382,7 @@ export function changerDeSaison(m) {
   archive.mouvements = mv;
   m.archives.push(archive);
   const edition = ballonOr.cloturer(m, { montent: mv.montent });
-  if (edition) Object.assign(edition, { coachs, coachsLigues });
+  if (edition) Object.assign(edition, { coachs, coachsLigues, ...(m.sel ? { coachsCandidats: tousCoachs } : {}) });
   vie.finSaison(m, archive);
   for (const [ligue, l] of Object.entries(finals))
     if (m.base.championnats.get(ligue).niveau === 1) for (const c of clauses.titre(m, l[0])) vie.clausePayee(m, c);
@@ -398,6 +401,7 @@ export function changerDeSaison(m) {
     ];
   }
   m.annee++;
+  const actifs = demographie.compter(m);
   evoluer(m);
   const nouveaux = [];
   for (const [ligue, l] of Object.entries(m.divisions))
@@ -410,10 +414,12 @@ export function changerDeSaison(m) {
     }
   const dedans = new Set(Object.values(m.divisions).flat());
   for (const c of m.clubs.values()) if (!dedans.has(c.id) && c.ligue) Object.assign(c, { ligue: null, division: 3 });
-  releve(m);
+  demographie.relever(m, (c, poste, R) => appelerJeune(m, c, poste, R));
   europe.renouveler(m);
   m.reindexer();
   formation.ete(m);
+  demographie.bilan(m, actifs);
+  staffClubs.ete(m);
   for (const c of nouveaux) rejoindreDivision(c.fin, m.masse(c.id));
   for (const c of m.clubs.values()) m.mesurer(c.id);
   figer(m);
@@ -451,6 +457,24 @@ function primes(m) {
     nouvelExercice(c.fin, m.masse(c.id), titre.length * 300_000_000, m.date);
   }
 }
+function arreter(m, j) {
+  if (j.clubId === m.moi) vie.retraite(m, j);
+  const de = j.clubId;
+  j.retraite = m.date;
+  negociations.fermerPour(m, j.id);
+  m.liberer(j);
+  if (de) m.consigner({ joueurId: j.id, de, vers: null, type: 'Retraite', montant: 0 });
+}
+/** L'été : les joueurs qui avaient décidé d'arrêter pendant une phase finale raccrochent à leur retour. */
+export function terminerCarrieres(m) {
+  if (!m.sel || !/-0[78]-/.test(m.date)) return;
+  for (const j of m.joueurs.values())
+    if (j.finit && !j.appel && !j.retraite) {
+      delete j.finit;
+      arreter(m, j);
+      m.desordre = true;
+    }
+}
 /** Un an de plus : progression selon le temps de jeu, retraites, compteurs remis à zéro. */
 function evoluer(m) {
   for (const j of [...m.joueurs.values()]) {
@@ -459,12 +483,9 @@ function evoluer(m) {
       fini = J.vieillir(j, m.date, part, m.graine, progression(m, j));
     habitudes.saison(m, j, part);
     if (!j.fictif && (fini || renonce(m, j))) {
-      if (j.clubId === m.moi) vie.retraite(m, j);
-      const de = j.clubId;
-      j.retraite = m.date;
-      negociations.fermerPour(m, j.id);
-      m.liberer(j);
-      if (de) m.consigner({ joueurId: j.id, de, vers: null, type: 'Retraite', montant: 0 });
+      /* il dispute d'abord la phase finale en cours avec son pays */
+      if (j.appel) j.finit = true;
+      else arreter(m, j);
     }
     Object.assign(j, { minutes: 0, matchsEquipe: 0, jaunes: {}, suspensions: {}, comps: [], charges: [], forme: 60 });
     j.cond = 92;
@@ -473,30 +494,6 @@ function evoluer(m) {
   m.reindexer();
   for (const j of m.joueurs.values())
     if (j.clubId && j.contrat && j.clubId !== m.moi) j.contrat.statut = statutPour(m, j, j.clubId);
-}
-const PROMOTION = 'GK CB CB LB RB DM CM CM AM LW RW ST ST'.split(' ');
-/** Nouveaux jeunes, et garantie d'un effectif suffisant pour jouer. */
-/** Taille d'effectif au-delà de laquelle le centre ne fait plus monter personne d'office. */
-const PLEIN = 34;
-function releve(m) {
-  for (const c of m.clubs.values()) {
-    if (!c.ligue) continue;
-    const R = generateur(m.graine, c.id, m.annee, 'releve'),
-      l = m.effectif(c.id),
-      besoin = [];
-    const compte = (p) => l.filter((j) => j.poste === p).length;
-    for (let k = compte('GK'); k < 2; k++) besoin.push('GK');
-    /* un effectif déjà plein ne reçoit aucun jeune de plus */
-    const plein = l.length >= PLEIN;
-    for (let k = l.length + besoin.length; k < 22; k++) besoin.push(PROMOTION[Math.floor(R() * PROMOTION.length)]);
-    /* le club dirigé a son centre : ses jeunes montent quand le manager ou le groupe en a besoin */
-    const n = Math.max(
-      besoin.length,
-      c.id === m.formation?.clubId || plein ? 0 : 1 + (R() < (c.jeunes ?? 50) / 100 ? 1 : 0),
-    );
-    for (let k = 0; k < n; k++) appelerJeune(m, c, besoin[k] ?? PROMOTION[Math.floor(R() * PROMOTION.length)], R);
-    m.mesurer(c.id);
-  }
 }
 /** Un joueur de plus dans un groupe trop court : un pensionnaire du centre s'il y en a un, sinon un nouveau venu. */
 export function appelerJeune(m, c, poste, R) {
@@ -516,7 +513,7 @@ const attrait = (m, c) => (c.id === m.moi && m.carriere ? Math.max(0, (lire(m, '
 export function formerJeune(m, c, poste, R, { centre = false } = {}) {
   const id = `P${PREMIER_JEUNE + m.compteur++}`,
     pris = new Set([...m.effectif(c.id), ...m.jeunesDe(c.id)].map((j) => j.nom)),
-    { nomUsuel, nom, nationalite } = inventer(R, c.pays, pris, 0.15),
+    { nomUsuel, nom, nationalite } = demographie.origine(m, c, R, pris),
     age = (centre ? 15 : 17) + Math.floor(R() * 3),
     taille = Math.round((poste === 'GK' || poste === 'CB' ? 187 : 178) + (R() - 0.5) * 12),
     moy = Math.max(
@@ -564,6 +561,7 @@ export function formerJeune(m, c, poste, R, { centre = false } = {}) {
     ...J.etatNeuf(R),
   };
   m.joueurs.set(id, j);
+  if (m.population) m.population.nes++;
   m.desordre = true;
   if (!m.postes.has(poste)) m.postes.set(poste, []);
   m.postes.get(poste).push(j);

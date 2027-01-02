@@ -50,10 +50,49 @@ const cours = (s, j) => {
     ? h`<small class="${x.saison > 0 ? 'ton-bon' : 'ton-mauvais'}" title="Ce mois-ci : ${x.raison}">${x.saison > 0 ? '+' : '−'}${nombre(Math.abs(x.saison), 1)} %</small>`
     : '';
 };
+/** Sa carrière avec son pays : sélections, buts, rassemblement en cours. */
+const carteSelection = (s, id) => {
+  const x = s.international?.joueur(id);
+  return x
+    ? carte(
+        'En sélection',
+        fiche([
+          ['Pays', nomClub(x.nation)],
+          ['Sélections', x.selections],
+          ['Buts', x.buts],
+          x.passes ? ['Passes décisives', x.passes] : null,
+          x.appel ? ['Rassemblement', `${x.appel.objet}, retour le ${date(x.appel.retour)}`] : null,
+          x.retraite ? ['Retraite internationale', date(x.retraite)] : null,
+        ]),
+        { ic: 'faFlag' },
+      )
+    : '';
+};
+/** Un international d'un championnat que le jeu ne simule pas : ce que l'on sait de lui, et rien d'autre. */
+function joueurExterieur(ctx, j) {
+  const { s } = ctx;
+  return {
+    titre: j.nom,
+    fil: [['Sélections', 'selections']],
+    corps: h`<div class="grille"><div class="c5">${carte(
+      'Présentation',
+      fiche([
+        ['Nationalité', drapeau(j.nationalite)],
+        ['Club', j.clubNom ?? 'Hors des championnats du jeu'],
+        ['Poste', j.poste],
+        ['Âge', `${j.age} ans`],
+        ['MOY', j.moy],
+        ['Blessure', j.blessure ? `Jusqu’au ${date(j.blessure.fin)}` : null],
+      ]),
+      { ic: 'faIdCard' },
+    )}</div><div class="c7">${carteSelection(s, j.id)}</div></div>`,
+  };
+}
 export function joueur(ctx) {
   const { s } = ctx,
     j = s.joueur(ctx.id);
   if (!j) return null;
+  if (j.exterieur) return joueurExterieur(ctx, j);
   const c = s.club(j.clubId),
     mien = j.clubId === s.clubId && s.clubId !== null,
     o = ongletActif(ctx, ONGLETS),

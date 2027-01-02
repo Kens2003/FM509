@@ -105,6 +105,7 @@ export function parler(m, choix) {
 
 /* ---------- La pause ---------- */
 export const refusPause = (m, mois) =>
+  (m.sel?.poste ? 'Vous dirigez une sélection.' : null) ??
   sansClub(m) ??
   (m.carriere.pause
     ? 'Vous êtes déjà en pause.'

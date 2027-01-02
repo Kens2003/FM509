@@ -37,13 +37,14 @@ export const affiche = (s, m, { actions, cls = '' } = {}) => {
   const c = s.competition(m.comp),
     n = ecartJours(s.date, m.date),
     camp = (id) =>
-      h`<div class="affiche-club"><a href="${lien('club/' + id)}" tabindex="-1" aria-hidden="true">${ecusson(s.club(id), 92)}</a><a class="affiche-nom" href="${lien('club/' + id)}">${s.club(id).nom}</a>${forme(s.forme(id))}</div>`;
+      h`<div class="affiche-club"><a href="${lien((s.club(id).nation ? 'selections/' : 'club/') + id)}" tabindex="-1" aria-hidden="true">${ecusson(s.club(id), 92)}</a><a class="affiche-nom" href="${lien((s.club(id).nation ? 'selections/' : 'club/') + id)}">${s.club(id).nom}</a>${forme(s.forme(id))}</div>`;
   return h`<section class="affiche ${cls}" aria-label="Rencontre"><svg class="affiche-courbe" viewBox="0 0 800 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 250Q400 150 800 232V300H0Z"/></svg><header><span>${icone('faTrophy')}<a href="${lien('competition/' + m.comp)}">${c?.nom}</a> · ${m.tour || `${ordinal(m.journee, 're')} journée`}</span>${statutMatch(m)}</header><div class="affiche-duel">${camp(m.dom)}<div class="affiche-centre"><b>${m.heure || 'À fixer'}</b><span>${n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : date(m.date, 'jour')}</span><small>${m.neutre ? 'Terrain neutre' : [s.club(m.dom).stade?.nom, s.club(m.dom).ville].filter(Boolean).join(', ')}</small></div>${camp(m.ext)}</div>${actions && h`<footer>${actions}</footer>`}</section>`;
 };
 
 export function quartier(ctx) {
   const { s } = ctx,
     c = s.monClub;
+  if (s.selection) return avecSelection(ctx);
   if (!c) return sansClub(ctx);
   const comp = s.competitionsDe(c.id).find((x) => x.type === 'championnat'),
     cl = comp && s.classement(comp.id),
@@ -172,6 +173,48 @@ const discussions = (s) => {
     h`<ul class="rappel-dossiers">${l.map((d) => h`<li>${icone('faHandshake')}<span><b>${s.club(d.clubId).nom}</b> ${d.nomEtape.toLowerCase()}, ${d.etape === 'reflexion' ? 'réponse' : 'avant'} le ${date(d.echeance)}</span>${bouton('Ouvrir', { href: lien('emplois/' + d.id), genre: 'petit fort' })}</li>`)}</ul>`
   );
 };
+/** Quartier général d'un sélectionneur : prochain match, rassemblement, nouvelles. */
+function avecSelection(ctx) {
+  const { s } = ctx,
+    p = s.selection,
+    n = p.nation,
+    [m, ...suite] = s.prochains(n.id, 5),
+    r = p.rassemblement;
+  return {
+    titre: 'Quartier général',
+    entete: h`<header class="bandeau-club" style="--club:${n.tenue.principale}">${trace()}${ecusson(n, 72)}<div><h1 tabindex="-1">${n.nom}</h1><p>${s.manager.nom} · ${ordinal(p.rang, 'er')} au classement mondial</p></div><dl><div><dt>Confiance</dt><dd class="petit">${p.confiance}</dd></div><div><dt>Bilan</dt><dd class="petit">${p.bilan.join(' – ')}</dd></div></dl></header>`,
+    corps: h`<div class="grille"><div class="c8">${
+      m
+        ? affiche(s, m, {
+            actions: bouton(m.date === s.date ? 'Jouer' : 'Préparer', {
+              href: lien(`match/${m.id}`),
+              icone: m.date === s.date ? 'faFutbol' : 'faChessBoard',
+              genre: 'fort',
+            }),
+          })
+        : carte(null, vide('faCalendarCheck', 'Aucun match à venir.'))
+    }${suite.length ? carte('Ensuite', h`<div class="liste-matchs">${suite.map((x) => ligneMatch(s, x))}</div>`, { ic: 'faCalendarDays', action: lienCarte('Calendrier', lien('calendrier')) }) : ''}</div><div class="c4">${
+      r
+        ? carte(
+            r.objet,
+            h`<p>${p.liste ? puce('Liste envoyée', 'bon', 'faCheck') : puce(`Liste avant le ${date(r.limite)}`, 'moyen', 'faClipboardList')}</p>${bouton(p.liste ? 'Modifier la liste' : 'Faire la liste', { href: lien('selection?onglet=liste'), genre: 'fort' })}`,
+            { ic: 'faFlag' },
+          )
+        : ''
+    }${
+      s.international.journal().length
+        ? carte(
+            'Actualité des sélections',
+            h`<ul class="simple">${s.international
+              .journal()
+              .slice(0, 6)
+              .map((f) => h`<li><time>${date(f.date, 'courte')}</time><span>${f.texte}</span></li>`)}</ul>`,
+            { ic: 'faEarthEurope', action: lienCarte('Histoire', lien('selections?onglet=histoire')) },
+          )
+        : ''
+    }</div><div class="c12">${matchsDuJour(s)}</div></div>`,
+  };
+}
 function sansClub(ctx) {
   const { s } = ctx;
   return {

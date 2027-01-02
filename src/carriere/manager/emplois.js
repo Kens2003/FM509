@@ -746,7 +746,7 @@ export function jour(m) {
     } else if (d.etape === 'reflexion' && d.echeance <= m.date) trancher(m, d);
     else if (d.echeance < m.date) fermer(m, d, 'perime', PERIME);
   }
-  if (banc.protege(m) || m.carriere.pause) return;
+  if (banc.protege(m) || m.carriere.pause || m.sel?.poste) return;
   if (agent.trouve(m)) apporter(m);
   if (m.moi && m.date.endsWith('-10')) debaucher(m);
 }

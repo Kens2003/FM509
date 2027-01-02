@@ -147,7 +147,12 @@ export const salaireDe = (j, date, ligue) =>
   estimerSalaire({ niveau: j.moy, age: ageDe(j, date), championnatId: ligue }) * SEMAINES;
 
 export const disponible = (j, comp = null) =>
-  !j.retraite && !j.blessure && !j.transit && !(comp && (j.suspensions[comp] ?? 0) > 0) && j.clubId !== null;
+  !j.retraite &&
+  !j.blessure &&
+  !j.transit &&
+  !j.appel &&
+  !(comp && (j.suspensions[comp] ?? 0) > 0) &&
+  j.clubId !== null;
 
 /* ---------- Charge, fatigue et blessures ---------- */
 /** Minutes jouées sur les `n` derniers jours, date exclue. */
@@ -282,6 +287,9 @@ const FIXES = [
   'fictif',
 ];
 const MOBILES = [
+  /* rassemblement en cours avec une sélection, et retraite décidée pendant une phase finale */
+  'appel',
+  'finit',
   'clubId',
   'proprietaireId',
   'pret',

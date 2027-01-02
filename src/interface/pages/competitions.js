@@ -40,6 +40,9 @@ export function competitions(ctx) {
     ouvert = q.pays || mien || s.pays[0].id;
   return {
     titre: 'Compétitions',
+    actionsTete: s.international
+      ? bouton('Sélections', { href: lien('selections?onglet=competitions'), icone: 'faFlagCheckered' })
+      : '',
     corps: h`<div class="grille-pays" role="group" aria-label="Pays">${s.pays.map((p) => {
       const n = s.competitions.filter((c) => c.pays === p.id).length;
       return h`<button type="button" class="choix-carte" data-a="pays" data-id="${p.id}" aria-pressed="${p.id === ouvert}">${drapeau(p.id, 48)}<b>${p.nom}</b><small>${pluriel(n, 'compétition')}</small></button>`;
@@ -119,6 +122,8 @@ export function competition(ctx) {
   const { s, q } = ctx,
     c = s.competition(ctx.id);
   if (!c) return null;
+  if (c.international)
+    return (ctx.remplacer(c.id.startsWith('AM-') ? 'selections' : `selections/${c.id}`), { titre: c.nom, corps: '' });
   const coupe = c.type === 'coupe',
     europe = c.type === 'europe',
     O = [

@@ -4,11 +4,12 @@ import { icone } from '../noyau/icones.js';
 import * as sauvegardes from '../noyau/sauvegardes.js';
 import { ecrituresFinies } from '../noyau/stockage.js';
 import { ouvrirCarriere, fermerCarriere, carriereOuverte } from '../noyau/session.js';
-import { BASE } from '../sources/base.js';
+import { BASE, nationsADiriger } from '../sources/base.js';
+import { nation } from '../sources/selections.js';
 import { avatar, drapeau, ecusson, maillot, NATIONS, nomPays } from '../composants/dessins.js';
 import { bouton, vide, fiche, puce, choix, recherche } from '../composants/elements.js';
 import { estimation } from '../composants/patrimoine.js';
-import { argent, cle, date, instant, duree, nombre, pluriel } from '../noyau/format.js';
+import { argent, cle, date, instant, duree, nombre, ordinal, pluriel } from '../noyau/format.js';
 import { calculerAge } from '../../donnees/services/calculAge.js';
 import { cadre } from './entree.js';
 import { codePays } from '../sources/raccordement.js';
@@ -17,6 +18,7 @@ import * as K from '../../carriere/manager/reglages.js';
 import { DEBOUCHES } from '../../carriere/manager/eligibilite.js';
 import * as patrimoine from '../../carriere/manager/patrimoine.js';
 import { FORMATIONS } from '../../tactique/formations.js';
+import * as poste from '../../selections/reglages.js';
 
 const ICONES = {
   ...{ legende: 'faStar', joueur: 'faShirt', confirme: 'faMedal' },
@@ -58,6 +60,8 @@ const neuf = () => ({
   pays: null,
   clubId: null,
   sansClub: false,
+  /* une sélection à diriger dès le premier jour : null, '' tant qu'elle n'est pas choisie, ou son code */
+  nation: null,
   essai: false,
   /* null : la suggestion du profil. Sinon, le choix du joueur : { id, texte }, gardé même s'il change de profil. */
   argent: null,
@@ -75,7 +79,7 @@ export const sommeDe = (b) =>
 const estimerDepart = (b, montant, date) =>
   patrimoine.estimer(date, {
     ...{ solde: montant * 100, train: b.train, diplome: b.manager.diplome },
-    ...{ origine: b.manager.profil, enPoste: Boolean(b.clubId) },
+    ...{ origine: b.manager.profil, enPoste: Boolean(b.clubId || b.nation) },
   });
 const brouillons = { reel: neuf(), apercu: neuf() };
 
@@ -119,12 +123,18 @@ function consequences(b) {
   ];
 }
 
+/** Sélections que son diplôme permet de diriger, de la mieux classée à la dernière. */
+const nationsOuvertes = (base, b) =>
+  (base.nations ?? []).filter(
+    (n) => poste.ORDRE.indexOf(b.manager.diplome) >= poste.ORDRE.indexOf(poste.diplomeRequis(n.rang)),
+  );
 export function nouvelle(ctx) {
   const demo = Boolean(ctx.s),
     base = demo ? ctx.s : BASE,
     b = brouillons[demo ? 'apercu' : 'reel'],
     i = ETAPES.findIndex(([e]) => e === b.etape),
     club = base.clubs.find((c) => c.id === b.clubId) || null,
+    pays = (b.nation && base.nations?.find((n) => n.id === b.nation)) || null,
     err = b.essai ? sauvegardes.erreursManager(b.manager) : {};
   const aller = (e) => {
     b.etape = e;
@@ -141,7 +151,9 @@ export function nouvelle(ctx) {
       [
         ['Profil', PROFILS[m.profil][0]],
         ['Renommée mondiale', PROFILS[m.profil][3]],
-        ['Club', club ? h`<span class="nom-club">${ecusson(club, 22)}${club.nom}</span>` : 'Sans club'],
+        pays
+          ? ['Sélection', h`<span class="nom-club">${ecusson(pays, 22)}${pays.nom}</span>`]
+          : ['Club', club ? h`<span class="nom-club">${ecusson(club, 22)}${club.nom}</span>` : 'Sans club'],
         ['Début', date(sauvegardes.DEBUT.date)],
       ],
     )}<h4>Ce que cela change</h4>${fiche(consequences(b))}</aside>`;
@@ -165,6 +177,9 @@ export function nouvelle(ctx) {
               'Commencer sans club',
               'Sans salaire. Vous candidatez, passez des entretiens et négociez votre premier contrat.',
             ],
+            ...(!demo
+              ? [['selection', 'faFlag', 'Une sélection nationale', 'Selon votre diplôme, parmi 211 nations.']]
+              : []),
           ].map(
             ([a, ic, n, t]) =>
               h`<button type="button" class="choix-carte depart" data-a="${a}">${icone(ic)}<span><b>${n}</b><small>${t}</small></span></button>`,
@@ -218,7 +233,7 @@ export function nouvelle(ctx) {
         <fieldset><legend>Parcours</legend><div class="profils">${Object.entries(PROFILS).map(
           ([k, [n, d, ic]]) =>
             h`<label class="profil"><input type="radio" name="profil" value="${k}" data-a-change="saisir"${m.profil === k ? brut(' checked') : ''} /><span>${icone(ic)}<b>${n}</b><small>${d}</small></span></label>`,
-        )}</div><div class="champs">${liste('diplome', 'Diplôme d’entraîneur', [['aucun', 'Aucun'], ...noms(K.DIPLOMES)])}</div></fieldset>
+        )}</div><div class="champs">${liste('diplome', 'Diplôme d’entraîneur', [['aucun', 'Aucun'], ...noms(K.DIPLOMES)])}${b.nation !== null ? liste('nation', 'Sélection à diriger', [['', 'À choisir'], ...nationsOuvertes(base, b).map((n) => [n.id, `${n.nom} (${n.rang})`])], b.nation) : ''}</div></fieldset>
         <fieldset><legend>Langues</legend><div class="champs langues">${noms(K.LANGUES).map(([k, n]) =>
           liste(
             `langue:${k}`,
@@ -264,17 +279,17 @@ export function nouvelle(ctx) {
           ? h`<p class="doux">Indiquez d’abord un montant valable.</p>`
           : estimation(estimerDepart(b, montant, sauvegardes.DEBUT.date), {
               solde: montant * 100,
-              revenu: club ? 'sans compter votre salaire' : 'sans aucun revenu',
+              revenu: club || pays ? 'sans compter votre salaire' : 'sans aucun revenu',
               creation: true,
             })
       }</div></aside></div>`;
     },
     resume: () =>
-      h`<div class="deux-colonnes"><section class="carte"><div class="carte-corps">${club ? h`<div class="resume-club">${ecusson(club, 84)}<div><h3>${club.nom}</h3><p class="doux">${[club.ville, nomPays(club.pays)].filter(Boolean).join(', ')}</p></div>${maillot(club.tenue, 10, { taille: 84 })}</div>` : vide('faPersonWalking', 'Vous commencez sans club.', null, 'Votre carrière débute au lancement de la saison 2026-2027.')}${fiche(
+      h`<div class="deux-colonnes"><section class="carte"><div class="carte-corps">${club ? h`<div class="resume-club">${ecusson(club, 84)}<div><h3>${club.nom}</h3><p class="doux">${[club.ville, nomPays(club.pays)].filter(Boolean).join(', ')}</p></div>${maillot(club.tenue, 10, { taille: 84 })}</div>` : pays ? h`<div class="resume-club">${ecusson(pays, 84)}<div><h3>${pays.nom}</h3><p class="doux">${ordinal(pays.rang, 'er')} au classement mondial</p></div></div>` : vide('faPersonWalking', 'Vous commencez sans club.', null, 'Votre carrière débute au lancement de la saison 2026-2027.')}${fiche(
         [
           ['Saison', '2026-2027'],
           ['Premier jour', date(sauvegardes.DEBUT.date)],
-          [
+          !pays && [
             'Championnat',
             club ? base.competitions.find((c) => c.type === 'championnat' && c.clubs.includes(club.id))?.nom : 'Aucun',
           ],
@@ -294,6 +309,12 @@ export function nouvelle(ctx) {
   const suite = {
     club: b.clubId ? null : 'Choisissez un club.',
     pays: b.pays ? null : 'Choisissez un pays.',
+    manager:
+      b.nation !== ''
+        ? null
+        : nationsOuvertes(base, b).length
+          ? 'Choisissez une sélection.'
+          : 'Une sélection demande au moins le diplôme B.',
     patrimoine: sommeDe(b).erreur ?? null,
   }[b.etape];
   const assistant = h`<ol class="etapes" aria-label="Étapes">${ETAPES.map(([e, n], k) => h`<li class="${k < i ? 'faite' : ''}"${k === i ? brut(' aria-current="step"') : ''}><i>${k < i ? icone('faCheck') : k + 1}</i><span>${n}</span></li>`)}</ol><section class="etape"><h2 tabindex="-1">${titres[b.etape]}</h2>${corps}</section><footer class="pied-etapes">${i > 0 ? bouton('Retour', { action: 'precedent', icone: 'faArrowLeft' }) : h`<span></span>`}${b.etape === 'resume' ? bouton('Commencer la carrière', { action: 'creer', genre: 'fort', icone: 'faPlay' }) : (b.etape !== 'pays' || base.pays.length > 0) && bouton(b.etape === 'club' && club ? `Continuer avec ${club.nom}` : 'Suivant', { action: 'suivant', genre: 'fort', icone: 'faArrowRight', raison: suite })}</footer>`;
@@ -305,7 +326,7 @@ export function nouvelle(ctx) {
       pays: (x) => {
         /* le club choisi reste valable tant qu'il appartient au pays affiché */
         if (club && club.pays !== x.dataset.id) b.clubId = null;
-        Object.assign(b, { pays: x.dataset.id, sansClub: false });
+        Object.assign(b, { pays: x.dataset.id, sansClub: false, nation: null });
         ctx.redessiner();
       },
       club: (x) => {
@@ -328,12 +349,17 @@ export function nouvelle(ctx) {
             .sort((x, y) => (x.stade?.capacite ?? 1e6) - (y.stade?.capacite ?? 1e6)),
           petits = l.slice(0, Math.max(1, Math.round(l.length / 3))),
           c = petits[Math.floor(Math.random() * petits.length)];
-        Object.assign(b, { sansClub: false, pays: c.pays, clubId: c.id });
+        Object.assign(b, { sansClub: false, pays: c.pays, clubId: c.id, nation: null });
         aller('manager');
         ctx.avis(`${c.nom} vous attend. « Retour » permet d’en choisir un autre.`);
       },
       sansClub: () => {
-        Object.assign(b, { sansClub: true, clubId: null });
+        Object.assign(b, { sansClub: true, clubId: null, nation: null });
+        aller('manager');
+      },
+      selection: async () => {
+        base.nations ??= await nationsADiriger();
+        Object.assign(b, { sansClub: true, clubId: null, nation: '' });
         aller('manager');
       },
       precedent: () => aller(b.etape === 'manager' && b.sansClub ? 'pays' : ETAPES[i - 1][0]),
@@ -350,10 +376,16 @@ export function nouvelle(ctx) {
       },
       saisir: (c) => {
         const m = b.manager;
-        if (['coupe', 'tenue', 'couleur'].includes(c.name)) m.avatar[c.name] = c.value;
+        if (c.name === 'nation') b.nation = c.value;
+        else if (['coupe', 'tenue', 'couleur'].includes(c.name)) m.avatar[c.name] = c.value;
         else if (c.name.startsWith('langue:')) m.langues = { ...m.langues, [c.name.slice(7)]: Number(c.value) };
         else m[c.name] = c.value;
         m.nom = `${m.prenom.trim()} ${m.nomFamille.trim()}`.trim();
+        if (b.nation !== null && ['nation', 'diplome'].includes(c.name)) {
+          if (!nationsOuvertes(base, b).some((n) => n.id === b.nation)) b.nation = '';
+          ctx.redessiner();
+          return document.querySelector(`[name=${c.name}]`)?.focus({ preventScroll: true });
+        }
         const v = document.querySelector('.carte-manager');
         if (v) v.outerHTML = String(apercuManager());
       },
@@ -392,7 +424,8 @@ export function nouvelle(ctx) {
         const s = sauvegardes.creer({
           manager: { ...b.manager, patrimoine: montant, train: b.train },
           clubId: club?.id ?? null,
-          clubNom: club?.nom ?? null,
+          clubNom: club?.nom ?? pays?.nom ?? null,
+          nation: pays?.id ?? null,
         });
         await ouvrirCarriere(s.id);
         brouillons.reel = neuf();
@@ -412,7 +445,7 @@ const telecharger = (nom, texte) => {
 };
 const carteSauvegarde = ({ id, sauvegarde: x, erreur }, ouverte) =>
   x
-    ? h`<article class="carte sauvegarde"><div class="sv-tete">${ecusson(BASE.clubs.find((c) => c.id === x.clubId) || null, 52)}<div><h2>${x.nom}</h2><p>${x.clubNom || 'Sans club'}</p></div>${ouverte === id && puce('Ouverte', 'accent')}</div>${fiche(
+    ? h`<article class="carte sauvegarde"><div class="sv-tete">${ecusson((x.nation ? nation(x.nation) : BASE.clubs.find((c) => c.id === x.clubId)) || null, 52)}<div><h2>${x.nom}</h2><p>${x.clubNom || 'Sans club'}</p></div>${ouverte === id && puce('Ouverte', 'accent')}</div>${fiche(
         [
           ['Manager', x.manager.nom],
           ['Saison', x.saison],
@@ -512,7 +545,7 @@ export const actionsSauvegardes = (ctx) => {
         corps: h`${fiche([
           ['Nom', x.nom],
           ['Manager', x.manager.nom],
-          ['Club', x.clubNom || 'Sans club'],
+          [x.nation ? 'Sélection' : 'Club', x.clubNom || 'Sans club'],
           ['Saison', x.saison],
           ['Date du jeu', date(x.date)],
           ['Dernière sauvegarde', instant(x.sauveLe)],

@@ -2659,3 +2659,79 @@ section[id] {
     grid-column: 1 / -1;
   }
 }
+
+/* ---------- Sélections nationales ---------- */
+.ecusson-nation {
+  display: inline-grid;
+  place-items: center;
+  width: var(--t);
+  max-width: 100%;
+  height: var(--t);
+  flex: none;
+}
+.ecusson-nation svg {
+  width: 100%;
+  height: auto;
+}
+.prix-mondial {
+  margin-bottom: var(--e4);
+}
+.groupes-nations {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: var(--e4);
+}
+.groupes-nations > * {
+  min-width: 0;
+  margin: 0;
+}
+.groupes-nations.tirage {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+}
+.tirage h3 {
+  margin: 0 0 var(--e2);
+  font-size: var(--t-corps);
+}
+.tirage ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tirage li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: var(--r1);
+  background: var(--pale-2);
+}
+.tirage li.tire {
+  background: var(--orange-doux);
+}
+.tirage li span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.liste-barre {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e2) var(--e4);
+  padding: var(--e3) 0;
+  background: var(--pale);
+}
+.liste-barre p {
+  margin: 0;
+}
+.rivaux {
+  gap: var(--e3);
+  margin: 0 0 var(--e3);
+}

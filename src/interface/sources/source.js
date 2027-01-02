@@ -81,6 +81,26 @@ export class Source {
   get monClub() {
     return this.club(this.clubId);
   }
+  /** Équipe que l'on dirige, quelle qu'elle soit. Une sélection la remplace dans la carrière. */
+  get equipeId() {
+    return this.clubId;
+  }
+  get monEquipe() {
+    return this.club(this.equipeId);
+  }
+  /** Lecture des sélections : absente hors d'une carrière. */
+  get international() {
+    return null;
+  }
+  get selection() {
+    return this.nation ?? null;
+  }
+  set selection(x) {
+    this.nation = x;
+  }
+  estNation() {
+    return false;
+  }
   effectif(clubId = this.clubId) {
     return clubId === null ? [] : this.joueurs.filter((j) => j.clubId === clubId && !j.jeune);
   }

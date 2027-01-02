@@ -44,6 +44,7 @@ export function rafraichir(m, j, u) {
       prixListe: euros(j.prixListe ?? null),
       valeur: euros(valeurDe(j, m.date)),
     },
+    appel: j.appel ?? null,
     suspendu: vide(j.suspensions) ? null : { ...j.suspensions },
     contrat: j.contrat && {
       ...{

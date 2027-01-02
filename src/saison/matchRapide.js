@@ -5,6 +5,7 @@
  * situation. Même formule pour tous les clubs, même graine, même match. Aucun accès à la page.
  */
 import { CLES_ATTRIBUTS, replier } from '../donnees/configuration/attributs.js';
+import { ROLE_OFFENSIF } from '../donnees/configuration/references.js';
 import { EffectifIncomplet } from '../donnees/adaptateurs/adaptateurMoteur.js';
 import { qualitePoste } from '../donnees/services/calculNiveau.js';
 import { moyenne } from '../donnees/services/calculMoyenne.js';
@@ -124,15 +125,26 @@ function natureDuBut(x, passeur, R) {
     );
   return [type, origine];
 }
+/**
+ * Un gardien ne marque que dans deux situations : il monte sur un dernier corner quand son équipe perd d'un but, ou il
+ * lobe son homologue d'un dégagement. Le second cas est presque une légende.
+ */
+export const GARDIEN_BUTEUR = { corner: 0.0016, degagement: 0.00003 };
 /** Sommes de référence, celles du 4-2-3-1. */
 const REF_ATTAQUE = 8.8,
   REF_DEFENSE = 12.1;
 const DERRIERE = new Set(['G', 'DD', 'DC', 'DG', 'MDC']);
 const RANG = Object.fromEntries(CLES_ATTRIBUTS.map((c, i) => [c, i]));
 const borner = (v, a, b) => Math.max(a, Math.min(b, v));
+const entre2 = (r, a, b) => a + Math.floor(r() * (b - a + 1));
 const PERIODES = [0, 15, 30, 45, 60, 70, 80, 90],
   PROLONGATION = [90, 105, 120];
 
+/**
+ * Entre deux équipes très inégales, le plus fort lève le pied et l'autre se regroupe : au-delà de 2,2 buts attendus,
+ * chaque point d'écart compte de moins en moins. Un géant contre une nation minuscule gagne par cinq ou six buts, pas dix.
+ */
+export const plafonner = (v) => (v <= 2.2 ? v : 2.2 + 3.6 * (1 - Math.exp((2.2 - v) / 7)));
 /** Joueurs qui manquent derrière le ballon quand ce système attaque : 0 pour cinq, 1 pour quatre, -1 pour six. */
 const exposition = (f) => {
   const [a, b] = FORMATIONS[f].formes[0].split('-').map(Number);
@@ -321,14 +333,14 @@ export function jouerRapide(cle, equipes, regle = {}) {
           /* peu de joueurs derrière le ballon : le contre adverse trouve de l'espace */
           exposition(eux.formation) * (c.verticalite / 50) * 0.015 +
           (finition(c) - finition(o)) / 2600,
-        lambda =
+        brute =
           base[camp] *
           /* un club en plein doute joue un peu sous son niveau, des deux côtés du terrain */
           Math.exp(REGLAGES.ecart * (L[camp].a - t.doute - L[1 - camp].d + eux.doute)) *
           Math.sqrt(L[camp].sa / REF_ATTAQUE) *
           Math.pow(REF_DEFENSE / Math.max(4, L[1 - camp].sd), 0.7) *
-          borner(style, 0.8, 1.25) *
-          duree;
+          borner(style, 0.8, 1.25),
+        lambda = plafonner(brute) * duree;
       attendus[camp] += lambda;
       t.lambda = lambda;
     });
@@ -387,7 +399,8 @@ export function jouerRapide(cle, equipes, regle = {}) {
                 (0.62 * note(y, 'finition') +
                   0.2 * note(y, 'appels') +
                   0.18 * Math.max(note(y, 'tirsLoin'), note(y, 'tete'))) *
-                (y.j.flair ?? 1),
+                (y.j.flair ?? 1) *
+                (ROLE_OFFENSIF[y.j.id]?.but ?? 1),
             ),
           csc =
             !pen && R() < 0.025
@@ -400,7 +413,7 @@ export function jouerRapide(cle, equipes, regle = {}) {
             !pen && !csc && R() < 0.78
               ? tirer(
                   l.filter((y) => y !== x),
-                  (y) => PASSE[y.poste] * note(y, 'vision'),
+                  (y) => PASSE[y.poste] * note(y, 'vision') * (ROLE_OFFENSIF[y.j.id]?.passe ?? 1),
                 )
               : null;
         score[t.camp]++;
@@ -429,6 +442,28 @@ export function jouerRapide(cle, equipes, regle = {}) {
               : null;
         faits.push({ min, type: 'goal', camp: t.camp, x, passeur, avant, pen, genre, origine });
       }
+    /* son propre hasard : tous les autres matchs gardent exactement leur déroulement */
+    for (const t of T) {
+      const g = terrain(t).find((x) => x.poste === 'G'),
+        r = generateur(...cle, 'gardien', b, t.camp),
+        retard = score[1 - t.camp] + (regle.cumul?.[1 - t.camp] ?? 0) - score[t.camp] - (regle.cumul?.[t.camp] ?? 0),
+        monte = (b === 90 || b === 120) && retard === 1,
+        tete = (g?.j.notes[RANG.tete] ?? 30) / 40,
+        min = monte ? b : entre2(r, a + 1, b - 1);
+      if (!g || g.debut >= min || prises.has(min) || score[t.camp] >= 9) continue;
+      const origine =
+        monte && r() < GARDIEN_BUTEUR.corner * tete
+          ? 'corner'
+          : r() < GARDIEN_BUTEUR.degagement * duree
+            ? 'construit'
+            : null;
+      if (!origine) continue;
+      prises.add(min);
+      score[t.camp]++;
+      g.buts++;
+      const genre = origine === 'corner' ? 'tete' : 'loin';
+      faits.push({ min, type: 'goal', camp: t.camp, x: g, passeur: null, avant: null, pen: false, genre, origine });
+    }
     for (const t of T)
       for (const x of terrain(t)) {
         const endurance = x.j.notes[RANG.endurance] ?? 70,

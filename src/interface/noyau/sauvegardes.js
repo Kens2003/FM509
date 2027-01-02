@@ -7,7 +7,7 @@ import { refusMontant } from '../../carriere/manager/patrimoine.js';
 import { stockage } from './stockage.js';
 
 export const FORMAT = 'fm509-carriere';
-export const VERSION = 3;
+export const VERSION = 4;
 export const DEBUT = { saison: '2026-2027', date: '2026-07-01' };
 /** MIGRATIONS[n] transforme une copie de la version n en version n + 1. */
 const MIGRATIONS = {
@@ -15,6 +15,8 @@ const MIGRATIONS = {
   1: (s) => ({ ...s, donnees: { ...(s.donnees ?? {}), saison: null } }),
   /* 2 → 3 : tout le monde de la carrière est sauvegardé. L'ancienne saison sert à le reconstruire à l'ouverture. */
   2: (s) => ({ ...s, donnees: { ...(s.donnees ?? {}), monde: null } }),
+  /* 3 → 4 : le football international entre dans la carrière. Le monde le crée à l'ouverture, à la date atteinte. */
+  3: (s) => s,
 };
 
 export class ErreurSauvegarde extends Error {}
@@ -66,6 +68,12 @@ export function verifier(objet) {
     refuser('Cette sauvegarde est endommagée : les joueurs ou les clubs de la carrière manquent.');
   if (monde != null && !Object.keys(monde.clubs).length)
     refuser('Cette sauvegarde ne contient aucun club ni aucun joueur : elle n’a pas été importée.');
+  const sel = monde?.selections;
+  if (
+    sel != null &&
+    !(estObjet(sel) && estObjet(sel.etat?.points) && estObjet(sel.etat.coachs) && estObjet(sel.saison))
+  )
+    refuser('Cette sauvegarde est endommagée : les sélections nationales sont illisibles.');
   s.tempsJeu = Number.isFinite(s.tempsJeu) && s.tempsJeu > 0 ? s.tempsJeu : 0;
   return s;
 }
@@ -82,7 +90,7 @@ export function analyser(texte) {
 const cleDe = (id) => `carriere.${id}`;
 const nouvelId = () => Date.now().toString(36) + '-' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
 
-export function creer({ manager, clubId = null, clubNom = null, defi = null }) {
+export function creer({ manager, clubId = null, clubNom = null, defi = null, nation = null }) {
   const e = erreursManager(manager);
   if (Object.keys(e).length) refuser(Object.values(e)[0]);
   const s = {
@@ -97,12 +105,13 @@ export function creer({ manager, clubId = null, clubNom = null, defi = null }) {
     },
     clubId,
     clubNom,
+    nation,
     ...DEBUT,
     creeLe: Date.now(),
     sauveLe: 0,
     tempsJeu: 0,
     /* premier jour : le briefing du directeur sportif attend, puis le tutoriel */
-    donnees: { ...(defi ? { defi } : {}), guide: { etat: 'nouveau' } },
+    donnees: { ...(defi ? { defi } : {}), ...(nation && !clubId ? { nation } : {}), guide: { etat: 'nouveau' } },
   };
   return ecrire(s);
 }

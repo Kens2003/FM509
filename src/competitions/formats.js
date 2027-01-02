@@ -75,7 +75,7 @@ export const FORMATS_EUROPE = {
   },
 };
 const COUPE = [
-  ['Tour préliminaire', '2026-09-23'],
+  ['Tour préliminaire', '2026-09-16'],
   ['Seizièmes de finale', '2026-10-28'],
   ['Huitièmes de finale', '2026-12-02'],
   ['Quarts de finale', '2027-02-03'],
@@ -158,6 +158,24 @@ export const SUPERCOUPES = [
   },
   { id: 'S-EUR', pays: 'EUR', nom: 'Supercoupe d’Europe', tours: [['Finale', '2026-08-12']] },
 ];
+
+/**
+ * Repos d'hiver de chaque championnat : `treve`, premier et dernier samedi possibles sans match ; `centre`, où va un
+ * éventuel week-end libre ; `fetes`, journée entre Noël et le Nouvel An. Reprises de 2026-2027 publiées par les ligues pour
+ * les cinq premières divisions et la 2. Bundesliga ; les autres deuxièmes divisions suivent une règle du jeu.
+ */
+export const TREVES_HIVER = {
+  'ENG-1': { centre: '02-13', fetes: true },
+  'ENG-2': { centre: '02-13', fetes: true },
+  'ESP-1': { treve: ['12-22', '12-31'] },
+  'ESP-2': { treve: ['12-22', '12-31'] },
+  'FRA-1': { treve: ['12-21', '12-31'], centre: '02-13' },
+  'FRA-2': { treve: ['12-20', '01-04'], centre: '02-13' },
+  'ITA-1': { treve: ['12-24', '12-30'] },
+  'ITA-2': { treve: ['12-31', '01-13'] },
+  'GER-1': { treve: ['12-21', '01-07'] },
+  'GER-2': { treve: ['12-21', '01-14'], centre: '02-13' },
+};
 
 const ANNEE = 2026;
 /** Même jour de la semaine, saison `debut` (année de départ). */

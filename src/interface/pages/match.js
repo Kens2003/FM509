@@ -91,7 +91,7 @@ function dossier(ctx, id) {
   const m = s?.match(id);
   if (!m) return null;
   const clubs = [s.club(m.dom), s.club(m.ext)],
-    nous = m.dom === s.clubId ? 0 : m.ext === s.clubId ? 1 : -1;
+    nous = m.dom === s.equipeId ? 0 : m.ext === s.equipeId ? 1 : -1;
   return {
     id,
     m,
@@ -110,7 +110,7 @@ function dossier(ctx, id) {
 }
 const lienDe = (d, etape) =>
   d.amical ? lien(etape === 'match' ? d.page : `${d.page}/${etape}`) : lien(`${etape}/${d.id}`);
-const nomDe = (c) => (c.id ? h`<a href="${lien('club/' + c.id)}">${c.nom}</a>` : c.nom);
+const nomDe = (c) => (c.id ? h`<a href="${lien((c.nation ? 'selections/' : 'club/') + c.id)}">${c.nom}</a>` : c.nom);
 
 /* ---------- Avant ---------- */
 export function jourDeMatch(ctx, id = ctx.id) {
@@ -184,21 +184,21 @@ function avantMatch(ctx, d, c) {
     postes = postesDe(c),
     cl = s.classement(d.m.comp)?.find((x) => x.clubId === adv.id),
     cles = s.meilleurs('decisif', { clubId: adv.id, n: 3 }),
-    [a, b] = [s.statsClub(s.clubId), s.statsClub(adv.id)],
+    [a, b] = [s.statsClub(s.equipeId), s.statsClub(adv.id)],
     f = b && Object.entries(b.formations).sort((x, y) => y[1] - x[1])[0]?.[0];
   return h`<div class="grille" id="composition"><div class="c8">${carte(
     'Votre composition',
     h`<div class="compo-avant">${miniTerrain(pointsFormation(c.formation, c, s), { titre: `Composition en ${c.formation}`, cls: 'moyen' })}<div><ol class="feuille">${c.xi.map(
       (id, i) => {
         const j = de(id);
-        return h`<li><abbr title="Poste">${postes[i].poste}</abbr>${j ? h`${maillot(s.monClub.tenue, j.numero, { taille: 26 })}${lienJoueur(j)}${inhabituel(j, postes[i]) && h`<span class="ton-moyen" title="Poste inhabituel">${icone('faTriangleExclamation')}</span>`}${s.suitLaSante && condition(j)}` : h`<span class="ton-mauvais">Place vide</span>`}</li>`;
+        return h`<li><abbr title="Poste">${postes[i].poste}</abbr>${j ? h`${maillot(s.monEquipe.tenue, j.numero, { taille: 26 })}${lienJoueur(j)}${inhabituel(j, postes[i]) && h`<span class="ton-moyen" title="Poste inhabituel">${icone('faTriangleExclamation')}</span>`}${s.suitLaSante && condition(j)}` : h`<span class="ton-mauvais">Place vide</span>`}</li>`;
       },
     )}</ol></div><div><h3>Banc</h3><ul class="feuille">${bancDeMatch(c, de).map(
       (j) => h`<li><abbr>${j.poste}</abbr>${lienJoueur(j, j.court)}${s.suitLaSante && condition(j)}</li>`,
     )}</ul></div></div>${avis.length > 0 && h`<p class="alerte">${icone('faTriangleExclamation')}${pluriel(avis.length, 'joueur')} hors poste habituel. Le match peut se jouer.</p>`}<p class="doux">Avec le ballon : ${styleAttaque(c.consignes).nom}. Sans le ballon : ${styleDefense(c.consignes).nom}.</p><div class="rang">${c.xi.includes(null) ? bouton('Composition rapide', { action: 'composer', icone: 'faWandMagicSparkles' }) : ''}${bouton('Modifier la tactique', { href: lien(`tactique?match=${d.id}`), icone: 'faChessBoard' })}${bouton('Confirmer la composition', { href: lienDe(d, 'direct'), genre: 'fort', icone: 'faCheck', raison: d.m.date !== s.date ? `Le coup d’envoi est prévu le ${date(d.m.date)}.` : c.xi.includes(null) ? 'Une place reste vide.' : controler(c, de, indisponible).erreurs[0] })}</div>`,
     { ic: 'faShirt', sous: c.formation },
   )}</div>
-  <div class="c4">${carte('L’adversaire', h`<div class="adversaire">${ecusson(adv, 54)}<div><b>${nomDe(adv)}</b><p>${cl?.mj ? `${ordinal(cl.place, 'er')}, ${pluriel(cl.pts, 'point')}` : s.competition(adv.comp)?.nom}</p>${forme(s.forme(adv.id))}</div></div><h3>Joueurs clés</h3>${cles.length ? h`<ul class="simple">${cles.map((x) => h`<li>${maillot(adv.tenue, x.j.numero, { taille: 26 })}${lienJoueur(x.j)}<small>${x.j.poste}</small><small>${faitDeLaSaison(x)}</small></li>`)}</ul>` : h`<p class="doux">Personne ne s’est encore signalé.</p>`}<h3>Formation habituelle</h3><p>${f || ABSENT}</p>${a && b && h`<h3>Par match</h3>${duel('Buts marqués', a.bp / a.mj, b.bp / b.mj, { dec: 1 })}${duel('Buts encaissés', a.bc / a.mj, b.bc / b.mj, { dec: 1 })}${duel('Tirs', a.tirs / a.mj, b.tirs / b.mj, { dec: 1 })}`}`, { ic: 'faBinoculars' })}${analyste(s, d, adv)}</div></div>`;
+  <div class="c4">${carte('L’adversaire', h`<div class="adversaire">${ecusson(adv, 54)}<div><b>${nomDe(adv)}</b><p>${cl?.mj ? `${ordinal(cl.place, 'er')}, ${pluriel(cl.pts, 'point')}` : (s.competition(adv.comp)?.nom ?? '')}</p>${forme(s.forme(adv.id))}</div></div><h3>Joueurs clés</h3>${cles.length ? h`<ul class="simple">${cles.map((x) => h`<li>${maillot(adv.tenue, x.j.numero, { taille: 26 })}${lienJoueur(x.j)}<small>${x.j.poste}</small><small>${faitDeLaSaison(x)}</small></li>`)}</ul>` : h`<p class="doux">Personne ne s’est encore signalé.</p>`}<h3>Formation habituelle</h3><p>${f || ABSENT}</p>${a && b && h`<h3>Par match</h3>${duel('Buts marqués', a.bp / a.mj, b.bp / b.mj, { dec: 1 })}${duel('Buts encaissés', a.bc / a.mj, b.bc / b.mj, { dec: 1 })}${duel('Tirs', a.tirs / a.mj, b.tirs / b.mj, { dec: 1 })}`}`, { ic: 'faBinoculars' })}${analyste(s, d, adv)}</div></div>`;
 }
 
 /* ---------- Pendant ---------- */
@@ -445,11 +445,17 @@ export function final(ctx, id = ctx.id) {
     d = dossier(ctx, id);
   if (!d) return null;
   const cr = d.cr;
+  /* un match d'une saison internationale passée ne garde que son score */
+  if (!cr && d.m?.score)
+    return {
+      titre: `${d.clubs[0].nom} ${d.m.score.join('–')} ${d.clubs[1].nom}`,
+      corps: vide('faFileLines', 'Le détail de ce match n’est plus conservé.'),
+    };
   if (!cr) return (ctx.remplacer(lienDe(d, 'match')), { titre: 'Match', corps: '' });
-  const r = d.m && s.issue(d.m, s.clubId),
+  const r = d.m && s.issue(d.m, s.equipeId),
     titre = r === 'V' && d.m.comp && s.competition(d.m.comp).type === 'coupe' && d.m.tour === 'Finale',
-    cl = d.m && s.classement(d.m.comp)?.find((x) => x.clubId === s.clubId);
-  const corps = h`<section class="final ${r === 'V' ? 'victoire' : ''}">${trace()}<p class="jm-comp">${d.comp} · ${d.tour}</p><h1 tabindex="-1">${r ? { V: 'Victoire', N: 'Match nul', D: 'Défaite' }[r] : 'Score final'}</h1>${score(d, cr, d.amical ? 84 : 96)}${listeButs(ctx, d, cr)}${cl && h`<p class="final-cl">${s.monClub.nom} est ${cl.place}${cl.place === 1 ? 'er' : 'e'} avec ${pluriel(cl.pts, 'point')}.</p>`}<footer>${bouton('Rapport complet', { href: lienDe(d, 'rapport'), icone: 'faFileLines' })}${titre ? bouton('Célébrer', { href: lien('celebration/titre'), icone: 'faTrophy' }) : ''}${d.amical ? h`${d.rejouer ? h`${bouton('Rejouer le même match', { action: 'memeMatch', icone: 'faRotateLeft' })}${bouton('Rejouer autrement', { action: 'autreMatch', icone: 'faDice' })}${bouton('Changer les équipes', { href: lienDe(d, 'match'), icone: 'faSliders' })}` : bouton('Rejouer', { href: lienDe(d, 'direct'), icone: 'faRotateLeft' })}${bouton('Terminer', { href: s ? lien('quartier') : '#/', genre: 'fort' })}` : bouton('Continuer', { href: lien('quartier'), genre: 'fort', icone: 'faForward' })}</footer></section><div class="grille"><div class="c6">${carte('Faits marquants', fil(cr, d.clubs, ['goal', 'yellow', 'red', 'injury']), { ic: 'faListUl' })}</div><div class="c6">${carte('Statistiques', barresStats(cr.equipes), { ic: 'faChartSimple' })}</div></div>${s?.monde && d.m?.date === s.date ? matchsDuJour(s, { sauf: d.m.id }) : ''}`;
+    cl = d.m && s.classement(d.m.comp)?.find((x) => x.clubId === s.equipeId);
+  const corps = h`<section class="final ${r === 'V' ? 'victoire' : ''}">${trace()}<p class="jm-comp">${d.comp} · ${d.tour}</p><h1 tabindex="-1">${r ? { V: 'Victoire', N: 'Match nul', D: 'Défaite' }[r] : 'Score final'}</h1>${score(d, cr, d.amical ? 84 : 96)}${listeButs(ctx, d, cr)}${cl && h`<p class="final-cl">${s.monEquipe.nom} est ${cl.place}${cl.place === 1 ? 'er' : 'e'} avec ${pluriel(cl.pts, 'point')}.</p>`}<footer>${bouton('Rapport complet', { href: lienDe(d, 'rapport'), icone: 'faFileLines' })}${titre ? bouton('Célébrer', { href: lien('celebration/titre'), icone: 'faTrophy' }) : ''}${d.amical ? h`${d.rejouer ? h`${bouton('Rejouer le même match', { action: 'memeMatch', icone: 'faRotateLeft' })}${bouton('Rejouer autrement', { action: 'autreMatch', icone: 'faDice' })}${bouton('Changer les équipes', { href: lienDe(d, 'match'), icone: 'faSliders' })}` : bouton('Rejouer', { href: lienDe(d, 'direct'), icone: 'faRotateLeft' })}${bouton('Terminer', { href: s ? lien('quartier') : '#/', genre: 'fort' })}` : bouton('Continuer', { href: lien('quartier'), genre: 'fort', icone: 'faForward' })}</footer></section><div class="grille"><div class="c6">${carte('Faits marquants', fil(cr, d.clubs, ['goal', 'yellow', 'red', 'injury']), { ic: 'faListUl' })}</div><div class="c6">${carte('Statistiques', barresStats(cr.equipes), { ic: 'faChartSimple' })}</div></div>${s?.monde && d.m?.date === s.date ? matchsDuJour(s, { sauf: d.m.id }) : ''}`;
   return {
     ...{ titre: 'Score final', plein: !s, entete: brutVide, corps: s ? corps : cadre(d.comp, corps) },
     actions: { memeMatch: () => d.rejouer(false), autreMatch: () => d.rejouer(true) },

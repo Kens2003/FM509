@@ -1,7 +1,8 @@
 /**
  * Joue plusieurs saisons du même monde et écrit tout ce qui s'y est passé, hors du jeu : chaque résultat, chaque table,
  * chaque trophée, chaque mouvement. Les totaux sont recoupés avant l'écriture. Aucune note de match n'est exportée.
- * Usage : node outils/exporterSaisons.js [saisons] [graine] [dossier]
+ * Avec une dernière année, la même carrière continue jusque-là et chaque Coupe du monde est décrite dans mondiaux.json.
+ * Usage : node outils/exporterSaisons.js [saisons] [graine] [dossier] [dernière année] [aucun : sans club dirigé]
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { CLUB, cibles, passerUnJour, preparer } from './saisonControle.js';
@@ -12,14 +13,15 @@ import * as formation from '../src/carriere/formation.js';
 import { valeurDe } from '../src/carriere/joueurs.js';
 import * as mandats from '../src/carriere/mandats.js';
 import { prixDemande } from '../src/carriere/marche.js';
+import * as editions from '../src/selections/editions.js';
 import { Monde } from '../src/carriere/monde.js';
 import { changerDeSaison, classementDe, saisonFinie } from '../src/carriere/saisons.js';
 import { mouvements } from '../src/carriere/valeurs.js';
 
-const [n = '2', graine = '509', dossier = 'export-saisons'] = process.argv.slice(2),
+const [n = '2', graine = '509', dossier = 'export-saisons', jusqua = null, seul = null] = process.argv.slice(2),
   donnees = await preparer(),
   euros = (v) => Math.round((v ?? 0) / 100);
-let m = new Monde({ ...donnees, graine: +graine, date: '2026-07-01', moi: CLUB });
+let m = new Monde({ ...donnees, graine: +graine, date: '2026-07-01', moi: seul ? null : CLUB });
 const nom = (id) => m.clubs.get(id)?.nom ?? id ?? '',
   joueur = (id) => m.joueurs.get(id)?.nom ?? id,
   epreuve = (id) => m.epreuves[id]?.nom ?? m.base.championnats.get(id)?.nomCourt ?? id,
@@ -35,6 +37,7 @@ mkdirSync(dossier, { recursive: true });
 
 /** Un manager simple : une demande à la direction, un mandat et une mise à l'écart, à dates fixes. */
 function manager(m, notes) {
+  if (!m.moi) return;
   const jour = m.date.slice(5),
     essayer = (quoi, f) => {
       try {
@@ -78,10 +81,28 @@ function manager(m, notes) {
       essayer(`${j.nom} revient avec les professionnels`, () => formation.revenir(m, j.id));
 }
 
-const bilan = { graine: +graine, club: nom(CLUB), saisons: [] };
+/** Chaque groupe terminé : toutes ses équipes ont joué autant de matchs, et les points de la table sont ceux des scores. */
+function groupesSains(m, vus) {
+  const fautes = [];
+  for (const e of Object.values(m.sel.editions))
+    for (const g of Object.keys(e.groupes ?? {})) {
+      const cle = `${e.id}|${g}`,
+        l = editions.matchsDe(m, e).filter((x) => x.tour === g);
+      if (vus.has(cle) || !l.length || l.some((x) => !x.score)) continue;
+      vus.add(cle);
+      const joues = new Map();
+      for (const x of l) for (const c of [x.dom, x.ext]) joues.set(c, (joues.get(c) ?? 0) + 1);
+      if (new Set(joues.values()).size !== 1 || joues.size !== e.groupes[g].length)
+        fautes.push(`${cle} : ${[...joues].join(' ')}`);
+    }
+  return fautes;
+}
+const vus = new Set(),
+  bilan = { graine: +graine, club: seul ? null : nom(CLUB), saisons: [] };
 for (let k = 0; k < +n; k++) {
   const debut = Date.now(),
     notes = [],
+    fautes = [],
     annee = m.annee,
     blessures = new Map(),
     nouvelles = new Map(),
@@ -92,6 +113,7 @@ for (let k = 0; k < +n; k++) {
   while (!saisonFinie(m) || m.date < `${annee + 1}-07-01`) {
     manager(m, notes);
     passerUnJour(m);
+    if (m.date.endsWith('-28')) fautes.push(...groupesSains(m, vus));
     for (const j of m.joueurs.values())
       if (j.blessure && j.clubId) blessures.set(`${j.id}|${j.blessure.debut}`, { j, b: j.blessure, club: j.clubId });
     for (const a of m.articles) nouvelles.set(a.id, a);
@@ -158,6 +180,7 @@ for (let k = 0; k < +n; k++) {
     marques = joues.reduce((t, x) => t + x.score[0] + x.score[1], 0);
   controle('buts des feuilles + csc = buts des scores', somme(total, 'b') + csc === marques && buts === marques);
   controle('passes des feuilles = passes des buts', somme(total, 'p') === passes);
+  controle(`groupes internationaux complets${fautes.length ? ` (${fautes.slice(0, 3)})` : ''}`, !fautes.length);
   controle('aucun match en double', new Set(s.matchs.map((x) => x.id)).size === s.matchs.length);
   controle('tous les matchs joués', joues.length === s.matchs.length);
   const tables = ligues.map((l) => {
@@ -379,8 +402,10 @@ for (let k = 0; k < +n; k++) {
   while (w.date < `${annee + 1}-11-05`) passerUnJour(w);
   const prix = w.recompenses.find((r) => r.annee === annee);
   fiche.trophees = R.trophees;
-  fiche.coachs = R.coachs ?? [];
-  fiche.coachsLigues = (R.coachsLigues ?? []).map((x) => ({ ...x, ligue: epreuve(x.ligue) }));
+  /* les prix annuels attendent la fin de la compétition internationale de l'été */
+  fiche.prix = prix;
+  fiche.coachs = prix.coachs ?? R.coachs ?? [];
+  fiche.coachsLigues = (prix.coachsLigues ?? R.coachsLigues ?? []).map((x) => ({ ...x, ligue: epreuve(x.ligue) }));
   const actifs = [...w.joueurs.values()].filter((j) => !j.retraite),
     effectifs = Object.values(w.divisions).flatMap((l) => l.map((c) => w.effectif(c))),
     phases = {};
@@ -414,6 +439,17 @@ for (let k = 0; k < +n; k++) {
   ]);
   m = new Monde({ ...donnees, etat: JSON.parse(copie) });
   controle('sauvegarde relue à l’identique', JSON.stringify(m.enregistrer()) === copie);
+  fiche.population = m.population;
+  fiche.international = {
+    ...{ conflits: m.sel.conflits.length, deplacements: m.sel.deplacements?.length ?? 0 },
+    archives: m.sel.archives.map((a) => ({ nom: a.nom, vainqueur: a.vainqueur, date: a.date ?? a.fin ?? null })),
+    rangs: Object.entries(m.sel.rangs)
+      .toSorted((a, b) => a[1] - b[1])
+      .slice(0, 15)
+      .map(([c]) => c),
+    selectionneurs: Object.values(m.sel.bancs).flat().length,
+  };
+  fiche.rivalitesCoachs = (m.chronique.coachs ?? []).slice?.(0, 10) ?? null;
   fiche.anomalies = anomalies(m);
   fiche.incidents = m.incidents.length;
   fiche.controles = controles;
@@ -429,3 +465,37 @@ for (let k = 0; k < +n; k++) {
   );
 }
 writeFileSync(`${dossier}/resume.json`, JSON.stringify(bilan, null, 1));
+
+/* ---------- La même carrière, jusqu'à la dernière Coupe du monde demandée ---------- */
+if (jusqua) {
+  const fautes = [];
+  while (m.date < `${jusqua}-11-05`) {
+    if (saisonFinie(m) && m.date >= `${m.annee + 1}-07-01`) {
+      changerDeSaison(m);
+      const copie = JSON.stringify(m.enregistrer());
+      m = new Monde({ ...donnees, etat: JSON.parse(copie) });
+      const sain = JSON.stringify(m.enregistrer()) === copie,
+        p = m.population.ans.at(-1);
+      console.log(
+        `${m.date} : sauvegarde ${sain ? 'relue à l’identique' : 'DIFFÉRENTE'} (${(copie.length / 1e6).toFixed(1)} Mo), population ${p.vivants} (${p.ecart} %), ` +
+          `${m.sel.conflits.length} conflit(s) de calendrier, ${anomalies(m).length} anomalie(s)`,
+      );
+    }
+    passerUnJour(m);
+    if (m.date.endsWith('-28')) fautes.push(...groupesSains(m, vus));
+  }
+  writeFileSync(
+    `${dossier}/mondiaux.json`,
+    JSON.stringify(
+      {
+        ...{ graine: +graine, mondiaux: m.sel.mondiaux, fautes, groupes: vus.size, conflits: m.sel.conflits },
+        ballons: m.recompenses,
+        ...{ population: m.population, coachs: m.sel.nomsCoachs, archives: m.sel.archives, journal: m.sel.journal },
+        noms: Object.fromEntries(m.recompenses.flatMap((r) => (r.classement ?? []).map((x) => [x.id, joueur(x.id)]))),
+      },
+      null,
+      1,
+    ),
+  );
+  console.log(`${m.sel.mondiaux.length} Coupes du monde, ${vus.size} groupes contrôlés, ${fautes.length} faute(s).`);
+}

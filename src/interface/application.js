@@ -44,12 +44,22 @@ export const MENU = [
   ['transferts', 'Transferts', 'faRightLeft'],
   ['finances', 'Finances', 'faCoins'],
   ['personnel', 'Personnel', 'faPeopleGroup'],
+  ['selection', 'Ma sélection', 'faFlag'],
   ['competitions', 'Compétitions', 'faTrophy'],
+  ['selections', 'Sélections', 'faFlagCheckered'],
   ['monde', 'Monde du football', 'faEarthEurope'],
   ['chiffres', 'Les chiffres de la saison', 'faChartLine'],
   ['emplois', 'Emplois', 'faBriefcase'],
   ['professionnel', 'Espace professionnel', 'faIdCard'],
 ];
+/** Rubriques propres à un emploi : un club se gère, une sélection se convoque. */
+const DU_CLUB = new Set(['effectif', 'formation', 'preparation', 'transferts', 'finances', 'personnel']);
+const rubriques = (source) =>
+  MENU.filter(([id]) => {
+    if (id === 'selection') return Boolean(source.selection);
+    if (id === 'selections') return Boolean(source.international);
+    return !source.selection || !DU_CLUB.has(id);
+  });
 /** Rubrique mise en avant pour chaque sous-écran. */
 const PARENT = {
   rencontre: 'calendrier',
@@ -412,7 +422,7 @@ function majCoquille() {
   if (!s || !racine.querySelector('.coquille')) return;
   const actif = PARENT[route.page] || route.page,
     n = s.nonLus.length;
-  racine.querySelector('#rubriques').innerHTML = h`${MENU.map(
+  racine.querySelector('#rubriques').innerHTML = h`${rubriques(s).map(
     ([id, nom, ic]) =>
       h`<a href="${lien(id)}" data-nom="${nom}"${id === actif ? brut(' aria-current="page"') : ''}>${icone(ic)}<span>${nom}</span>${id === 'messagerie' && n ? h`<b class="pastille" aria-label="${n} non lus">${n}</b>` : ''}</a>`,
   )}`;
@@ -427,7 +437,7 @@ function majCoquille() {
     <button type="button" class="btn-ic mobile" data-a="ouvrirLateral" aria-label="Ouvrir le menu" aria-controls="lateral">${icone('faBars')}</button>
     <button type="button" class="btn-ic" data-a="reculer" aria-label="Page précédente" title="Page précédente"${routeur.peutReculer ? '' : brut(' disabled')}>${icone('faArrowLeft')}</button>
     <button type="button" class="btn-ic bureau" data-a="avancer" aria-label="Page suivante" title="Page suivante"${routeur.peutAvancer ? '' : brut(' disabled')}>${icone('faArrowRight')}</button>
-    ${c ? h`<a class="barre-club" href="${lien('club/' + c.id)}">${ecusson(c, 32)}<span>${c.nom}</span></a>` : h`<span class="barre-club">${ecusson(null, 32)}<span>Sans club</span></span>`}</div>
+    ${s.selection ? h`<a class="barre-club" href="${lien('selection')}">${ecusson(s.selection.nation, 32)}<span>${s.selection.nation.nom}</span></a>` : c ? h`<a class="barre-club" href="${lien('club/' + c.id)}">${ecusson(c, 32)}<span>${c.nom}</span></a>` : h`<span class="barre-club">${ecusson(null, 32)}<span>Sans club</span></span>`}</div>
     <button type="button" class="barre-recherche" data-a="rechercher" aria-label="Rechercher">${icone('faMagnifyingGlass')}<span>Rechercher un joueur, un club…</span>${preferences.raccourcis && h`<kbd>/</kbd>`}</button>
     <div class="barre-d"><time class="barre-date" datetime="${s.date}">${icone('faCalendarDay')}<span class="bureau">${date(s.date, s.heure ? 'courte' : 'longue')}</span><span class="mobile">${date(s.date, 'courte')}</span>${s.heure ? h`<b class="barre-heure">${s.heure.replace(':', ' h ')}</b>` : ''}</time>
     ${s.mode === 'carriere' && h`<span class="barre-sauvegarde" role="status"></span>`}
@@ -877,7 +887,8 @@ function brancher() {
     } else if (!e.ctrlKey && e.key === 'c' && route.page !== 'direct') {
       const b = racine.querySelector('.continuer');
       if (b && !b.disabled) lancer('continuer', b);
-    } else if (!e.ctrlKey && /^[1-9]$/.test(e.key) && route.page !== 'direct') routeur.aller(lien(MENU[e.key - 1][0]));
+    } else if (!e.ctrlKey && /^[1-9]$/.test(e.key) && route.page !== 'direct')
+      routeur.aller(lien((s ? rubriques(s) : MENU)[e.key - 1][0]));
   });
   addEventListener('popstate', () => libere?.());
   addEventListener('beforeunload', (e) => {

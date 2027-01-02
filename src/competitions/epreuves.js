@@ -5,6 +5,7 @@
  */
 import { ajouterJours } from '../donnees/services/calculAge.js';
 import { generateur } from '../donnees/services/hasard.js';
+import { fenetreDu } from '../selections/reglages.js';
 import { COUPES, FORMATS_EUROPE, SUPERCOUPES, decaler } from './formats.js';
 import {
   classerPhase,
@@ -44,6 +45,14 @@ export function creerEpreuves({ annee, divisions, europe, supercoupes }) {
 const formatDe = (e) =>
   e.type === 'europe' ? FORMATS_EUROPE[e.id] : [...COUPES, ...SUPERCOUPES].find((c) => c.id === e.id);
 
+/** Premier jour du tour qui suit celui d'une rencontre de coupe, ou null. Un report doit se jouer avant. */
+export function tourSuivantLe(e, m) {
+  if (!e || !m.tour) return null;
+  const f = formatDe(e),
+    i = f?.tours?.findIndex(([nom]) => nom === m.tour) ?? -1,
+    date = i >= 0 ? f.tours[i + 1]?.[1] : null;
+  return date ? decaler(date, e.annee) : null;
+}
 /** Règle d'un match à élimination, à passer au moteur. `null` pour un match sans enjeu de qualification. */
 export function regleDe(e, m, matchDe) {
   if (!e || m.manche === 1 || (e.type === 'europe' && !m.tour)) return null;
@@ -69,7 +78,12 @@ function rencontres(e, paires, { tour, nom, dates, jours, neutre = false }) {
     const base = { comp: e.id, journee: tour + 1, tour: nom, neutre, fixe: neutre, heure: i % 2 ? '18:45' : '21:00' },
       id = `${e.id}-${e.annee}-T${tour + 1}-${i + 1}`,
       /* un tour réparti sur trois soirs est centré sur le mercredi */
-      d = (date) => (neutre ? date : ajouterJours(date, (i % jours) - (jours === 3 ? 1 : 0)));
+      d = (date) => {
+        let q = neutre ? date : ajouterJours(date, (i % jours) - (jours === 3 ? 1 : 0));
+        /* un tour qui déborde sur une fenêtre FIFA attend le retour des internationaux */
+        for (let k = 0; !neutre && k < 3 && fenetreDu(q); k++) q = ajouterJours(q, 1);
+        return q;
+      };
     if (dates.length === 1) return [{ ...base, id, date: d(dates[0]), manche: null, aller: null, dom: a, ext: b }];
     return [
       { ...base, id: `${id}a`, date: d(dates[0]), manche: 1, aller: null, dom: a, ext: b },

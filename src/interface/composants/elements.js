@@ -100,7 +100,7 @@ export const nomClub = (c, { taille = 22, court } = {}) =>
   c?.reference
     ? h`<span class="nom-club">${ecusson(c, taille)}<span>${c.nom}</span></span>`
     : c
-      ? h`<a class="nom-club" href="${lien('club/' + c.id)}">${ecusson(c, taille)}<span>${court ? c.court : c.nom}</span></a>`
+      ? h`<a class="nom-club" href="${lien((c.nation ? 'selections/' : 'club/') + c.id)}">${ecusson(c, taille)}<span>${court ? c.court : c.nom}</span></a>`
       : h`<span class="nom-club">${ecusson(null, taille)}<span>Sans club</span></span>`;
 export const lienJoueur = (j, texte) =>
   j
@@ -140,6 +140,7 @@ export const condition = (j) =>
     ? h`<span class="doux">–</span>`
     : h`<span class="condition" title="Condition physique"><i><b class="${teinte(j.condition)}" style="--v:${j.condition}%"></b></i>${j.condition} %</span>`;
 export const etatJoueur = (s, j) => {
+  if (j.appel) return puce(`En sélection jusqu’au ${date(j.appel.retour, 'jour')}`, 'moyen', 'faFlag');
   if (j.transit) return puce(`${j.transit.nom}, ${date(j.transit.date, 'jour')}`, 'moyen', 'faPlane');
   if (j.blessure) return puce('Blessé', 'mauvais', 'faKitMedical');
   if (j.suspendu) return puce('Suspendu', 'mauvais', 'faBan');
@@ -149,7 +150,7 @@ export const etatJoueur = (s, j) => {
   if (j.condition === null || j.condition === undefined) return h`<span class="doux">–</span>`;
   return puce('Disponible', 'bon', 'faCheck');
 };
-export const indisponible = (j) => Boolean(j.blessure || j.suspendu || j.transit);
+export const indisponible = (j) => Boolean(j.blessure || j.suspendu || j.transit || j.appel);
 
 const LETTRES = { V: ['Victoire', 'v'], N: ['Nul', 'n'], D: ['Défaite', 'd'] };
 export const lettre = (r) =>

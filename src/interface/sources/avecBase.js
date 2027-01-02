@@ -77,7 +77,7 @@ export class SourceBase extends SourceSaison {
   }
   /** Consignes individuelles utiles à ce joueur. */
   consignesIndividuelles(id) {
-    const f = this.origines.get(id),
+    const f = this.origines.get(id) ?? this.ficheInternationale?.(id),
       j = this.joueur(id);
     if (!f?.caracteristiques || !j?.poste) return [];
     return consignesPour({
@@ -107,18 +107,22 @@ export class SourceBase extends SourceSaison {
   }
   /** Les deux équipes au format du moteur : la nôtre selon la composition choisie, l'autre selon son entraîneur. */
   equipesDuMatch(m, compo) {
-    const clubs = [m.dom, m.ext],
-      nous = clubs.indexOf(this.clubId),
-      notre = nous < 0 ? null : planDeCompo(compo, (id) => this.joueur(id)),
-      autres = this.plansAdverses(m, clubs),
-      tenues = preparerMatch(...clubs.map((id) => ({ club: this.base.club(id), joueurs: this.fichesDuClub(id) }))),
-      fiche = (id) => this.origines.get(id),
+    const camps = [m.dom, m.ext];
+    return this.assemblerEquipes(m, compo, {
+      ...{ camps, nous: camps.indexOf(this.clubId), plans: this.plansAdverses(m, camps) },
+      tenues: preparerMatch(...camps.map((id) => ({ club: this.base.club(id), joueurs: this.fichesDuClub(id) }))),
+      fiche: (id) => this.origines.get(id),
+    });
+  }
+  /** Commun aux clubs et aux sélections : `plans`, `tenues` et `fiche` viennent de l'appelant. */
+  assemblerEquipes(m, compo, { camps: clubs, nous, plans: autres, tenues, fiche, numeros = null }) {
+    const notre = nous < 0 ? null : planDeCompo(compo, (id) => this.joueur(id)),
       etat = (id) => {
         const j = this.joueur(id);
         return {
           nom: j.nom,
           court: j.court,
-          numero: j.numero,
+          numero: numeros?.get(id) ?? j.numero,
           cond: j.condition ?? 100,
           forme: this.monde?.joueurs.get(id)?.forme,
           acquis: this.monde?.joueurs.get(id)?.habits ?? null,

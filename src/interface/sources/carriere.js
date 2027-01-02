@@ -15,6 +15,7 @@ import * as A from '../../carriere/avance.js';
 import * as R from './raccordement.js';
 import * as T from './traduction.js';
 import * as sauvegardes from '../noyau/sauvegardes.js';
+import { nomPays } from '../composants/dessins.js';
 import { alertesChoisies, preferences } from '../noyau/preferences.js';
 import { jourSemaine } from '../noyau/format.js';
 import { normaliser } from '../tactique/composition.js';
@@ -59,6 +60,10 @@ import * as presse from '../../carriere/presse/entretien.js';
 import { motDe } from '../../carriere/presse/relations.js';
 import { repondrePresse } from '../../carriere/vie.js';
 import * as pro from './professionnel.js';
+import * as SEL from './selections.js';
+import * as X from '../../selections/index.js';
+import { NATION } from '../../donnees/configuration/associations.js';
+import { equiperNations } from '../../donnees/adaptateurs/adaptateurMoteur.js';
 
 const CENT = 100;
 const enCentimes = (x) => Object.fromEntries(Object.entries(x ?? {}).map(([k, v]) => [k, v * CENT]));
@@ -121,6 +126,8 @@ export class SourceCarriere extends SourceBase {
   }
   async creerMonde() {
     const { base, profils = [] } = this.raccord,
+      fournies = this.raccord.selections ?? null,
+      selections = typeof fournies === 'function' ? await fournies() : fournies,
       d = this.sauvegarde.donnees,
       contrats = new Map();
     await Promise.all(
@@ -131,7 +138,14 @@ export class SourceCarriere extends SourceBase {
     );
     const stades = await base.lire('stades.json');
     this.stades = new Map(stades.map((x) => [x.id, x]));
-    const commun = { base, contrats, profils, manager: this.manager.nom, personne: R.personne(this.manager) },
+    const commun = {
+        base,
+        contrats,
+        profils,
+        selections,
+        manager: this.manager.nom,
+        personne: R.personne(this.manager),
+      },
       connu = base.club(this.clubId)?.championnatActuelId ? this.clubId : null,
       jouee = d.saison && Object.values(d.saison.championnats ?? {}).some((c) => c.resultats?.some(Boolean));
     try {
@@ -146,6 +160,8 @@ export class SourceCarriere extends SourceBase {
         });
         /* sauvegarde d'avant les coupes : résultats gardés, le reste du monde rejoint la date */
         this.monde.rattraper(this.sauvegarde.date);
+        /* une carrière neuve peut commencer directement à la tête d'une sélection */
+        if (d.nation && this.monde.sel) X.poste.commencer(this.monde, d.nation);
       }
     } catch (e) {
       console.error(e);
@@ -176,6 +192,8 @@ export class SourceCarriere extends SourceBase {
     const m = this.monde;
     this.date = m.date;
     this.clubId = m.moi;
+    this.selection = SEL.poste(this);
+    this.groupeNational = null;
     for (const c of m.clubs.values())
       if (!this.clubs.some((x) => x.id === c.id)) this.clubs.push(T.club(m, c, this.stades));
     for (const x of this.clubs) {
@@ -249,7 +267,7 @@ export class SourceCarriere extends SourceBase {
     this.opportunites = pro.opportunites(m, bancs.postesOuverts(m));
     this.lireParcours();
     /* un club quitté en cours de route : sa composition ne sert plus */
-    if (!m.moi) Object.assign(this, { compo: null, planMatch: null });
+    if (!this.equipeId) Object.assign(this, { compo: null, planMatch: null });
     this.presse = m.moi
       ? {
           relations: ['medias', 'supporters', 'image'].map((k) => [k, motDe(k, m.presse[k])]),
@@ -317,6 +335,7 @@ export class SourceCarriere extends SourceBase {
     this.manager.carriere = [...miennes.filter((x) => !x.enCours), ...anciennes];
     const comp = this.monClub && this.competition(this.monClub.comp);
     this.evenements = [
+      ...this.evenementsNationaux(),
       ...(comp ? R.evenements(comp) : []),
       ...this.medical.map((x) => ({
         ...{ id: `b${x.joueurId}`, date: x.retourMin, type: 'blessure', joueurId: x.joueurId, ic: 'faKitMedical' },
@@ -390,14 +409,15 @@ export class SourceCarriere extends SourceBase {
   }
   compteRendu(m) {
     if (this.relus.has(m.id)) return this.relus.get(m.id);
-    const cr = this.monde.saison.compteRendu(
-      m,
-      (id) => {
-        const j = this.joueur(id);
-        return { nom: j?.court ?? 'Joueur inconnu', num: j?.numero ?? null };
-      },
-      (id) => this.club(id)?.nom ?? 'Club inconnu',
-    );
+    const saison = this.monde.international(m) ? this.monde.sel.saison : this.monde.saison,
+      cr = saison.compteRendu(
+        m,
+        (id) => {
+          const j = this.joueur(id);
+          return { nom: j?.court ?? 'Joueur inconnu', num: j?.numero ?? null };
+        },
+        (id) => this.club(id)?.nom ?? 'Club inconnu',
+      );
     if (cr) this.relus.set(m.id, cr);
     return cr;
   }
@@ -455,14 +475,123 @@ export class SourceCarriere extends SourceBase {
   }
   /** Un joueur retraité garde un nom dans les anciens documents. */
   joueur(id) {
+    /* notre sélection : numéro, forme et suspensions propres au groupe réuni */
+    if (this.selection) {
+      this.groupeNational ??= new Map(this.groupeDe(this.selection.nation.id).joueurs.map((x) => [x.j.id, x.j]));
+      if (this.groupeNational.has(id)) return this.groupeNational.get(id);
+    }
     const j = super.joueur(id);
+    if (!j && this.monde?.sel && !this.monde.joueurs.has(id))
+      return this.memo(`exterieur${id}`, () => SEL.joueur(this, id));
     if (j || !this.monde?.joueurs.has(id)) return j;
     return this.memo(`ancien${id}`, () => T.joueur(this.monde, this.monde.joueurs.get(id)));
   }
-  effectif(clubId = this.clubId) {
-    return clubId === null ? [] : this.memo(`effectif${clubId}`, () => super.effectif(clubId));
+  effectif(clubId = this.equipeId) {
+    if (clubId === null) return [];
+    if (this.estNation(clubId))
+      return this.memo(`effectif${clubId}`, () => this.groupeDe(clubId).joueurs.map((x) => x.j));
+    return this.memo(`effectif${clubId}`, () => super.effectif(clubId));
+  }
+
+  /* ---------- Sélections ---------- */
+  /** Notre équipe du moment : le club, ou la sélection. */
+  get equipeId() {
+    return this.clubId ?? this.selection?.nation.id ?? null;
+  }
+  get monEquipe() {
+    return this.club(this.equipeId);
+  }
+  /** Vrai si cet identifiant est celui d'une nation du jeu. */
+  estNation(id) {
+    return Boolean(this.monde?.sel) && NATION.has(id);
+  }
+  club(id) {
+    return this.estNation(id) ? SEL.nation(id) : super.club(id);
+  }
+  joueurClub(id) {
+    return super.joueur(id);
+  }
+  competition(id) {
+    return super.competition(id) ?? SEL.competition(this, String(id ?? ''));
+  }
+  match(id) {
+    return super.match(id) ?? SEL.match(this, id);
+  }
+  groupeDe(code) {
+    return this.memo(`groupe${code}`, () => SEL.groupe(this, code));
+  }
+  /** Lecture des sélections par les écrans ; null sans données internationales. */
+  get international() {
+    if (!this.monde?.sel) return null;
+    return this.memo('international', () => {
+      const garder = (cle, f) => this.memo(`sel-${cle}`, f);
+      return {
+        zones: SEL.zones,
+        classement: () => garder('classement', () => SEL.classement(this)),
+        editions: () => garder('editions', () => SEL.editions(this)),
+        edition: (id) => garder(`edition-${id}`, () => SEL.edition(this, id)),
+        fiche: (code) => garder(`fiche-${code}`, () => SEL.fiche(this, code)),
+        groupe: (code) => this.groupeDe(code),
+        matchs: () => garder('matchs', () => SEL.tousLesMatchs(this)),
+        mondial2026: () => garder('2026', () => SEL.mondial2026(this)),
+        records: () => garder('records', () => SEL.records(this)),
+        journal: () => garder('journal', () => SEL.journal(this)),
+        archives: () => garder('archives', () => SEL.archives(this)),
+        joueur: (id) => garder(`joueur-${id}`, () => SEL.international(this, id)),
+        vivier: () => garder('vivier', () => SEL.vivier(this)),
+        creneaux: () => garder('creneaux', () => SEL.creneauxLibres(this)),
+        emplois: () => garder('emplois', () => SEL.emplois(this)),
+        proposition: () => X.poste.proposer(this.monde),
+      };
+    });
+  }
+  /** Saisons terminées dont les totaux individuels sont encore archivés. */
+  get saisonsArchivees() {
+    return [...(this.monde?.archives ?? [])].reverse();
+  }
+  nomPays(code) {
+    return nomPays(code);
+  }
+  /** Relit un match sans le garder en mémoire : sert aux grands périmètres. */
+  lireMatch = (m) =>
+    this.relus.get(m.id) ??
+    this.monde.saison.compteRendu(
+      m,
+      () => ({ nom: '', num: null }),
+      () => '',
+    );
+  evenementsNationaux() {
+    const r = this.selection?.rassemblement;
+    return r
+      ? [
+          {
+            id: 'sel-liste',
+            date: r.limite,
+            type: 'marche',
+            titre: `Dernier jour pour la liste : ${r.objet}`,
+            ic: 'faClipboardList',
+          },
+          { id: 'sel-debut', date: r.debut, type: 'marche', titre: `Rassemblement : ${r.objet}`, ic: 'faFlag' },
+        ]
+      : [];
+  }
+  /** Les deux équipes d'un match de sélections : mêmes plans, mêmes fiches, maillots nationaux. */
+  equipesDuMatch(m, compo) {
+    if (!this.monde.international(m)) return super.equipesDuMatch(m, compo);
+    const camps = [m.dom, m.ext];
+    return this.assemblerEquipes(m, compo, {
+      ...{ camps, nous: camps.indexOf(this.equipeId), plans: this.monde.plans(m) },
+      tenues: equiperNations(...camps.map((c) => SEL.nation(c))),
+      fiche: (id) => this.ficheInternationale(id),
+      /* les numéros du rassemblement, pas ceux des clubs */
+      numeros: new Map(camps.flatMap((c) => (this.monde.sel.appels[c]?.liste ?? []).map((x) => [x.id, x.numero]))),
+    });
+  }
+  ficheInternationale(id) {
+    return this.fiche(id) ?? this.memo(`ficheN${id}`, () => ficheDe(X.personne(this.monde, id), null, this.date));
   }
   matchsDe(clubId) {
+    if (this.estNation(clubId)) return this.memo(`matchs${clubId}`, () => SEL.matchsDe(this, clubId));
     return this.memo(`matchs${clubId}`, () => super.matchsDe(clubId));
   }
   competitionsDuJoueur(id) {
@@ -720,7 +849,6 @@ export class SourceCarriere extends SourceBase {
     const j = this.monde?.joueurs.get(id);
     return Boolean(j && peutPreSigner(j, this.date));
   }
-  /** Saisons archivées pour le musée, la plus récente en premier. */
   /** Rapport de l'analyste sur un adversaire. */
   rapportAdverse(clubId) {
     return analyste.rapport(this.monde, clubId);
@@ -738,7 +866,7 @@ export class SourceCarriere extends SourceBase {
           texte: chronique.enClair(m, f),
         })),
         rivalites: Object.entries(m.chronique.rivalites)
-          .filter(([, r]) => r.s >= chronique.SEUIL_RIVAL)
+          .filter(([, r]) => chronique.nee(r))
           .sort((a, b) => b[1].s - a[1].s)
           .slice(0, 12)
           .map(([k, r]) => ({ clubs: k.split('|'), force: r.s })),
@@ -784,7 +912,7 @@ export class SourceCarriere extends SourceBase {
   async avancer(heure = true, longtemps = false) {
     const m = this.monde,
       /* sans club, on peut filer jusqu'à la prochaine nouvelle ou la prochaine échéance */
-      loin = longtemps && !m.moi,
+      loin = longtemps && !this.equipeId,
       dates = new Set([
         ...this.evenements.map((e) => e.date),
         ...(this.pro?.echeances ?? []).filter((e) => e.date > m.date).map((e) => e.date),
@@ -805,7 +933,7 @@ export class SourceCarriere extends SourceBase {
         if (saison || attentes(m).length || A.saisonAOuvrir(m)) break;
         if (m.matchDuJour || dates.has(m.date)) break;
         if (m.messages.some((x) => !connus.has(x.id) && ['offre', 'blessure', 'club'].includes(x.type))) break;
-        if (!m.moi ? !loin && joues.length && jourSemaine(m.date) === 0 : this.journeeFinie(joues)) break;
+        if (!this.equipeId ? !loin && joues.length && jourSemaine(m.date) === 0 : this.journeeFinie(joues)) break;
         await PAUSE();
       }
     } finally {
@@ -847,7 +975,7 @@ export class SourceCarriere extends SourceBase {
     this.demande = null;
     c.etat = 'cours';
     c.repere = m.compteur;
-    if (['date', 'diplome'].includes(c.genre)) c.clubId = m.moi ?? null;
+    if (['date', 'diplome'].includes(c.genre)) c.clubId = this.equipeId;
     try {
       fin = A.arret(m, c, alertes, { depart: true });
       while (!fin && !this.demande) {
@@ -936,7 +1064,25 @@ export class SourceCarriere extends SourceBase {
         return this.arret?.type === 'saison' ? null : 'La saison en cours n’est pas terminée.';
       case 'resultat':
       case 'resultatSecours':
-        return m.moi ? null : 'Vous n’avez pas de club.';
+        return this.equipeId ? null : 'Vous n’avez pas de club.';
+      case 'postulerSelection':
+        return X.poste.refusPostuler(m, x.nation);
+      case 'entretienSelection':
+        return X.poste.refusRepondre(m, x.id);
+      case 'negocierSelection':
+        return X.poste.refusNegocier(m, { id: x.id, salaire: x.salaire === undefined ? undefined : x.salaire * CENT });
+      case 'signerSelection':
+        return X.poste.refusSigner(m, x.id);
+      case 'declinerSelection':
+        return null;
+      case 'quitterSelection':
+        return X.poste.refusDemission(m);
+      case 'listeSelection':
+        return X.poste.refusListe(m, x.ids);
+      case 'remplacerAppele':
+        return X.poste.refusRemplacer(m, x.id);
+      case 'amical':
+        return X.poste.refusAmical(m, x);
       case 'offre':
         return N.refusOffre(m, x.joueurId);
       case 'repondreOffre':
@@ -1185,6 +1331,37 @@ export class SourceCarriere extends SourceBase {
       case 'passerCeremonie':
         ballonOr.passerCeremonie(m, x);
         break;
+      case 'postulerSelection':
+        X.poste.postuler(m, x.nation);
+        break;
+      case 'entretienSelection':
+        X.poste.repondre(m, x);
+        break;
+      case 'negocierSelection': {
+        const r = X.poste.negocier(m, { id: x.id, salaire: x.salaire * CENT });
+        retour = { ...r, accorde: R.enEuros(r.accorde) };
+        break;
+      }
+      case 'signerSelection':
+        X.poste.signer(m, x.id);
+        this.changerDeBanc();
+        break;
+      case 'declinerSelection':
+        X.poste.decliner(m, x.id);
+        break;
+      case 'quitterSelection':
+        X.poste.demissionner(m);
+        this.changerDeBanc();
+        break;
+      case 'listeSelection':
+        X.poste.enregistrerListe(m, x.ids);
+        break;
+      case 'remplacerAppele':
+        retour = X.poste.remplacer(m, x.id);
+        break;
+      case 'amical':
+        retour = X.poste.demanderAmical(m, x);
+        break;
       case 'separer':
         personnel.separer(m, x.id);
         break;
@@ -1231,7 +1408,8 @@ export class SourceCarriere extends SourceBase {
   }
   noterResultat({ id, cr }) {
     const m = this.match(id);
-    if (!m || (m.dom !== this.clubId && m.ext !== this.clubId)) throw new Error('Cette rencontre n’est pas la vôtre.');
+    if (!m || (m.dom !== this.equipeId && m.ext !== this.equipeId))
+      throw new Error('Cette rencontre n’est pas la vôtre.');
     /* une seconde validation du même match ne change rien */
     if (m.score) return;
     if (m.date !== this.date) throw new Error('Cette rencontre ne se joue pas aujourd’hui.');
@@ -1264,7 +1442,8 @@ export class SourceCarriere extends SourceBase {
       date: this.date,
       saison: this.saison,
       clubId: this.monde ? (this.clubId ?? this.sauvegarde.clubId) : this.sauvegarde.clubId,
-      clubNom: this.monClub?.nom ?? this.sauvegarde.clubNom ?? null,
+      clubNom: this.monEquipe?.nom ?? (this.clubId ? this.sauvegarde.clubNom : null) ?? null,
+      nation: this.selection?.nation.id ?? null,
       tempsJeu: this.sauvegarde.tempsJeu + Math.round((t - this.ouvertA) / 1000),
       donnees: {
         ...reste,

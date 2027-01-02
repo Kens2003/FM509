@@ -27,6 +27,7 @@ import { defis } from './defis.js';
 import { etats } from './etats.js';
 import { emplois } from './emplois.js';
 import { professionnel } from './professionnel.js';
+import { selection, selections } from './selections.js';
 
 export const ENTREE = {
   ...{ intro, menu, nouvelle, continuer, defis, personnaliser, parametres, credits },
@@ -45,6 +46,8 @@ export const PAGES = {
   formation,
   personnel,
   competitions,
+  selections,
+  selection,
   monde,
   chiffres,
   emplois,

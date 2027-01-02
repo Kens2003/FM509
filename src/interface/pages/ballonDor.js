@@ -101,7 +101,7 @@ function accueil(ctx, e, editions) {
       fini && e.coachs?.length
         ? carte(
             'Coach de l’année',
-            h`<ol class="simple">${e.coachs.map((c, i) => h`<li><time>${i + 1}</time><span><b>${c.nom}</b> · ${c.club}</span><small>${c.rang === 1 ? '1er' : `${c.rang}e`} · ${c.points} pts en ${c.matchs} matchs</small></li>`)}</ol>`,
+            h`<ol class="simple">${e.coachs.map((c, i) => h`<li><time>${i + 1}</time><span><b>${c.nom}</b> · ${c.club}</span><small>${c.nation ? [`${c.matchs} matchs`, c.bilan].filter(Boolean).join(' · ') : `${c.rang === 1 ? '1er' : `${c.rang}e`} · ${c.points} pts en ${c.matchs} matchs`}</small></li>`)}</ol>`,
             { ic: 'faTrophy', id: 'coach' },
           )
         : ''

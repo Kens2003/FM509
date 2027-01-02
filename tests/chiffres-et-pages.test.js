@@ -5,7 +5,7 @@ import { CLUB, passerUnJour, preparer } from '../outils/saisonControle.js';
 import { Monde } from '../src/carriere/monde.js';
 import { noterSaisons } from '../src/carriere/recompenses/notation.js';
 import { relever } from '../src/carriere/recompenses/releve.js';
-import { PRIX, attribuer } from '../src/carriere/recompenses/trophees.js';
+import { PRIX, attribuerClubs, attribuerVotes } from '../src/carriere/recompenses/trophees.js';
 import { FORMATIONS } from '../src/tactique/formations.js';
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
@@ -132,13 +132,16 @@ test('recherche : bornes remises à l’endroit, et critères qui se combinent',
 test('trophées : un onze valable, un gardien primé qui garde les buts, un seul lauréat par prix', () => {
   const { saisons } = relever(m),
     parId = new Map(saisons.map((x) => [x.id, x])),
-    t = attribuer(m, noterSaisons(saisons), parId);
+    candidats = noterSaisons(saisons).map((n) => ({ ...parId.get(n.id), ...n, golden: false })),
+    t = { ...attribuerClubs(m, parId), ...attribuerVotes(m, candidats, m.annee) };
   assert.deepEqual(Object.keys(t.prix).sort(), Object.keys(PRIX).sort());
   assert.equal(t.prix.gardien.poste, 'GK');
   assert.ok(FORMATIONS[t.onze.formation]);
   assert.equal(new Set(t.onze.joueurs.map((x) => x.id)).size, 11);
   t.soulier.slice(1).forEach((x, i) => assert.ok(x.points <= t.soulier[i].points));
-  assert.doesNotMatch(JSON.stringify(t), /merite|note/);
+  /* l'explication du Golden Boy reste à part : aucune note dans les prix affichés */
+  const { noteGolden: _a, dauphins: _b, ...affiches } = t;
+  assert.doesNotMatch(JSON.stringify(affiches), /merite|note/);
 });
 
 test('résultat rapide : le score suit les buts, et un match sans fin s’arrête', async () => {

@@ -847,6 +847,40 @@ describe('parcours', { concurrency: 4 }, () => {
       await aide.waitFor({ state: 'detached' });
     }));
 
+  test('sélectionneur : carrière créée, écrans adaptés au poste, liste proposée par l’adjoint, petit mobile', () =>
+    ouvrir('#/nouvelle', {}, async (p) => {
+      p.setDefaultTimeout(30000);
+      await p.getByText('Une sélection nationale').click();
+      await identite(p);
+      const nation = p.locator('[name=nation]');
+      /* sans diplôme, aucune fédération n'est ouverte */
+      assert.equal(await nation.locator('option').count(), 1);
+      await p.locator('[name=diplome]').selectOption('A');
+      await nation.selectOption('HAI');
+      await commencer(p);
+      await p.getByRole('heading', { name: 'Haïti', level: 1 }).waitFor();
+      const menu = p.locator('.menu, nav').first();
+      await menu.getByRole('link', { name: 'Ma sélection' }).waitFor();
+      assert.equal(await menu.getByRole('link', { name: 'Transferts' }).count(), 0);
+      assert.equal(await menu.getByRole('link', { name: 'Finances' }).count(), 0);
+      await p.setViewportSize({ width: 320, height: 640 });
+      for (const [h, titre] of [
+        ['selection?onglet=liste', 'Haïti'],
+        ['selections', 'Sélections'],
+        ['selections?onglet=mondial', 'Sélections'],
+        ['selections/FRA', 'France'],
+        ['emplois', 'Emplois'],
+        ['calendrier', 'Calendrier'],
+        ['tactique', 'Tactique'],
+      ]) {
+        await aller(p, `#/carriere/${h}`);
+        await p.getByRole('heading', { name: titre, level: 1 }).waitFor();
+        await p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
+        if (/^selection/.test(h))
+          assert.deepEqual(await p.evaluate(controler), { contraste: [], sansNom: [], largeur: 0 }, h);
+      }
+    }));
+
   test('match test : pays, division, puis équipe', () =>
     ouvrir('#/match-test', {}, async (p) => {
       p.setDefaultTimeout(20000);

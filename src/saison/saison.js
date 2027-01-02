@@ -185,7 +185,8 @@ export class Saison {
   /* ---------- Relire ---------- */
   /** `decrire(joueurId)` : { nom, num }. */
   compteRendu(m, decrire, nomDuClub) {
-    if (!m.brut) return null;
+    /* d'un match ancien, il ne reste que le score */
+    if (!m.brut || m.brut.resume) return null;
     if (typeof m.brut !== 'string') return m.brut;
     const { score, stats, feuilles, faits, formations, prolongation, tab } = lireMatch(m.brut),
       clubs = [m.dom, m.ext];

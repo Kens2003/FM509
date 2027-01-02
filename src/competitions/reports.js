@@ -4,6 +4,8 @@
  */
 import { ajouterJours } from '../donnees/services/calculAge.js';
 import { generateur } from '../donnees/services/hasard.js';
+import { fenetreDu } from '../selections/reglages.js';
+import { tourSuivantLe } from './epreuves.js';
 import { REPOS_MINIMAL, instant, possibles } from './espacement.js';
 
 export const MOTIFS = [
@@ -21,12 +23,14 @@ export function chercherCreneau(m, x) {
   const clubs = [x.dom, x.ext],
     autres = m.saison.matchs.filter((y) => y !== x && (clubs.includes(y.dom) || clubs.includes(y.ext))),
     retour = m.saison.matchs.find((y) => y.aller === x.id),
-    limite = [ajouterJours(x.date, DELAI), `${m.annee + 1}-05-31`, retour?.date].filter(Boolean).sort()[0],
+    limite = [ajouterJours(x.date, DELAI), `${m.annee + 1}-05-31`, retour?.date, tourSuivantLe(m.epreuves[x.comp], x)]
+      .filter(Boolean)
+      .sort()[0],
     stade = m.clubs.get(x.dom)?.stade ?? null;
   for (let semaine = 1; semaine <= 11; semaine++)
     for (const jours of [2, 7])
       for (const p of possibles({ ...x, date: ajouterJours(x.date, (semaine - 1) * 7 + jours), fixe: false })) {
-        if (p.date <= x.date || p.date >= limite) continue;
+        if (p.date <= x.date || p.date >= limite || fenetreDu(p.date)) continue;
         const t = instant(p);
         if (autres.some((y) => Math.abs(instant(y) - t) < REPOS_MINIMAL)) continue;
         if (stade && m.saison.matchs.some((y) => y !== x && y.date === p.date && m.clubs.get(y.dom)?.stade === stade))

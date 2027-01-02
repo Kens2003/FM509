@@ -75,7 +75,10 @@ export const compositionRapide = (s, compo) => {
   const de = (id) => s.joueur(id),
     vides = compo.xi.some((x) => x === null),
     base = vides ? compo : { ...compo, xi: Array(11).fill(null), banc: [...compo.xi, ...compo.banc] };
-  return C.completer(base, de, (j) => j && !indisponible(j), valeurDe);
+  /* un international rentré avant le prochain match compte comme disponible : on le prépare dès maintenant */
+  const prochain = s.equipeId ? s.prochains(s.equipeId, 1)[0]?.date : null,
+    libre = (j) => !indisponible(j.appel && prochain > j.appel.retour ? { ...j, appel: null } : j);
+  return C.completer(base, de, (j) => j && libre(j), valeurDe);
 };
 /** Sans choix enregistré, un onze est proposé d'office : l'écran ne s'ouvre jamais sur des places vides. */
 export const compoCourante = (s) =>
@@ -92,7 +95,7 @@ export function tactique(ctx) {
   if (annulations.source !== s) annulations = { source: s, pile: [] };
   const pile = annulations.pile;
   /* rencontre visée par « Pour ce match uniquement » : celle que l'on prépare, sinon la prochaine */
-  const vise = 'planMatch' in s && s.clubId ? (s.match(retourMatch) ?? s.prochains(s.clubId, 1)[0] ?? null) : null,
+  const vise = 'planMatch' in s && s.equipeId ? (s.match(retourMatch) ?? s.prochains(s.equipeId, 1)[0] ?? null) : null,
     special = () => Boolean(vise && s.planMatch?.matchId === vise.id);
   let compo = vise ? compoDuMatch(s, vise) : compoCourante(s),
     sel = null,
@@ -173,7 +176,7 @@ export function tactique(ctx) {
       e.setAttribute('aria-pressed', String(choisi));
       e.setAttribute('aria-label', etiquette(j, p));
       const inh = C.inhabituel(j, p);
-      e.innerHTML = h`${maillot(s.monClub?.tenue, j.numero, { taille: 46 })}${indisponible(j) ? h`<i class="signal grave" title="Indisponible">${icone('faKitMedical')}</i>` : inh ? h`<i class="signal" title="Poste inhabituel">${icone('faTriangleExclamation')}</i>` : ''}<b>${j.court || j.nom}</b><small>${p.poste}${j.moy ? h` · ${C.noteAu(j, p)}` : ''}</small>`;
+      e.innerHTML = h`${maillot(s.monEquipe?.tenue, j.numero, { taille: 46 })}${indisponible(j) ? h`<i class="signal grave" title="Indisponible">${icone('faKitMedical')}</i>` : inh ? h`<i class="signal" title="Poste inhabituel">${icone('faTriangleExclamation')}</i>` : ''}<b>${j.court || j.nom}</b><small>${p.poste}${j.moy ? h` · ${C.noteAu(j, p)}` : ''}</small>`;
     });
     for (const [id, e] of pions)
       if (!vus.has(id)) {
@@ -189,7 +192,7 @@ export function tactique(ctx) {
     el.querySelector('#nom-formation').textContent = compo.formation;
     el.querySelector('[data-a=annuler]').disabled = !pile.length;
     el.querySelector('.selection').innerHTML = j
-      ? h`${maillot(s.monClub?.tenue, j.numero, { taille: 42 })}<div><b>${j.nom}</b><p>${POSTES[j.poste]} · ${condition(j)}</p></div><p class="doux">${sel.zone === 'xi' ? 'Touchez un coéquipier ou un remplaçant pour échanger.' : 'Touchez une place du terrain.'}</p><div class="rang">${bouton('Voir la fiche', { href: lien('joueur/' + j.id), genre: 'discret', icone: 'faIdCard' })}${sel.zone === 'xi' ? bouton('Sortir du onze', { action: 'sortir', genre: 'discret', icone: 'faArrowRightFromBracket' }) : ''}${menuJoueur(j)}</div>`
+      ? h`${maillot(s.monEquipe?.tenue, j.numero, { taille: 42 })}<div><b>${j.nom}</b><p>${POSTES[j.poste]} · ${condition(j)}</p></div><p class="doux">${sel.zone === 'xi' ? 'Touchez un coéquipier ou un remplaçant pour échanger.' : 'Touchez une place du terrain.'}</p><div class="rang">${bouton('Voir la fiche', { href: lien('joueur/' + j.id), genre: 'discret', icone: 'faIdCard' })}${sel.zone === 'xi' ? bouton('Sortir du onze', { action: 'sortir', genre: 'discret', icone: 'faArrowRightFromBracket' }) : ''}${menuJoueur(j)}</div>`
       : !ef
         ? h`${icone('faCircleInfo')}<p>Aucun joueur pour l’instant. Choisissez une formation et préparez vos consignes.</p>`
         : erreurs.length
@@ -212,7 +215,7 @@ export function tactique(ctx) {
       ? h`<ul class="banc">${compo.banc.map((id, i) => {
           const j = de(id),
             choisi = sel?.zone === 'banc' && sel.i === i;
-          return h`<li><button type="button" data-joueur="${id}" data-place="banc:${i}" class="${choisi ? 'choisi' : ''} ${sel?.zone === 'xi' ? 'cible' : ''}" aria-pressed="${choisi}">${maillot(s.monClub?.tenue, j.numero, { taille: 32 })}<span><b>${j.court || j.nom}</b><small>${j.poste}${j.autresPostes?.length ? ' · ' + j.autresPostes.join(' · ') : ''}</small></span>${indisponible(j) ? etatJoueur(s, j) : condition(j)}</button></li>`;
+          return h`<li><button type="button" data-joueur="${id}" data-place="banc:${i}" class="${choisi ? 'choisi' : ''} ${sel?.zone === 'xi' ? 'cible' : ''}" aria-pressed="${choisi}">${maillot(s.monEquipe?.tenue, j.numero, { taille: 32 })}<span><b>${j.court || j.nom}</b><small>${j.poste}${j.autresPostes?.length ? ' · ' + j.autresPostes.join(' · ') : ''}</small></span>${indisponible(j) ? etatJoueur(s, j) : condition(j)}</button></li>`;
         })}</ul>`
       : vide('faChair', 'Personne sur le banc.');
   const memes = (a, b) => Object.keys(b).every((k) => a[k] === b[k]);
@@ -274,7 +277,7 @@ export function tactique(ctx) {
     s.effectif().length
       ? h`${TIRS.map(([k, n]) => {
           const l = compo.tireurs[k].filter((id) => de(id));
-          return h`<section class="tireurs"><h3>${n}</h3><ol>${l.map((id, i) => h`<li>${maillot(s.monClub?.tenue, de(id).numero, { taille: 28 })}<span>${de(id).court || de(id).nom}${!compo.xi.includes(id) && h`<small>Pas titulaire</small>`}</span>${boutonIcone('faChevronUp', `Monter ${de(id).nom}`, { action: 'tireur', id: `${k}:${i}:haut`, attrs: { disabled: i === 0 } })}${boutonIcone('faChevronDown', `Descendre ${de(id).nom}`, { action: 'tireur', id: `${k}:${i}:bas`, attrs: { disabled: i === l.length - 1 } })}${boutonIcone('faXmark', `Retirer ${de(id).nom}`, { action: 'tireur', id: `${k}:${i}:non` })}</li>`)}</ol><label class="champ"><span class="invisible">Ajouter un tireur : ${n}</span><select data-a-change="ajoutTireur" name="${k}"><option value="">Ajouter un tireur…</option>${compo.xi.filter((id) => id && !l.includes(id)).map((id) => h`<option value="${id}">${de(id).nom}</option>`)}</select></label></section>`;
+          return h`<section class="tireurs"><h3>${n}</h3><ol>${l.map((id, i) => h`<li>${maillot(s.monEquipe?.tenue, de(id).numero, { taille: 28 })}<span>${de(id).court || de(id).nom}${!compo.xi.includes(id) && h`<small>Pas titulaire</small>`}</span>${boutonIcone('faChevronUp', `Monter ${de(id).nom}`, { action: 'tireur', id: `${k}:${i}:haut`, attrs: { disabled: i === 0 } })}${boutonIcone('faChevronDown', `Descendre ${de(id).nom}`, { action: 'tireur', id: `${k}:${i}:bas`, attrs: { disabled: i === l.length - 1 } })}${boutonIcone('faXmark', `Retirer ${de(id).nom}`, { action: 'tireur', id: `${k}:${i}:non` })}</li>`)}</ol><label class="champ"><span class="invisible">Ajouter un tireur : ${n}</span><select data-a-change="ajoutTireur" name="${k}"><option value="">Ajouter un tireur…</option>${compo.xi.filter((id) => id && !l.includes(id)).map((id) => h`<option value="${id}">${de(id).nom}</option>`)}</select></label></section>`;
         })}`
       : vide('faFutbol', 'Aucun joueur à désigner.');
   const voletTactiques = () =>
@@ -361,7 +364,7 @@ export function tactique(ctx) {
     const j = de(lire(drag.de));
     drag.fantome = document.createElement('div');
     drag.fantome.className = 'fantome';
-    drag.fantome.innerHTML = h`${maillot(s.monClub?.tenue, j.numero, { taille: 58 })}<b></b>`;
+    drag.fantome.innerHTML = h`${maillot(s.monEquipe?.tenue, j.numero, { taille: 58 })}<b></b>`;
     document.body.append(drag.fantome);
     document.documentElement.classList.add('glisse-en-cours');
     elementDe(drag.de)?.classList.add('origine');

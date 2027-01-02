@@ -1,6 +1,7 @@
 /** Dessins vectoriels originaux : logo, maillots, écussons, drapeaux, avatars, trophées, terrain. */
 import { h, brut } from '../noyau/html.js';
 import { preferences } from '../noyau/preferences.js';
+import { DRAPEAUX } from './drapeaux.js';
 
 export const logo = (cls = '') => h`<span class="logo ${cls}" role="img" aria-label="FM509"
   ><span aria-hidden="true">FM5</span
@@ -51,6 +52,9 @@ const PARTITIONS = [
 ];
 /** `club.ecusson` : { forme, partition, sigle } ; un club sans écusson reçoit une forme neutre. */
 export function ecusson(club, taille = 34) {
+  /* une nation porte son drapeau, à la même place que l'écusson d'un club */
+  if (club?.nation)
+    return h`<span class="ecusson ecusson-nation" style="--t:${taille}px">${drapeau(club.drapeau, taille)}</span>`;
   const e = club?.ecusson || { forme: 0, partition: 4, sigle: '' },
     a = club?.tenue?.principale || '#e4e4e0',
     b = club?.tenue?.seconde || '#c9c9c4',
@@ -191,7 +195,7 @@ export const nomPays = (code) => NATIONS[code]?.[0] || autres[code] || code || '
 const sansDessin = (code) =>
   `<path fill="#ececea" d="M0 0h30v20H0z"/><text x="15" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="#111">${/^[A-Z]{3}$/.test(code) ? code : '?'}</text>`;
 export const drapeau = (code, taille = 21) =>
-  h`<svg class="drapeau" width="${taille}" height="${Math.round((taille * 2) / 3)}" viewBox="0 0 30 20" role="img" aria-label="${nomPays(code)}"><title>${nomPays(code)}</title>${brut(NATIONS[code]?.[1] || sansDessin(code))}</svg>`;
+  h`<svg class="drapeau" width="${taille}" height="${Math.round((taille * 2) / 3)}" viewBox="0 0 30 20" role="img" aria-label="${nomPays(code)}"><title>${nomPays(code)}</title>${brut(NATIONS[code]?.[1] || DRAPEAUX[code] || sansDessin(code))}</svg>`;
 
 export const TENUES_AVATAR = ['costume', 'survetement', 'col', 'chemise'];
 /** Silhouette neutre, sans visage. */

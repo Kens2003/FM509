@@ -69,12 +69,18 @@ const contrat = (s, p) =>
             : 'Rien à payer, aucune indemnité',
         ],
       ])}<h3>Vos pouvoirs</h3><ul class="pour-contre">${p.contrat.pouvoirs.map((x) => h`<li class="${x.oui ? 'pour' : 'contre-un'}">${icone(x.oui ? 'faCheck' : 'faXmark')}<span><b>${x.nom} : ${x.oui ? 'oui' : 'non'}.</b> ${x.texte}</span></li>`)}</ul>${p.renegociations.length ? h`<h3>Renégociations</h3>${p.renegociations.map((t, i) => h`<details class="tour-passe"${i ? '' : brut(' open')}><summary>${puce(...ISSUES[t.issue])} ${date(t.date)}, avec une offre de ${s.club(t.rivalId)?.nom ?? 'un autre club'}</summary>${tableauTour(t, { premier: true, initiale: 'Contrat d’avant' })}</details>`)}` : ''}`
-    : vide(
-        'faFileSignature',
-        'Aucun contrat en cours.',
-        bouton('Voir les emplois', { href: lien('emplois'), genre: 'fort', icone: 'faBriefcase' }),
-        'Sans contrat, aucun salaire. Vos dépenses continuent.',
-      );
+    : s.selection
+      ? fiche([
+          ['Sélection', nomClub(s.selection.nation)],
+          ['Durée', `${date(s.selection.depuis)} au ${date(s.selection.fin)}`],
+          ['Salaire', `${argent(s.selection.salaire)} brut par an`],
+        ])
+      : vide(
+          'faFileSignature',
+          'Aucun contrat en cours.',
+          bouton('Voir les emplois', { href: lien('emplois'), genre: 'fort', icone: 'faBriefcase' }),
+          'Sans contrat, aucun salaire. Vos dépenses continuent.',
+        );
 function situation(s, p) {
   const c = p.compte,
     v = c.previsions,

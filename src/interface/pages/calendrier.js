@@ -58,10 +58,14 @@ const ETATS = [
 export function calendrier(ctx) {
   const { s, q } = ctx,
     vue = ongletActif(ctx, VUES, 'vue'),
-    club = q.club || s.clubId,
+    club = q.club || s.equipeId,
     /* sans mois choisi, celui de la prochaine rencontre */
     mois = /^\d{4}-\d{2}$/.test(q.mois) ? q.mois : ((club && s.prochains(club, 1)[0]?.date) || s.date).slice(0, 7),
-    comps = club ? s.competitionsDe(club) : [];
+    comps = !club
+      ? []
+      : s.estNation(club)
+        ? [...new Set(s.matchsDe(club).map((m) => m.comp))].map((id) => s.competition(id))
+        : s.competitionsDe(club);
   const matchs =
       !club || (q.type && q.type !== 'match')
         ? []
@@ -74,7 +78,7 @@ export function calendrier(ctx) {
                 (!q.etat || Boolean(m.score) === (q.etat === 'joue')),
             ),
     evts =
-      q.type === 'match' || club !== s.clubId || q.comp || q.lieu || q.etat
+      q.type === 'match' || club !== s.equipeId || q.comp || q.lieu || q.etat
         ? []
         : s.evenements.filter((e) => !q.type || e.type === q.type);
   const decaler = (n) => {
@@ -97,9 +101,9 @@ export function calendrier(ctx) {
       choix(
         'club',
         [
-          ...(s.clubId ? [[s.clubId, 'Mon club']] : [['', 'Choisir']]),
+          ...(s.equipeId ? [[s.equipeId, s.selection ? 'Ma sélection' : 'Mon club']] : [['', 'Choisir']]),
           ...s.clubs
-            .filter((c) => c.id !== s.clubId && (!s.monClub || c.comp === s.monClub.comp))
+            .filter((c) => c.id !== s.equipeId && (!s.monClub || c.comp === s.monClub?.comp))
             .map((c) => [c.id, c.nom]),
         ],
         club,
@@ -193,15 +197,15 @@ export function rencontre(ctx) {
     m = s.match(ctx.id);
   if (!m) return null;
   if (m.score) return (ctx.remplacer(`rapport/${m.id}`), { titre: 'Rapport', corps: '' });
-  const nous = m.dom === s.clubId || m.ext === s.clubId,
-    adv = nous ? (m.dom === s.clubId ? m.ext : m.dom) : m.ext,
+  const nous = m.dom === s.equipeId || m.ext === s.equipeId,
+    adv = nous ? (m.dom === s.equipeId ? m.ext : m.dom) : m.ext,
     jouable = nous && m.date === s.date && !['annule', 'reporte', 'aconfirmer'].includes(m.statut);
   const suivre = (id) => s.meilleurs('decisif', { clubId: id, n: 3 });
   return {
     titre: `${s.club(m.dom).court} – ${s.club(m.ext).court}`,
     fil: [['Calendrier', 'calendrier']],
     corps: h`${affiche(s, m, {
-      actions: h`${nous && !jouable ? bouton('Préparer', { href: lien(`match/${m.id}`), icone: 'faChessBoard', genre: 'fort', raison: m.statut === 'annule' ? 'Ce match est annulé.' : null }) : ''}${bouton(nous ? 'Voir l’adversaire' : 'Voir le club', { href: lien('club/' + adv), icone: 'faShieldHalved' })}${jouable ? bouton('Jouer', { href: lien(`match/${m.id}`), genre: 'fort', icone: 'faFutbol' }) : ''}`,
+      actions: h`${nous && !jouable ? bouton('Préparer', { href: lien(`match/${m.id}`), icone: 'faChessBoard', genre: 'fort', raison: m.statut === 'annule' ? 'Ce match est annulé.' : null }) : ''}${bouton(nous ? 'Voir l’adversaire' : m.comp && s.estNation(m.dom) ? 'Voir la sélection' : 'Voir le club', { href: lien('club/' + adv), icone: 'faShieldHalved' })}${jouable ? bouton('Jouer', { href: lien(`match/${m.id}`), genre: 'fort', icone: 'faFutbol' }) : ''}`,
     })}
     <div class="grille"><div class="c4">${carte(
       'Informations pratiques',
@@ -247,6 +251,7 @@ export function journee(ctx) {
   const { s } = ctx,
     c = s.competition(ctx.id),
     tous = c && s.matchs.filter((m) => m.comp === c.id);
+  if (c?.international) return (ctx.remplacer(`competition/${c.id}`), { titre: c.nom, corps: '' });
   if (!tous?.length) return null;
   const n = Number(ctx.sous) || 1,
     max = Math.max(...tous.map((m) => m.journee)),

@@ -4,11 +4,14 @@
  * la valeur et la réputation n'entrent pas dans le calcul. Chaque mesure est comparée aux joueurs du même poste : un
  * gardien et un buteur aussi dominants l'un que l'autre obtiennent la même note. Aucun accès à la page.
  */
-export const VERSION_MODELE = 1;
+export const VERSION_MODELE = 2;
 export const POIDS = {
   ...{ qualite: 20, impact: 18, regularite: 10, decisif: 10 },
   ...{ titres: 22, role: 8, fairPlay: 3, leadership: 3, contexte: 6 },
 };
+/** Part d'un titre qui revient à tout titulaire, et points individuels à partir desquels il compte en entier. */
+const PART_COLLECTIVE = 0.45,
+  ACTEUR = 40;
 const INDIVIDUEL = ['qualite', 'impact', 'regularite', 'decisif'];
 /** Volume minimal pour une évaluation honnête. */
 export const MINIMUM = { matchs: 10, minutes: 900 };
@@ -203,7 +206,12 @@ export function noterSaisons(saisons) {
           tous = cles.reduce((s, k) => s + POIDS[k], 0);
         return max ? (tous * l.reduce((s, k) => s + d[k], 0)) / max : 0;
       };
-      const merite = bloc(INDIVIDUEL) + d.titres + d.role + bloc(['fairPlay', 'leadership', 'contexte']);
+      /* un trophée honore d'abord ceux qui l'ont gagné : un joueur discret d'une grande équipe en garde une part réduite */
+      const individuel = bloc(INDIVIDUEL),
+        partage = PART_COLLECTIVE + (1 - PART_COLLECTIVE) * Math.min(1, individuel / ACTEUR);
+      d.titres *= partage;
+      d.role *= partage;
+      const merite = individuel + d.titres + d.role + bloc(['fairPlay', 'leadership', 'contexte']);
       return { id: x.id, merite: borner(merite, 0, 100), detail: d };
     })
     .sort((a, b) => b.merite - a.merite || (a.id < b.id ? -1 : 1));

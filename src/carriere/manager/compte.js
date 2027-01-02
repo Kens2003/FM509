@@ -111,7 +111,8 @@ export function fraisAVenir(cout, depuis, date, jusque) {
 }
 /** Ce que rapporte et coûte un mois ordinaire, ligne par ligne. */
 export function previsions(m) {
-  const brut = m.poste.contrat ? Math.round(m.poste.contrat.salaire / 12) : 0,
+  /* un seul employeur à la fois : le club, sinon la fédération */
+  const brut = Math.round((m.poste.contrat?.salaire ?? m.sel?.poste?.salaire ?? 0) / 12),
     vie = coutDeVie(m),
     agent = m.carriere.agent?.cout ?? 0,
     recu = net(brut);

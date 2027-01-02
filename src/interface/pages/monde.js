@@ -55,7 +55,7 @@ export function monde(ctx) {
     opt = { comp: q.comp || undefined, pays: q.pays || undefined, niveau: q.niveau || undefined, n: 8 };
   return {
     titre: 'Monde du football',
-    actionsTete: bouton('Palmarès', { href: lien('palmares'), icone: 'faTrophy' }),
+    actionsTete: h`<div class="rang">${s.international ? bouton('Sélections', { href: lien('selections'), icone: 'faFlagCheckered' }) : ''}${bouton('Palmarès', { href: lien('palmares'), icone: 'faTrophy' })}</div>`,
     corps: h`${une && h`<div class="actualites"><a class="une" href="${lien('article/' + une.id)}">${trace()}${visuel(s, une, 104)}<div>${puce(une.categorie, 'accent')}<h2>${une.titre}</h2><p>${une.resume}</p><small>${date(une.date)}</small></div></a><div class="breves">${autres.slice(0, 4).map((a) => h`<a href="${lien('article/' + a.id)}">${visuel(s, a, 38)}<div><small>${a.categorie} · ${date(a.date, 'courte')}</small><b>${a.titre}</b></div></a>`)}</div></div>`}${bandeauBallonDor(s)}
     ${filtres(
       choix('saison', [['', s.saison]], '', 'Saison'),
@@ -118,7 +118,7 @@ function histoireDuMonde(s, q) {
   )}</div><div class="c4">${carte(
     'Rivalités',
     h2.rivalites.length
-      ? h`<ul class="simple">${h2.rivalites.map((r) => h`<li><span>${s.club(r.clubs[0])?.nom} – ${s.club(r.clubs[1])?.nom}</span>${jauge('', Math.round((r.force / 30) * 100), { texte: '', cls: 'courte' })}</li>`)}</ul>`
+      ? h`<ul class="simple">${h2.rivalites.map((r) => h`<li><span>${s.club(r.clubs[0])?.nom} – ${s.club(r.clubs[1])?.nom}</span>${jauge('', Math.round((r.force / 40) * 100), { texte: '', cls: 'courte' })}</li>`)}</ul>`
       : vide('faBolt', 'Aucune nouvelle rivalité.'),
     { ic: 'faTrophy' },
   )}${carte(

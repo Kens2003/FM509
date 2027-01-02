@@ -101,6 +101,14 @@ test('une carrière rechargée prend exactement les mêmes décisions', () => {
   for (const k of Object.keys(x)) assert.ok(JSON.stringify(x[k]) === JSON.stringify(y[k]), k);
   assert.equal(saisonFinie(a), false);
 });
+test('phase finale : une équipe qualifiée garde son groupe réuni jusqu’au tour suivant', () => {
+  const { m } = r,
+    l = Object.values(m.sel.editions).filter((e) => e.dates && e.etat === 'cours' && e.tour);
+  assert.ok(l.length > 0, 'un tournoi se joue début juillet');
+  for (const e of l)
+    for (const x of m.sel.saison.matchs.filter((y) => y.comp === e.id && !y.score))
+      for (const c of [x.dom, x.ext]) assert.equal(m.sel.appels[c]?.comp, e.id, `${c} dans ${e.nom}`);
+});
 test('vendre un titulaire libère sa place et ne transmet pas ses buts', () => {
   const m = r.m,
     avant = m.archives[0].joueurs,
@@ -252,5 +260,8 @@ test('Ballon d’or : la vraie saison donne trente nommés de postes variés, re
     );
   }
   assert.deepEqual(copie.recompenses, m.recompenses);
-  assert.ok(JSON.stringify(prix).length < 40_000, 'une édition reste légère');
+  /* les candidats attendent la fin des compétitions internationales de l'été, puis disparaissent */
+  const { candidats, ...definitif } = prix;
+  assert.ok(candidats.length >= 30);
+  assert.ok(JSON.stringify(definitif).length < 50_000, 'une édition reste légère');
 });

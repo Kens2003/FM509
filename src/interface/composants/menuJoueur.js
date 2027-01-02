@@ -15,7 +15,7 @@ import * as C from '../tactique/composition.js';
 
 /** Composition que ces actions modifient : le plan du prochain match s'il existe, sinon celle de la saison. */
 function compoVisee(s) {
-  const m = s.clubId ? s.prochains(s.clubId, 1)[0] : null,
+  const m = s.equipeId ? s.prochains(s.equipeId, 1)[0] : null,
     special = m && s.planMatch?.matchId === m.id;
   return {
     compo: special ? compoDuMatch(s, m) : compoCourante(s),

@@ -32,7 +32,10 @@ export async function preparer() {
     }),
   );
   const profils = JSON.parse(await readFile(new URL('../src/donnees/coachs/profils.json', import.meta.url), 'utf8'));
-  return { base, contrats, profils };
+  const selections = JSON.parse(
+    await readFile(new URL('../src/donnees/selections/selections.json', import.meta.url), 'utf8'),
+  );
+  return { base, contrats, profils, selections };
 }
 /** Un jour de plus ; notre match est joué par notre entraîneur, avec les mêmes règles que les autres. L'adjoint répond à la presse. */
 export function passerUnJour(m) {

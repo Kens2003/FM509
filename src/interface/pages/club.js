@@ -35,6 +35,7 @@ export function club(ctx) {
   const { s } = ctx,
     c = s.club(ctx.id);
   if (!c || c.reference) return null;
+  if (c.nation) return (ctx.remplacer(`selections/${c.id}`), { titre: c.nom, corps: '' });
   const o = ongletActif(ctx, ONGLETS),
     comp = s.competition(c.comp),
     cl = comp && s.classement(comp.id)?.find((x) => x.clubId === c.id),

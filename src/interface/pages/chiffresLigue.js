@@ -55,7 +55,7 @@ const PERIODES = [
   LANCES = ['corner', 'freekick', 'throw', 'penalty'];
 
 /** Un seul passage sur les matchs : totaux par équipe et par joueur. */
-export function totaux(matchs, { lieu } = {}) {
+export function totaux(matchs, { lieu, lire = (m) => m.cr } = {}) {
   const equipes = new Map(),
     joueurs = new Map();
   const vide_ = () => ({
@@ -64,7 +64,7 @@ export function totaux(matchs, { lieu } = {}) {
     ...{ menes: 0, repris: 0, menants: 0, laches: 0, fin: 0, entrants: 0, assistes: 0, jaunes: 0, rouges: 0 },
   });
   for (const m of matchs) {
-    const { buts, equipes: E } = m.cr;
+    const { buts, equipes: E } = lire(m);
     for (const i of [0, 1]) {
       if (lieu && (i === 0) !== (lieu === 'dom')) continue;
       const id = i ? m.ext : m.dom,
@@ -149,10 +149,12 @@ export function totaux(matchs, { lieu } = {}) {
 function perimetre(ctx, comp, avant) {
   const { s, q } = ctx,
     debut = q.periode ? ajouterJours(s.date, -Number(q.periode)) : null,
-    l = s.matchs.filter((m) => m.comp === comp.id && m.score && (!debut || m.date >= debut));
+    /* un périmètre large (toute l'Europe) donne sa propre règle, et une lecture qui ne garde rien en mémoire */
+    dedans = comp.dedans ?? ((m) => m.comp === comp.id),
+    l = s.matchs.filter((m) => m.score && dedans(m) && (!debut || m.date >= debut));
   return {
     l,
-    t: s.memo(`totaux${comp.id}|${debut ?? ''}|${q.lieu ?? ''}`, () => totaux(l, { lieu: q.lieu })),
+    t: s.memo(`totaux${comp.id}|${debut ?? ''}|${q.lieu ?? ''}`, () => totaux(l, { lieu: q.lieu, lire: comp.lire })),
     barre: filtres(
       avant,
       choix('periode', PERIODES, q.periode, 'Période'),
@@ -177,7 +179,7 @@ export function equipes(ctx, comp, avant) {
   const { s, q } = ctx,
     vue = ongletActif(ctx, VUES_EQUIPES, 'vue'),
     { l, t, barre } = perimetre(ctx, comp, avant),
-    lignes = [...t.equipes.values()];
+    lignes = [...t.equipes.values()].filter((x) => !comp.club || x.id === comp.club);
   const parMatch = q.base === 'match',
     n = (id, nom, f, titre) => ({
       ...{ id, nom, titre, num: true },
@@ -274,7 +276,9 @@ export function joueurs(ctx, comp, avant) {
     par90 = q.base === 'match',
     /* une moyenne par 90 minutes n'a de sens qu'avec du temps de jeu */
     seuil = par90 ? Math.min(450, Math.max(90, ...[...t.equipes.values()].map((x) => x.mj * 25))) : 0,
-    tous = [...t.joueurs.values()].map((x) => ({ ...x, qui: s.joueur(x.id) })).filter((x) => x.qui);
+    tous = [...t.joueurs.values()]
+      .map((x) => ({ ...x, qui: s.joueur(x.id) }))
+      .filter((x) => x.qui && (!comp.retenir || comp.retenir(x)));
   const J = {
       id: 'joueur',
       nom: 'Joueur',
@@ -440,7 +444,7 @@ export function joueurs(ctx, comp, avant) {
         'valeur:desc',
         'Aucun contrat ne se termine dans l’année.',
       ),
-    records: () => records(s, l, tous),
+    records: () => records(s, l, tous, comp.lire),
   };
   return h`${barre}${onglets(VUES_JOUEURS, vue, 'vue', 'Thèmes des joueurs')}${panneau(
     l.length
@@ -450,14 +454,14 @@ export function joueurs(ctx, comp, avant) {
     'vue',
   )}`;
 }
-function records(s, l, tous) {
+function records(s, l, tous, lire = (m) => m.cr) {
   const affiche = (m) =>
       h`<a href="${lien(`rapport/${m.id}`)}">${s.club(m.dom).court} <b>${m.score.join(' – ')}</b> ${s.club(m.ext).court}</a><small>${date(m.date, 'courte')}</small>`,
     haut = (f, n = 5) => [...l].sort((a, b) => f(b) - f(a) || (a.date < b.date ? -1 : 1)).slice(0, n),
     liste = (nom, ms) =>
       carte(nom, h`<ol class="rang-liste">${ms.map((m, i) => h`<li><i>${i + 1}</i>${affiche(m)}</li>`)}</ol>`);
   const exploits = l
-    .flatMap((m) => m.cr.equipes.flatMap((e) => e.joueurs.filter((x) => x.buts >= 3).map((x) => ({ m, x }))))
+    .flatMap((m) => lire(m).equipes.flatMap((e) => e.joueurs.filter((x) => x.buts >= 3).map((x) => ({ m, x }))))
     .sort((a, b) => b.x.buts - a.x.buts)
     .slice(0, 6);
   return h`<div class="trois-cartes">${liste(

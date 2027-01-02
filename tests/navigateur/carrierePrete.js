@@ -17,7 +17,7 @@ if (!m.messages.some((x) => x.decision?.reunion)) throw new Error('La direction 
 inviter(m, { genre: 'point' });
 process.stdout.write(
   JSON.stringify({
-    ...{ format: 'fm509-carriere', version: 3, id: 'essai-carriere', nom: 'Carrière de Alex Test' },
+    ...{ format: 'fm509-carriere', version: 4, id: 'essai-carriere', nom: 'Carrière de Alex Test' },
     manager: { nom: 'Alex Test', nationalite: 'FRA', age: 40 },
     ...{ clubId: CLUB, clubNom: 'Barcelona', date: m.date, saison: '2026-2027', creeLe: 1, sauveLe: 2, tempsJeu: 1 },
     donnees: { monde: m.enregistrer() },

@@ -24,9 +24,17 @@ test('rivalité : née de finales répétées, sans doublon, jamais d’un match
   assert.equal(C.intensite(m, 'A', 'B'), 0);
   C.apresMatch(m, finale('f1'));
   C.apresMatch(m, finale('f1'));
-  assert.equal(C.intensite(m, 'B', 'A'), 6);
+  assert.equal(C.intensite(m, 'B', 'A'), 5);
   assert.equal(C.estRival(m, 'A', 'B'), false);
-  C.apresMatch(m, finale('f2'));
+  /* beaucoup d'affrontements dans la même saison ne suffisent pas */
+  for (const k of [2, 3, 4, 5]) C.apresMatch(m, finale(`f${k}`));
+  assert.ok(C.intensite(m, 'A', 'B') >= C.SEUIL_RIVAL);
+  assert.equal(C.estRival(m, 'A', 'B'), false);
+  for (const an of [2031, 2032, 2033]) {
+    assert.equal(C.estRival(m, 'A', 'B'), false);
+    m.annee = an;
+    C.apresMatch(m, { ...finale(`g${an}`), date: `${an + 1}-05-20` });
+  }
   assert.equal(C.estRival(m, 'A', 'B'), true);
   assert.equal(m.chronique.faits.filter((f) => f.genre === 'rivalite').length, 1);
   /* les rivalités de départ restent */

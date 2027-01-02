@@ -6,14 +6,15 @@
 import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
 import { CLES_ATTRIBUTS } from '../donnees/configuration/attributs.js';
 import { RETOUCHES } from '../donnees/configuration/references.js';
+import { rivauxDe } from '../donnees/configuration/rivalites.js';
 import { VERSION_CALIBRAGE } from '../donnees/configuration/calibrage.js';
 import { moyennes } from '../donnees/services/calculMoyenne.js';
 import { generateur } from '../donnees/services/hasard.js';
 import { espacer } from '../competitions/espacement.js';
 import { EXTERNES, effectifExterne, ficheClub } from '../competitions/externes.js';
 import { etape as etapeEpreuve, regleDe } from '../competitions/epreuves.js';
-import { semainesPrises } from '../competitions/formats.js';
-import { appelerJeune, ouvrirPhase } from './saisons.js';
+import { TREVES_HIVER, semainesPrises } from '../competitions/formats.js';
+import { appelerJeune, ouvrirPhase, terminerCarrieres } from './saisons.js';
 import { Saison } from '../saison/saison.js';
 import { formationActuelle } from '../tactique/formations.js';
 import { creerCoach, preparer } from '../tactique/coach.js';
@@ -32,6 +33,7 @@ import {
 } from './finances.js';
 import { plafondAutorise } from './budgets.js';
 import * as clauses from './clauses.js';
+import * as demographie from './demographie.js';
 import * as J from './joueurs.js';
 import { statutPour } from './marche.js';
 import * as mercato from './mercato.js';
@@ -44,6 +46,7 @@ import * as analyste from './analyste.js';
 import * as medical from './medical.js';
 import * as projet from './projet.js';
 import * as reports from '../competitions/reports.js';
+import * as selections from '../selections/index.js';
 import * as climat from './climat.js';
 import * as reglement from './reglement.js';
 import * as negociations from './negociations.js';
@@ -56,6 +59,7 @@ import * as carriere from './manager/index.js';
 import * as entrainement from './entrainement.js';
 import * as habitudes from './habitudes.js';
 import * as personnel from './personnel.js';
+import * as staffClubs from './staffClubs.js';
 import * as presse from './presse/entretien.js';
 import * as formation from './formation.js';
 import * as tempsDeJeu from './tempsDeJeu.js';
@@ -112,6 +116,7 @@ export class Monde {
    * `base` : base de données dont les dix championnats sont chargés. `contrats` : Map joueur → contrat de la base.
    * `ancienne` : saison d'une sauvegarde d'avant les coupes ; ses résultats sont gardés, voir `rattraper`.
    * `personne` : fiche du manager remplie à la création, ou null ; voir manager/personne.js.
+   * `selections` : contenu de selections.json ; sans lui, aucune équipe nationale n'existe et le reste ne change pas.
    * `profils` : catalogue des entraîneurs. `etat` : ce que donnait `enregistrer()`, ou null pour un monde neuf.
    */
   constructor({
@@ -125,6 +130,7 @@ export class Monde {
     personne = null,
     etat = null,
     ancienne = null,
+    selections: international = null,
   }) {
     Object.assign(this, { base, profils: new Map(profils.map((p) => [p.id, p])), graine: etat?.graine ?? graine });
     this.date = etat?.date ?? date;
@@ -183,14 +189,24 @@ export class Monde {
     this.fiches = new Map();
     this.peupler(contrats, etat);
     this.installerClubs(etat);
+    /* une carrière d'avant les sélections les découvre aujourd'hui, sans passé inventé */
+    this.internationalSauve = international ? null : (etat?.selections ?? null);
+    selections.ouvrir(this, international, etat?.selections ?? null);
     if (etat) this.saison = this.creerSaison(etat.saison);
     else ouvrirPhase(this);
-    for (const id of this.clubs.keys()) this.mesurer(id);
+    for (const [id, c] of this.clubs) {
+      /* une partie relue garde les dernières mesures connues du monde ; une ancienne sauvegarde les refait */
+      if (c.mesure) [c.niveau, c.force] = c.mesure;
+      else this.mesurer(id);
+      delete c.mesure;
+    }
     personnel.equipe(this);
+    staffClubs.ouvrir(this, etat?.staffMonde);
     if (etat) {
       verifierContrat(this);
       carriere.ouvrir(this, personne, true);
-      return formation.ouvrir(this);
+      formation.ouvrir(this);
+      return demographie.ouvrir(this, etat.population);
     }
     this.attribuerStatuts();
     climat.ouvrir(this);
@@ -198,6 +214,7 @@ export class Monde {
     if (this.moi) prendreClub(this, this.moi);
     fixerObjectifs(this);
     formation.ouvrir(this);
+    demographie.ouvrir(this);
   }
 
   /* ---------- Installation ---------- */
@@ -298,12 +315,18 @@ export class Monde {
     for (const id of this.externes.keys()) ajouter(id);
     for (const id of Object.keys(etat?.clubs ?? {})) ajouter(id);
   }
+  /** Rivaux de la base et derbys historiques, sans doublon. */
+  rivauxDe(f) {
+    this.parNom ??= new Map([...this.base.clubs.values()].map((c) => [c.identite.nomCourt, c.id]));
+    const l = rivauxDe(f.identite.nomCourt).map((n) => this.parNom.get(n));
+    return [...new Set([...(f.rivalites ?? []), ...l])].filter(Boolean);
+  }
   ajouterClub(id, sauve = null) {
     const f = this.base.club(id) ?? ficheClub(id),
       ligue = Object.keys(this.divisions).find((l) => this.divisions[l].includes(id)) ?? null,
       entraineur = f.sportif?.entraineurId ?? `X${id}`;
     const c = {
-      ...{ id, nom: f.identite.nomCourt, pays: f.identite.pays, rivaux: f.rivalites ?? [], ligue },
+      ...{ id, nom: f.identite.nomCourt, pays: f.identite.pays, rivaux: this.rivauxDe(f), ligue },
       division: ligue
         ? (this.base.championnats.get(ligue)?.niveau ?? 1)
         : EXTERNES.get(id)?.troisieme || this.base.club(id)
@@ -446,10 +469,12 @@ export class Monde {
   creerSaison(etat = null) {
     const n = this.annee - 2026,
       competitions = Object.entries(this.divisions).map(([id, clubs]) => {
-        const e = this.edition(id);
+        const e = this.edition(id),
+          championnat = this.base.championnats.get(id);
         return {
           ...{ id, clubs, debut: deplacerAnnee(e.dateDebut, n), fin: deplacerAnnee(e.dateFin, n) },
           journees: e.nombreJournees,
+          repos: TREVES_HIVER[`${championnat.pays}-${championnat.niveau}`] ?? null,
         };
       });
     const s = new Saison({
@@ -466,10 +491,15 @@ export class Monde {
       for (const m of s.championnats.get(c.id).matchs) if (m.journee === c.journees) m.fixe = true;
     return s;
   }
+  /** Vrai pour une rencontre de sélections : mêmes appels, autres règles. */
+  international(m) {
+    return Boolean(this.sel?.saison.parId.has(m.id));
+  }
   matchDe(id) {
-    return this.saison.parId.get(id);
+    return this.saison.parId.get(id) ?? this.sel?.saison.parId.get(id);
   }
   regleDe(m) {
+    if (this.international(m)) return selections.editions.regleDe(this, m);
     return regleDe(this.epreuves[m.comp], m, (id) => this.matchDe(id));
   }
   /** Fait avancer toutes les épreuves qui le peuvent, puis vérifie les repos. */
@@ -530,7 +560,8 @@ export class Monde {
   /* ---------- Un match ---------- */
   plan(club, m, forces) {
     const c = this.clubs.get(club),
-      tous = this.effectif(club),
+      /* un appelé en sélection est loin : même en dernier recours, il ne joue pas */
+      tous = this.effectif(club).filter((j) => !j.appel),
       vue = (j) => ({
         ...{ id: j.id, poste: j.poste, secondaires: j.secondaires, notes: j.notes, moy: j.moy },
         ...{
@@ -544,10 +575,15 @@ export class Monde {
         limite: j.reprise?.limite ?? null,
         priorite: { icone: 1.6, pilier: 1, titulaire: 0.5, espoir: 0.3 }[j.contrat?.statut] ?? 0,
       });
+    for (let k = 0; tous.length < 14 && k < 14; k++)
+      tous.push(appelerJeune(this, c, ['CB', 'CM', 'ST', 'RB', 'LB'][k % 5], generateur(this.graine, m.id, club, k)));
     let l = tous.filter((j) => J.disponible(j, m.comp));
     if (!l.some((j) => j.poste === 'GK')) {
       /* plus aucun gardien disponible : un jeune du centre est appelé */
-      l.push(appelerJeune(this, c, 'GK', generateur(this.graine, m.id, club, 'gardien')));
+      const jeune = appelerJeune(this, c, 'GK', generateur(this.graine, m.id, club, 'gardien'));
+      l.push(jeune);
+      /* il reste du groupe même si l'effectif doit être repris en entier juste après */
+      tous.push(jeune);
       this.incidents.push({ date: this.date, clubId: club, type: 'gardien appelé du centre' });
     }
     if (l.length < 14 || l.filter((j) => j.poste !== 'GK').length < 10) {
@@ -568,10 +604,12 @@ export class Monde {
   }
   /** Les deux plans d'une rencontre ; le même objet sert au calcul rapide et au direct. */
   plans(m) {
+    if (this.international(m)) return selections.plans(this, m);
     const f = [m.dom, m.ext].map((id) => this.clubs.get(id).force);
     return [this.plan(m.dom, m, { nous: f[0], eux: f[1] }), this.plan(m.ext, m, { nous: f[1], eux: f[0] })];
   }
   simuler(m) {
+    if (this.international(m)) return selections.simuler(this, m);
     const [a, b] = this.plans(m),
       r = this.saison.simuler(m, (id) => (id === m.dom ? a : b), this.regleDe(m) ?? {});
     this.apresMatch(
@@ -587,6 +625,7 @@ export class Monde {
   }
   /** Résultat d'un match dirigé par l'humain : mêmes conséquences que les autres. */
   noter(m, cr) {
+    if (this.international(m)) return selections.noterMatch(this, m, cr);
     const regle = m.score ? null : this.regleDe(m);
     if (regle?.tab && !cr.tab) {
       const [a, b] = regle.cumul ?? [0, 0];
@@ -682,6 +721,8 @@ export class Monde {
 
   /* ---------- Le temps ---------- */
   get matchDuJour() {
+    const nation = selections.notreMatch(this);
+    if (nation) return nation;
     if (!this.moi) return null;
     return (
       (this.saison.parDate.get(this.date) ?? []).find((m) => !m.score && (m.dom === this.moi || m.ext === this.moi)) ??
@@ -693,6 +734,7 @@ export class Monde {
     if (this.matchDuJour) throw new Error('Un match vous attend aujourd’hui.');
     const joues = this.saison.aJouer(this.date);
     for (const m of joues) this.simuler(m);
+    const internationaux = this.sel ? selections.jouer(this) : [];
     /* notre propre match est déjà joué et n'est pas dans `joues` : une finale seule ce jour-là doit donner un vainqueur */
     const duJour = this.saison.parDate.get(this.date) ?? [];
     if (duJour.length || !this.saison.autres.length) this.tirages();
@@ -704,7 +746,7 @@ export class Monde {
     habitudes.jour(this);
     this.administrer();
     nouvelles.apresJournee(this, duJour);
-    return joues;
+    return [...joues, ...internationaux];
   }
   administrer() {
     this.finirPrets();
@@ -744,6 +786,8 @@ export class Monde {
     carriere.jour(this);
     formation.jour(this);
     suites.jour(this);
+    selections.jour(this);
+    terminerCarrieres(this);
     ballonOr.jour(this);
     vie.jour(this);
     annonces.jour(this);
@@ -1029,6 +1073,7 @@ export class Monde {
       clubs[id] = {
         ...{ coach: c.coach, culture: c.culture, interim: c.interim, fin: c.fin, bilan: c.bilan ?? null },
         /* absents tant que rien ne s'est passé, et dans les anciennes sauvegardes */
+        mesure: [c.niveau, c.force],
         ...(c.siege ? { siege: c.siege } : {}),
         ...(c.niveauDepart ? { niveauDepart: c.niveauDepart } : {}),
         ...(c.bancs ? { bancs: c.bancs } : {}),
@@ -1064,6 +1109,7 @@ export class Monde {
         programme: this.programme,
         travail: this.travail,
         staff: this.staff,
+        staffMonde: this.staffMonde,
         clauses: this.clauses,
         memoires: this.memoires,
         pourparlers: this.pourparlers,
@@ -1084,11 +1130,16 @@ export class Monde {
         heure: this.heure,
         vusRecruteur: this.vusRecruteur,
         courrier: this.courrier,
+        population: this.population,
         divisions: this.divisions,
         clubs,
         joueurs,
       },
       ...{ externes: Object.fromEntries(this.externes), saison: this.saison.enregistrer() },
+      /* des sélections non chargées ne se perdent jamais */
+      ...(this.sel || this.internationalSauve
+        ? { selections: selections.enregistrer(this) ?? this.internationalSauve }
+        : {}),
     });
   }
 }

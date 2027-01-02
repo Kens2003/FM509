@@ -19,14 +19,14 @@ const lire = (x) => {
 };
 /** Les derniers matchs joués d'un club, du plus ancien au plus récent. */
 const derniers = (m, id, n = 5) =>
-  m.saison.matchs
+  (m.clubs.has(id) ? m.saison : m.sel.saison).matchs
     .filter((x) => x.score && (x.dom === id || x.ext === id) && x.date <= m.date)
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-n);
 
-/** `clubId` : l'adversaire. La finesse dépend de l'analyste du club dirigé. */
+/** `clubId` : l'adversaire, club ou nation. La finesse dépend de l'analyste du club dirigé. */
 export function rapport(m, clubId) {
-  const c = m.clubs.get(clubId),
+  const c = m.clubs.get(clubId) ?? m.sel.coachs[clubId],
     l = derniers(m, clubId),
     finesse = effet(m, 'analyste'),
     faits = [],

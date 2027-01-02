@@ -6,6 +6,7 @@
  */
 import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
 import { EUROPE } from './formats.js';
+import { fenetreDu } from '../selections/reglages.js';
 import { jourSemaine } from '../saison/calendrier.js';
 
 export const REPOS_VISE = 72;
@@ -42,7 +43,8 @@ export function possibles(m) {
             : j
               ? [4, 5, 6, 7]
               : [-3, -2, -1, 0],
-    jours = numeros.map((k) => ajouterJours(lundi, k));
+    /* une fenêtre FIFA appartient aux sélections, sauf si le match s'y trouvait déjà */
+    jours = numeros.map((k) => ajouterJours(lundi, k)).filter((d) => d === m.date || !fenetreDu(d));
   return jours.flatMap((date) => HEURES[jourSemaine(date)].map((heure) => ({ date, heure })));
 }
 

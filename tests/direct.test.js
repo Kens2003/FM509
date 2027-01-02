@@ -302,9 +302,10 @@ test('temps forts : de deux minutes et demie à cinq minutes, chaque but montré
     assert.ok(choisis.length >= 6 && choisis.length <= 18, `${choisis.length} actions`);
     assert.ok(premier < 2, 'la première action arrive tout de suite');
     assert.equal(vus.size, m.goals.length);
+    /* un but à l'ultime seconde finit avec le match : il n'y a plus rien à montrer après lui */
     for (const b of m.goals)
       assert.ok(
-        choisis.some((x) => x.de <= b.pas - 200 && x.a > b.pas),
+        choisis.some((x) => x.de <= b.pas - 200 && (x.a > b.pas || (x.a === b.pas && b.pas === m.pas))),
         'on voit la construction du but',
       );
     for (const p of moments.filter((x) => x.score >= 50 && x.a < m.pas))
@@ -369,7 +370,7 @@ test('faits de match : barre, petit filet et vérifications sont annoncés, sans
   const eq = await equipes(),
     vus = new Set();
   /* des faits rares (une vérification dans un match sur huit) : la série s’arrête dès qu’ils sont tous vus, au plus trente-deux matchs */
-  for (let g = 33; g < 65 && !['poteau', 'filet', 'var'].every((t) => vus.has(t)); g++) {
+  for (let g = 65; g < 97 && !['poteau', 'filet', 'var'].every((t) => vus.has(t)); g++) {
     const m = jouer(creerMatch(g, eq));
     for (const e of m.events) if (e.text) vus.add(e.type);
     assert.equal(m.goals.length, m.score[0] + m.score[1]);

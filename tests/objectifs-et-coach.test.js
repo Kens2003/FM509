@@ -41,8 +41,8 @@ test('coach de l’année : mêmes faits, même podium, et jamais sans assez de 
   assert.ok(podium[0].merite >= podium[1].merite);
 });
 
-test('coach de l’année : six critères qui comptent, dont l’effectif et la discipline', () => {
-  assert.equal(Object.keys(POIDS).length, 6);
+test('coach de l’année : huit critères qui comptent, dont l’effectif et la discipline', () => {
+  assert.equal(Object.keys(POIDS).length, 8);
   assert.equal(Math.round(Object.values(POIDS).reduce((s, p) => s + p, 0) * 100), 100);
   const ligue = parNom('Barcelona').ligue,
     finals = { [ligue]: [...m.divisions[ligue]] },
@@ -51,6 +51,46 @@ test('coach de l’année : six critères qui comptent, dont l’effectif et la 
   club.niveauDepart = club.niveau - 2;
   const apres = coachDeLaSaison(m, finals).find((x) => x.clubId === premier.clubId);
   assert.ok(apres.merite > premier.merite);
+});
+
+test('coach de l’année : le champion qui gagne aussi la Ligue des champions devance nettement un bon troisième', () => {
+  const neuf = new Monde({ base, contrats, graine: 7, date: '2026-07-01', moi: null }),
+    liga = parNom('Barcelona').ligue,
+    anglais = parNom('Crystal Palace').ligue,
+    /* le club cité gagne tout, l'autre finit troisième derrière plus riche que lui */
+    jouer = (ligue, favori, points) => {
+      const l = neuf.saison.championnats.get(ligue).matchs;
+      l.filter((x) => [x.dom, x.ext].includes(favori)).forEach((x, i) => {
+        const gagne = i % 10 < points;
+        x.score = (x.dom === favori) === gagne ? [2, 0] : [0, 2];
+      });
+      for (const x of l) x.score ??= [1, 1];
+    },
+    ordre = (ligue, id, place) => {
+      const l = neuf.divisions[ligue].filter((x) => x !== id);
+      l.splice(place - 1, 0, id);
+      return l;
+    },
+    barca = parNom('Barcelona').id,
+    palace = parNom('Crystal Palace').id;
+  jouer(liga, barca, 8);
+  jouer(anglais, palace, 6);
+  const finale = {
+    id: 'UCL-F',
+    comp: 'UCL',
+    tour: 'Finale',
+    dom: barca,
+    ext: palace,
+    score: [2, 0],
+    date: '2027-05-29',
+  };
+  neuf.saison.matchs = [...neuf.saison.matchs, finale];
+  neuf.epreuves = { ...neuf.epreuves, UCL: { ...neuf.epreuves.UCL, id: 'UCL', type: 'europe', vainqueur: barca } };
+  const l = coachDeLaSaison(neuf, { [liga]: ordre(liga, barca, 1), [anglais]: ordre(anglais, palace, 3) }, 60),
+    flick = l.find((x) => x.clubId === barca),
+    glasner = l.find((x) => x.clubId === palace);
+  assert.equal(l[0].clubId, barca);
+  assert.ok(flick.merite >= glasner.merite + 8, `${flick.merite} contre ${glasner.merite}`);
 });
 
 test('classement de départ : le PSG devant, puis le Barça au-dessus du Real, Arsenal à leur niveau', () => {

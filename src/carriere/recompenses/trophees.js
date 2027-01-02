@@ -7,7 +7,7 @@ import { FORMATIONS } from '../../tactique/formations.js';
 import { aptitudeAu, familiarite, meilleurOnze } from '../../tactique/onze.js';
 import { ageDe } from '../joueurs.js';
 import { poster, publier } from '../vie.js';
-import { FAMILLES } from './notation.js';
+import { FAMILLES, POIDS } from './notation.js';
 
 /** Libellés remplaçables sans toucher aux données. */
 export const PRIX = {
@@ -19,9 +19,14 @@ export const PRIX = {
 };
 export const SOULIER = 'Soulier d’or FM509';
 export const GOLDEN = 'Golden Boy FM509';
-const AGE_GOLDEN = 20,
-  MINUTES_GOLDEN = 900,
+const MINUTES_GOLDEN = 900,
   MATCHS_EUROPE = 6;
+/** Poids du Golden Boy : l'année d'un jeune, jugée à son poste. */
+export const POIDS_GOLDEN = {
+  ...{ performance: 0.35, progression: 0.2, impact: 0.15, grandsMatchs: 0.15, regularite: 0.1, discipline: 0.05 },
+};
+/** Lauréats d'avant la carrière encore assez jeunes : le prix ne se gagne qu'une fois. */
+const DEJA_GOLDEN = ['Lamine Yamal', 'Désiré Doué'];
 const LIGNES = {
   ...{ gardien: 'gardien', central: 'defenseur', lateral: 'defenseur', recuperateur: 'milieu', relayeur: 'milieu' },
   buteur: 'attaquant',
@@ -29,36 +34,99 @@ const LIGNES = {
 /** Un meneur est un milieu ; un ailier, un attaquant. */
 const ligneDe = (poste) =>
   ['AM', 'LM', 'RM'].includes(poste) ? 'milieu' : (LIGNES[FAMILLES[poste] ?? 'relayeur'] ?? 'attaquant');
-const AGE_JEUNE = 21;
-
-/** `notes` : [{ id, merite }] du meilleur au moins bon ; `parId` : le relevé de chacun. */
-export function attribuer(m, notes, parId) {
-  const lauriers = ({ id }) => {
-    const j = m.joueurs.get(id),
-      x = parId.get(id),
-      { matchs, buts, passes, inviolables } = x.faits;
-    return {
-      ...{ id, nom: j.nom, poste: j.poste, clubId: x.clubs[0].id, club: m.clubs.get(x.clubs[0].id)?.nom ?? '' },
-      ...{ matchs, buts, passes, inviolables },
+/** Trophée Kopa et prix des jeunes : moins de vingt et un ans au 1er août qui clôt la période. */
+const AGE_JEUNE = 20;
+const finDePeriode = (annee) => `${annee + 1}-08-01`;
+/**
+ * Éligible au Golden Boy : né à partir du 1er janvier de la vingtième année avant le prix, en première division, jamais
+ * lauréat. L'âge se lit à cette date fixe, jamais au jour de la clôture.
+ */
+export function eligibleGolden(m, annee, { id, club, minutes }) {
+  const j = m.joueurs.get(id);
+  return (
+    j.naissance >= `${annee + 1 - 20}-01-01` &&
+    minutes >= MINUTES_GOLDEN &&
+    m.clubs.get(club)?.division === 1 &&
+    !DEJA_GOLDEN.includes(j.nom) &&
+    !m.recompenses.some((r) => r.trophees?.golden?.id === id && r.annee !== annee)
+  );
+}
+/** Progression d'un jeune, de 0 à 1 : temps de jeu et niveau de ses matchs, comparés à la saison précédente. */
+export function progression(m, id, faits) {
+  const avant = m.archives.findLast((a) => a.annee < m.annee || a.annee === m.annee - 1)?.joueurs?.[id];
+  /* première saison de la carrière : rien à comparer, note neutre */
+  if (!m.archives.some((a) => a.annee === m.annee - 1)) return 0.5;
+  const l = avant ?? [],
+    minutes = l.reduce((s, x) => s + x[3], 0),
+    matchs = l.reduce((s, x) => s + x[2], 0),
+    note = matchs ? l.reduce((s, x) => s + x[6], 0) / matchs / 10 : 6.2,
+    role = (faits.minutes - minutes) / 2200,
+    niveau = (faits.note - note) / 0.55;
+  return Math.max(0, Math.min(1, 0.42 + role * 0.4 + niveau * 0.3));
+}
+const part = (d, k) => Math.max(0, Math.min(1, (d?.[k] ?? 0) / POIDS[k]));
+/** Note d'un candidat au Golden Boy, sur 100. Chaque mesure est déjà comparée aux joueurs du même poste. */
+export function noterGolden(c) {
+  const i = c.international,
+    club = part(c.detail, 'qualite'),
+    d = {
+      performance: i ? club * (1 - i.poids) + (i.note / 100) * i.poids : club,
+      progression: c.progression ?? 0.5,
+      impact: part(c.detail, 'impact'),
+      grandsMatchs: part(c.detail, 'decisif'),
+      regularite: part(c.detail, 'regularite') * 0.5 + Math.min(1, c.faits.minutes / 2800) * 0.5,
+      discipline: part(c.detail, 'fairPlay'),
     };
+  return {
+    note: Math.round(Object.entries(POIDS_GOLDEN).reduce((s, [k, w]) => s + 100 * w * d[k], 0) * 100) / 100,
+    detail: d,
   };
-  const premier = (f) => {
-    const x = notes.find((n) => f(m.joueurs.get(n.id)));
-    return x ? lauriers(x) : null;
-  };
-  const prix = {
-    ...Object.fromEntries(
-      ['gardien', 'defenseur', 'milieu', 'attaquant'].map((k) => [k, premier((j) => ligneDe(j.poste) === k)]),
-    ),
-    jeune: premier((j) => ageDe(j, m.date) <= AGE_JEUNE),
+}
+
+/** Prix comptés dans les championnats et en Europe : définitifs dès la fin de la saison de clubs. */
+export const attribuerClubs = (m, parId) => {
+  const lauriers = ({ id }) => {
+    const x = parId.get(id);
+    return fiche(m, { id, clubs: x.clubs, faits: x.faits });
   };
   return {
-    prix,
-    onze: onzeDeLannee(m, notes, lauriers),
     soulier: soulier(m, parId, lauriers),
     championnats: championnats(m, parId, lauriers),
     europe: europeennes(m, parId, lauriers),
-    golden: premier((j) => ageDe(j, m.date) <= AGE_GOLDEN && (parId.get(j.id)?.faits.minutes ?? 0) >= MINUTES_GOLDEN),
+  };
+};
+const fiche = (m, { id, clubs, faits: { matchs, buts, passes, inviolables } }) => {
+  const j = m.joueurs.get(id);
+  return {
+    ...{ id, nom: j.nom, poste: j.poste, clubId: clubs[0].id, club: m.clubs.get(clubs[0].id)?.nom ?? '' },
+    ...{ matchs, buts, passes, inviolables },
+  };
+};
+/**
+ * Prix votés, sélection comprise. `candidats` : [{ id, merite, detail, international, faits, clubs, progression, golden }]
+ * du meilleur au moins bon.
+ */
+export function attribuerVotes(m, candidats, annee) {
+  const premier = (f) => {
+      const x = candidats.find((n) => f(m.joueurs.get(n.id), n));
+      return x ? fiche(m, x) : null;
+    },
+    dorees = candidats
+      .filter((x) => x.golden)
+      .map((x) => ({ x, ...noterGolden(x) }))
+      .sort((a, b) => b.note - a.note || (a.x.id < b.x.id ? -1 : 1));
+  return {
+    prix: {
+      ...Object.fromEntries(
+        ['gardien', 'defenseur', 'milieu', 'attaquant'].map((k) => [k, premier((j) => ligneDe(j.poste) === k)]),
+      ),
+      jeune: premier((j) => ageDe(j, finDePeriode(annee)) <= AGE_JEUNE),
+    },
+    onze: onzeDeLannee(m, candidats, (x) => fiche(m, x.clubs ? x : candidats.find((c) => c.id === x.id))),
+    golden: dorees[0] ? fiche(m, dorees[0].x) : null,
+    /* les suivants, pour l'explication du vote */
+    dauphins: dorees.slice(1, 5).map(({ x, note }) => ({ ...fiche(m, x), note })),
+    noteGolden: dorees[0] ? { note: dorees[0].note, detail: dorees[0].detail } : null,
   };
 }
 
@@ -99,6 +167,7 @@ function soulier(m, parId, lauriers) {
  */
 function onzeDeLannee(m, notes, lauriers) {
   const recentes = m.recompenses
+      .filter((r) => r.trophees?.onze && ['nommes', 'ceremonie', 'revele', 'archive'].includes(r.etat))
       .slice(-3)
       .map((r) => r.trophees?.onze?.formation)
       .filter(Boolean),
@@ -154,7 +223,7 @@ function championnats(m, parId, lauriers) {
         (x) => x.inviolables,
       ),
       jeune: haut(
-        reguliers.filter((x) => ageDe(x.j, m.date) <= AGE_JEUNE),
+        reguliers.filter((x) => ageDe(x.j, finDePeriode(m.annee)) <= AGE_JEUNE),
         (x) => x.somme,
       ),
     };

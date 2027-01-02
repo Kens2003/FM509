@@ -6,6 +6,7 @@
  * ont été établis avec la France et le Brésil, dont les points forts valent 16 à 19, soit 80 à 95 sur 100.
  */
 import { CLES_ATTRIBUTS, replier } from '../configuration/attributs.js';
+import { ROLE_OFFENSIF } from '../configuration/references.js';
 import {
   EMPLACEMENTS_MOTEUR,
   MAITRISE_GARDIEN,
@@ -87,6 +88,8 @@ export function traits(notes, emplacement, id, profil = null) {
   if (emplacement === 'CM' || emplacement === 'AM')
     t.k.box = Math.round(Math.min(1.3, 0.75 + fort('appels', 60, 0.015) + fort('finition', 64, 0.012)) * 100) / 100;
   if (emplacement === 'DM' && n('appels') >= 72) t.k.box = 0.7;
+  /* même rôle que dans le calcul rapide : il entre plus ou moins souvent dans la surface */
+  if (t.k.box && ROLE_OFFENSIF[id]) t.k.box = Math.round(t.k.box * ROLE_OFFENSIF[id].but * 100) / 100;
   if (emplacement === 'ST') {
     t.k.depth = Math.round(Math.min(1.8, 0.5 + fort('vitesse', 72, 0.06)) * 100) / 100;
     if (n('tete') >= 82) t.near = 1;
@@ -350,6 +353,18 @@ export function preparerMatch(domicile, exterieur) {
     a.couleurs = tenue(a.couleurs.maillot, [b.couleurs.maillot, ...(b0 ? [b0.couleurs.gardien] : [])]);
   if (!exterieur.origine) b.couleurs = tenue(b.couleurs.maillot, [a.couleurs.maillot, a.couleurs.gardien]);
   return [a, b];
+}
+
+/** Deux nations prêtes à recevoir leur plan : nom, code et maillots bien distincts. `n` : { id, nom, tenue }. */
+export function equiperNations(a, b) {
+  const un = a.tenue.principale,
+    deux =
+      [b.tenue.principale, b.tenue.seconde, ...NEUTRES].find((m) => ecartCouleur(m, un) > 120) ?? b.tenue.principale,
+    habit = (n, maillot, eviter) => ({
+      ...{ clubId: n.id, name: n.nom, code: n.id, article: n.nom, couleurs: tenue(maillot, eviter) },
+    }),
+    x = habit(a, un, [deux]);
+  return [x, habit(b, deux, [un, x.couleurs.gardien])];
 }
 
 /** Statistiques individuelles d'un match terminé, rattachées aux identifiants permanents. */

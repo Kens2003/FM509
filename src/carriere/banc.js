@@ -327,6 +327,7 @@ export function refusCandidature(m, clubId) {
   const c = m.clubs.get(clubId);
   if (!c?.interim || !c.ligue || clubId === m.moi || quitteRecemment(m, clubId))
     return 'Ce poste n’est plus disponible.';
+  if (m.sel?.poste) return 'Vous dirigez une sélection : quittez-la d’abord.';
   if (protege(m)) return 'Un défi en cours ne permet pas de changer de club.';
   const ferme = carriere.eligibilite.refus(m, c);
   if (ferme) return ferme;
@@ -429,8 +430,14 @@ function relancerCarriere(m) {
 
 /* ---------- Les clubs du jeu ---------- */
 /** Entraîneurs du catalogue sans club. */
+/** Entraîneurs qui ont déjà un employeur, club ou sélection. */
+const occupes = (m) =>
+  new Set([
+    ...[...m.clubs.values()].map((c) => c.coach.id),
+    ...Object.values(m.sel?.coachs ?? {}).map((c) => c.coach.id),
+  ]);
 function libres(m) {
-  const pris = new Set([...m.clubs.values()].map((c) => c.coach.id));
+  const pris = occupes(m);
   return [...m.profils.values()].filter((p) => !pris.has(p.id) && p.id !== 'moi');
 }
 /** Une proposition de poste ne reste pas ouverte après la nomination d'un autre entraîneur. */
@@ -611,7 +618,7 @@ function prolongerInterim(m, c, refus) {
 }
 export function nommer(m, c) {
   /* un candidat a pu signer ailleurs entre-temps */
-  const pris = new Set([...m.clubs.values()].map((x) => x.coach.id)),
+  const pris = occupes(m),
     liste = c.interim?.candidats?.length ? c.interim.candidats : candidats(m, c, null),
     refus = [];
   let choisi = null;
@@ -703,6 +710,7 @@ export function changerDeClub(m, vers) {
     ancien = m.moi ? m.clubs.get(m.moi) : null,
     moi = ancien?.coach ?? m.poste.coach;
   if (!nouveau?.ligue || vers === m.moi) throw new Error('Ce poste n’est plus disponible.');
+  if (m.sel?.poste) throw new Error('Vous dirigez une sélection : quittez-la d’abord.');
   const ferme = carriere.eligibilite.refus(m, nouveau);
   if (ferme) throw new Error(ferme);
   const dossier = carriere.emplois.dossierDuClub(m, vers),

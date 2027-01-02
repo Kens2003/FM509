@@ -55,7 +55,10 @@ test('un programme physique fatigue, un programme allégé repose, et la progres
 test('staff : embauche unique, poste limité, départ payé une fois', () => {
   const m = monde(),
     fin = m.clubs.get(CLUB).fin,
-    ancien = P.equipe(m).membres.find((p) => p.metier === 'physique');
+    ancien = P.equipe(m).membres.find((p) => p.metier === 'physique'),
+    ailleurs = P.effet(m, 'physique', 'C000060');
+  /* les autres clubs ont leur propre staff : un effet léger, que le nôtre ne touche pas */
+  assert.ok(Math.abs(ailleurs) <= 0.2);
   assert.equal(P.equipe(m).membres.length, 11);
   for (const k of Object.keys(P.METIERS)) assert.equal(P.effet(m, k), 0, 'garder son staff ne change rien');
   assert.throws(() => P.embaucher(m, P.candidats(m, 'physique')[0].id), /déjà occupé/);
@@ -71,7 +74,7 @@ test('staff : embauche unique, poste limité, départ payé une fois', () => {
   assert.throws(() => P.embaucher(m, meilleur.id), /plus disponible/);
   assert.equal(P.equipe(m).membres.filter((p) => p.metier === 'physique').length, 1);
   assert.ok(P.effet(m, 'physique') > -0.15);
-  assert.equal(P.effet(m, 'physique', 'C000060'), 0);
+  assert.equal(P.effet(m, 'physique', 'C000060'), ailleurs);
   /* la partie relue garde le même staff et les mêmes candidats */
   const b = relire(m.enregistrer());
   assert.deepEqual(b.staff, m.staff);

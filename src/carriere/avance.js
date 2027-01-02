@@ -38,10 +38,12 @@ export function refusDate(m, date) {
   if (date < m.date) return `Cette date est passée : nous sommes le ${jourMois(m.date)}.`;
   return date > moisPlusTard(m.date, 12 * ANNEES_MAX) ? `Choisissez une date à moins de ${ANNEES_MAX} ans.` : null;
 }
+/** Notre équipe du moment : le club, ou la sélection. */
+const equipe = (m) => m.moi ?? m.sel?.poste?.nation ?? null;
 const prochainMatch = (m) =>
-  m.moi &&
-  m.saison.matchs
-    .filter((x) => !x.score && x.date >= m.date && [x.dom, x.ext].includes(m.moi))
+  equipe(m) &&
+  (m.moi ? m.saison : m.sel.saison).matchs
+    .filter((x) => !x.score && x.date >= m.date && [x.dom, x.ext].includes(equipe(m)))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))[0];
 /** Le diplôme en cours, jamais un module. */
 const diplomeEnCours = (m) => m.carriere?.etudes.enCours.find((x) => Object.hasOwn(K.DIPLOMES, x.id));
@@ -64,7 +66,7 @@ export function destinations(m) {
       ...{ id: 'match', nom: 'Jusqu’au prochain match' },
       ...(match
         ? { date: match.date, raison: null }
-        : m.moi
+        : equipe(m)
           ? ferme('Aucun match au calendrier pour le moment.', { texte: 'Voir le calendrier', lien: 'calendrier' })
           : ferme('Vous n’avez pas de club.', SANS_CLUB)),
     },
@@ -93,7 +95,7 @@ export function viser(m, id, date = null) {
   if (non) throw new Error(non);
   return {
     genre: ['jour', 'semaine', 'mois'].includes(id) ? 'date' : id,
-    ...{ date: but, depart: m.date, clubId: m.moi ?? null, etat: 'cours' },
+    ...{ date: but, depart: m.date, clubId: equipe(m), etat: 'cours' },
     ...(id === 'match' ? { matchId: prochainMatch(m).id } : {}),
     ...(id === 'diplome' ? { etude: diplomeEnCours(m).ref, diplome: diplomeEnCours(m).id } : {}),
     ...{ jours: 0, matchs: 0, transferts: 0, nosTransferts: 0, depenses: 0 },
@@ -104,8 +106,7 @@ export function viser(m, id, date = null) {
 /** Où en est la cible aujourd'hui : { date, atteinte, impossible }. `impossible` : la raison, quand elle n'existe plus. */
 export function situer(m, c) {
   const rend = (date, x = {}) => ({ date, atteinte: false, impossible: null, ...x }),
-    parti =
-      c.clubId !== (m.moi ?? null) && 'Vous avez changé de situation : cette destination ne concerne plus votre club.';
+    parti = c.clubId !== equipe(m) && 'Vous avez changé de situation : cette destination ne concerne plus votre club.';
   if (c.genre === 'date') return rend(c.date, { atteinte: m.date >= c.date });
   if (c.genre === 'diplome') {
     const { enCours, finies } = m.carriere?.etudes ?? { enCours: [], finies: [] },
@@ -117,7 +118,7 @@ export function situer(m, c) {
   }
   if (parti) return rend(null, { impossible: parti });
   if (c.genre === 'match') {
-    const x = m.saison.matchs.find((y) => y.id === c.matchId);
+    const x = [m.saison, m.sel?.saison].flatMap((l) => l?.matchs ?? []).find((y) => y.id === c.matchId);
     if (!x) return rend(null, { impossible: 'Ce match n’est plus au calendrier.' });
     /* un match reporté change de date, pas d'identité */
     return rend(x.date, { atteinte: Boolean(x.score) || m.date >= x.date });
@@ -168,7 +169,7 @@ export function obligations(m, c = null) {
     match = m.matchDuJour;
   if (match)
     l.push({ id: match.id, type: 'match', texte: 'Un match vous attend aujourd’hui.', lien: `match/${match.id}` });
-  if (c && ['date', 'diplome'].includes(c.genre) && c.clubId !== (m.moi ?? null))
+  if (c && ['date', 'diplome'].includes(c.genre) && c.clubId !== equipe(m))
     l.push({ id: `club-${c.clubId}`, type: 'club', texte: 'Vous ne dirigez plus votre club.', lien: 'emplois' });
   if (m.moi && saisonAOuvrir(m))
     l.push({ id: `saison-${m.annee}`, type: 'saison', texte: 'La saison est finie : ouvrez le bilan.', lien: 'bilan' });
@@ -192,7 +193,7 @@ export function nouveautes(m, c, alertes = ALERTES_DEFAUT) {
 /** Marque comme montré tout ce qui existe : on ne s'arrête jamais deux fois sur la même nouvelle. */
 export function retenir(m, c) {
   c.repere = m.compteur;
-  if (['date', 'diplome'].includes(c.genre)) c.clubId = m.moi ?? null;
+  if (['date', 'diplome'].includes(c.genre)) c.clubId = equipe(m);
   c.vus = [...new Set([...c.vus, ...derniersJours(m).map((x) => x.id)])].slice(-40);
 }
 

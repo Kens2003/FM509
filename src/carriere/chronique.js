@@ -16,7 +16,12 @@ export const PHASES = {
   redressement: 'Redressement',
 };
 /** Une carrière d'avant la chronique part d'une page blanche : le passé n'est pas inventé. */
-export const neuve = (etat) => ({ faits: [], rivalites: {}, clubs: {}, ...structuredClone(etat ?? {}) });
+export function neuve(etat) {
+  const c = { faits: [], rivalites: {}, clubs: {}, ...structuredClone(etat ?? {}) };
+  /* rivalités déjà nées sous l'ancien seuil : elles restent acquises */
+  for (const r of Object.values(c.rivalites)) if (!r.ans && r.s >= 12) r.nee = true;
+  return c;
+}
 
 const saison = (a) => `${a}-${a + 1}`;
 const paire = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -37,25 +42,37 @@ export function noter(m, fait) {
 }
 
 /* ---------- Rivalités ---------- */
-export const SEUIL_RIVAL = 12;
-const POINTS = { finale: 6, demie: 4, quart: 2, titre: 5, transfert: 3 };
+/** Une rivalité se construit : beaucoup de points, et des affrontements étalés sur plusieurs saisons. */
+export const SEUIL_RIVAL = 22;
+export const SAISONS_RIVAL = 4;
+const MAX_RIVAL = 40,
+  POINTS = { finale: 5, demie: 3, quart: 1, titre: 4, transfert: 2 };
+const saisonDu = (date) => +date.slice(0, 4) - (date.slice(5) < '07-01' ? 1 : 0);
+/** Saisons différentes où les deux clubs se sont vraiment affrontés. */
+const duree = (r) => r.ans?.length ?? new Set((r.faits ?? []).map((f) => saisonDu(f.date))).size;
+/** Une fois née, elle dure tant que les affrontements l'entretiennent. */
+const APAISEE = 12;
+export const nee = (r) => Boolean(r) && (r.nee ? r.s >= APAISEE : r.s >= SEUIL_RIVAL && duree(r) >= SAISONS_RIVAL);
 export function attiser(m, a, b, genre, cle) {
   if (!a || !b || a === b) return;
   const k = paire(a, b),
     r = (m.chronique.rivalites[k] ??= { s: 0, faits: [] });
   if (r.faits.some((f) => f.cle === cle)) return;
-  const avant = r.s;
-  r.s = Math.min(30, r.s + POINTS[genre]);
+  const avant = nee(r);
+  r.ans = [...new Set([...(r.ans ?? (r.faits ?? []).map((f) => saisonDu(f.date))), m.annee])].slice(-12);
+  r.s = Math.min(MAX_RIVAL, r.s + POINTS[genre]);
   r.vu = m.annee;
   r.faits = [...r.faits, { cle, genre, date: m.date }].slice(-8);
-  if (avant < SEUIL_RIVAL && r.s >= SEUIL_RIVAL)
+  if (!avant && nee(r)) {
+    r.nee = true;
     noter(m, { cle: `rivalite-${k}-${m.annee}`, genre: 'rivalite', clubs: [a, b], poids: 3 });
+  }
 }
 export const intensite = (m, a, b) => m.chronique.rivalites[paire(a, b)]?.s ?? 0;
 /** Rivalité de départ ou rivalité née en carrière. */
 export const estRival = (m, a, b) =>
   Boolean(m.clubs.get(a)?.rivaux?.includes(b) || m.clubs.get(b)?.rivaux?.includes(a)) ||
-  intensite(m, a, b) >= SEUIL_RIVAL;
+  nee(m.chronique.rivalites[paire(a, b)]);
 
 /** Seules les confrontations à élimination comptent : un match ordinaire n'échauffe rien. */
 export function apresMatch(m, x) {

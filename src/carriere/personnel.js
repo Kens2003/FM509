@@ -9,6 +9,7 @@ import { mouvement } from './finances.js';
 import { peut } from './manager/contrat.js';
 import { pertinente } from './manager/reputation.js';
 import { creerCoach } from '../tactique/coach.js';
+import { effet as effetDuClub, rejoindre } from './staffClubs.js';
 import * as vie from './vie.js';
 
 /** `cout` : salaire du métier par rapport aux autres. `role` : ce que le poste change dans le jeu. */
@@ -108,9 +109,10 @@ export const cout = (m) => (m.staff?.membres ?? []).reduce((s, p) => s + p.contr
 export const plafondStaff = (m) => Math.round(equipe(m).reference * (peut(m, 'staff') ? MARGE_BUDGET : 1.1));
 export const places = (m, metier) =>
   (METIERS[metier].places ?? 1) - equipe(m).membres.filter((p) => p.metier === metier).length;
-/** Écart avec le staff trouvé en arrivant, de -0,25 à +0,25 ; 0 pour un club dirigé par le jeu. */
+/** Écart avec le staff trouvé en arrivant, de -0,25 à +0,25 ; un club dirigé par le jeu a le sien, voir staffClubs.js. */
 export function effet(m, metier, club = m.moi) {
-  if (!m.moi || club !== m.moi) return 0;
+  if (!club) return 0;
+  if (club !== m.moi) return effetDuClub(m, metier, club);
   const s = equipe(m),
     l = s.membres.filter((p) => p.metier === metier),
     n = METIERS[metier].places ?? 1,
@@ -258,7 +260,7 @@ export function laisser(m) {
     m.nomsCoachs.set(p.id, p.nom);
     c.coach = { ...creerCoach(p.id, null, { formation: c.coach.formation }), maitrise: 45 };
     c.interim = null;
-  }
+  } else rejoindre(m, c.id, p, qualite(p));
   s.anciens = [...(s.anciens ?? []), { nom: p.nom, metier: p.metier, vers: c.id, le: m.date, principal }].slice(-20);
   vie.staff(m, p, METIERS[p.metier].nom, false);
 }

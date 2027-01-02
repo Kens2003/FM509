@@ -4,6 +4,7 @@
  */
 import { generateur } from '../donnees/services/hasard.js';
 import { ajouterJours, joursEntre } from '../donnees/services/calculAge.js';
+import { samediReserve } from '../selections/reglages.js';
 
 export function melanger(liste, R) {
   const l = [...liste];
@@ -68,9 +69,11 @@ function dateComplete(d) {
 
 /**
  * Les week-ends retenus, puis les mercredis nécessaires, dans l'ordre. `prises` : lundis des semaines déjà occupées
- * par une coupe ; elles ne servent qu'en dernier recours.
+ * par une coupe ; elles ne servent qu'en dernier recours. `repos` : règlement d'hiver du championnat, voir
+ * `TREVES_HIVER` ; il cède, semaine par semaine, quand il ne reste plus assez de dates. Les week-ends des fenêtres FIFA ne
+ * sont jamais utilisés.
  */
-export function creneaux(debut, fin, n, prises = new Set()) {
+export function creneaux(debut, fin, n, prises = new Set(), repos = null) {
   /* samedi du week-end qui contient la date, du vendredi au lundi */
   const j = jourSemaine(debut),
     premier = ajouterJours(debut, j === 0 ? -2 : 5 - j),
@@ -79,28 +82,42 @@ export function creneaux(debut, fin, n, prises = new Set()) {
     a = debut.slice(0, 4),
     b = String(+a + 1);
   let l = [];
-  for (let d = premier; d <= dernier; d = ajouterJours(d, 7)) l.push(d);
-  /* trêves internationales : dernier week-end de septembre, premier d'octobre, deuxième de novembre, dernier de mars */
-  const pause = (d) => {
-    const m = d.slice(5, 7),
-      k = +d.slice(8);
-    return (m === '09' && k > 23) || (m === '10' && k < 8) || (m === '11' && k > 7 && k < 15) || (m === '03' && k > 24);
-  };
-  l = l.filter((d) => !pause(d));
-  /* repos d'hiver, tant qu'il reste assez de week-ends */
-  const hiver = l
-    .filter((d) => d > `${a}-12-15` && d < `${b}-01-31`)
-    .sort((x, y) => Math.abs(joursEntre(`${a}-12-30`, x)) - Math.abs(joursEntre(`${a}-12-30`, y)));
+  for (let d = premier; d <= dernier; d = ajouterJours(d, 7)) if (!samediReserve(d)) l.push(d);
+  const milieux = (dates) => dates.slice(1, -2).filter((d) => dates.includes(ajouterJours(d, 7))),
+    jour = (t) => `${t < '07' ? b : a}-${t}`,
+    [de, jusque] = repos?.treve ? repos.treve.map(jour) : ['9', '0'];
+  /* la trêve du championnat d'abord, tant que les journées en semaine suffisent à la compenser */
+  const pause = l.filter((d) => d >= de && d <= jusque);
+  while (pause.length) {
+    const sans = l.filter((d) => !pause.includes(d));
+    if (n - sans.length <= milieux(sans).filter((d) => !prises.has(ajouterJours(d, 2))).length) {
+      l = sans;
+      break;
+    }
+    pause.pop();
+  }
+  /* repos restant : autour de la trêve, ou en février là où l'on joue pendant les fêtes */
+  const centre = jour(repos?.centre ?? '12-30'),
+    hiver = l
+      .filter((d) => d > `${a}-12-15` && d < `${b}-02-28`)
+      .sort((x, y) => Math.abs(joursEntre(centre, x)) - Math.abs(joursEntre(centre, y)));
   while (l.length > n && hiver.length) {
     const d = hiver.shift();
     l = l.filter((x) => x !== d);
   }
   while (l.length > n) l.splice(Math.floor(l.length / 2), 1);
-  const r = l.map((date) => ({ date, semaine: false })),
-    manque = n - l.length;
+  const r = l.map((date) => ({ date, semaine: false }));
+  let manque = n - l.length;
   if (manque > 0) {
-    const toutes = l.slice(1, -2).filter((d) => l.includes(ajouterJours(d, 7))),
-      libres = toutes.filter((d) => !prises.has(ajouterJours(d, 2))),
+    let toutes = milieux(l);
+    /* la journée des fêtes, entre Noël et le Nouvel An */
+    const fete = repos?.fetes ? toutes.find((d) => d > `${a}-12-23` && d < `${a}-12-31`) : null;
+    if (fete) {
+      r.push({ date: ajouterJours(fete, 4), semaine: true });
+      toutes = toutes.filter((d) => d !== fete);
+      manque--;
+    }
+    const libres = toutes.filter((d) => !prises.has(ajouterJours(d, 2))),
       semaines = libres.length >= manque ? libres : toutes;
     if (semaines.length < manque) throw new Error('Pas assez de dates entre le début et la fin du championnat.');
     for (let k = 0; k < manque; k++) {
@@ -113,7 +130,12 @@ export function creneaux(debut, fin, n, prises = new Set()) {
 const HEURES = { 4: ['20:45'], 5: ['15:00', '17:00', '19:00', '21:00'], 6: ['13:00', '15:00', '17:00', '20:45'] };
 
 /** Toutes les rencontres, dans l'ordre des journées. */
-export function creerCalendrier({ id, clubs, debut, fin, journees }, graine, stadeDe = () => null, prises) {
+export function creerCalendrier(
+  { id, clubs, debut, fin, journees, repos = null },
+  graine,
+  stadeDe = () => null,
+  prises,
+) {
   const n = clubs.length;
   if (n < 2 || n % 2 || journees !== 2 * (n - 1))
     throw new Error(`Format non pris en charge : ${n} clubs, ${journees} journées`);
@@ -122,7 +144,7 @@ export function creerCalendrier({ id, clubs, debut, fin, journees }, graine, sta
     aller = tours(n),
     toutes = [...aller, ...aller.map((t) => t.map(([a, b]) => [b, a]))],
     terme = dateComplete(fin),
-    dates = creneaux(debut, terme, journees, prises);
+    dates = creneaux(debut, terme, journees, prises, repos);
   return toutes.flatMap((paires, k) => {
     const { date, semaine } = dates[k],
       fermeture = k === journees - 1,
@@ -135,6 +157,8 @@ export function creerCalendrier({ id, clubs, debut, fin, journees }, graine, sta
         const jour = i === 0 && !apresSemaine ? 4 : i <= n / 4 ? 5 : 6;
         d = ajouterJours(date, jour - 5);
         if (d < debut) d = debut;
+        /* personne ne joue le jour de Noël */
+        if (d.endsWith('-12-25')) d = ajouterJours(d, 1);
         heure = HEURES[jourSemaine(d)]?.[i % HEURES[jourSemaine(d)].length] ?? '20:45';
       }
       return {

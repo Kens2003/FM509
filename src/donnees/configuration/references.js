@@ -297,7 +297,8 @@ export const FINITION_REFERENCE = {
   P00000093: 87, // Eli Junior Kroupi
   P00000476: 88, // Hugo Ekitike
   P00003870: 70, // Nico Paz : un créateur, pas un finisseur
-  P00004053: 76, // Randal Kolo Muani
+  P00004053: 70, // Randal Kolo Muani : vitesse et appels intacts, mais il rate beaucoup
+  P00001611: 78, // Anthony Gordon : percute et centre plus qu'il ne conclut
 };
 
 /** Penaltys sur 100 : attribut fixé. Sous la barre, le joueur n'est plus le tireur désigné d'office. */
@@ -309,7 +310,24 @@ export const PENALTYS_REFERENCE = {
  * Corrections reprises une fois par les carrières déjà commencées, dont les notes sont enregistrées dans la sauvegarde :
  * la note ne peut pas y dépasser le plafond au moment de la reprise ; la progression reprend ensuite normalement.
  */
-export const RETOUCHES = [{ id: 'paz-finition', joueur: 'P00003870', plafonds: { finition: 70, penaltys: 74 } }];
+export const RETOUCHES = [
+  { id: 'paz-finition', joueur: 'P00003870', plafonds: { finition: 70, penaltys: 74 } },
+  { id: 'kolo-finition', joueur: 'P00004053', plafonds: { finition: 70 } },
+  { id: 'gordon-finition', joueur: 'P00001611', plafonds: { finition: 78 } },
+];
+
+/**
+ * Rôle d'un joueur dans les attaques de son équipe : part des occasions qu'il se crée (`but`) et qu'il offre (`passe`), par
+ * rapport à un joueur du même poste et des mêmes notes. Les buts de l'équipe ne changent pas : les occasions passent aux
+ * autres. Lu à chaque match, donc valable aussi dans une ancienne carrière, sans toucher à ses notes.
+ */
+export const ROLE_OFFENSIF = {
+  P00000502: { but: 1.6, passe: 1 }, // Erling Haaland : toute l'équipe le cherche
+  P00001932: { but: 0.69, passe: 0.53 }, // Jude Bellingham : il organise et récupère davantage
+  P00001942: { but: 0.9, passe: 1.6 }, // Arda Güler : le créateur du Real Madrid
+  P00001611: { but: 0.8, passe: 1 }, // Anthony Gordon
+  P00004053: { but: 0.55, passe: 1 }, // Randal Kolo Muani
+};
 
 /** Dribble fixé pour les profils que leur finition ne doit pas résumer. */
 export const DRIBBLE_REFERENCE = {

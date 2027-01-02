@@ -2,7 +2,7 @@
 import { h, brut } from '../noyau/html.js';
 import { icone } from '../noyau/icones.js';
 import { lien } from '../noyau/routeur.js';
-import { argent, date, euros, pluriel, salaire } from '../noyau/format.js';
+import { argent, date, euros, ordinal, pluriel, salaire } from '../noyau/format.js';
 import {
   bouton,
   carte,
@@ -82,6 +82,106 @@ function activites(s) {
     { ic: 'faComments', sous: 'Une fois toutes les trois semaines' },
   )}</div></div>`;
 }
+/* ---------- Bancs des sélections ---------- */
+const nomNation = (s, code) => nomClub(s.club(code), { taille: 22 });
+function postesNationaux(s) {
+  const x = s.international?.emplois();
+  if (!x) return '';
+  const vivants = x.dossiers.filter((d) => ['etude', 'entretien', 'offre'].includes(d.etape)),
+    l = x.libres.slice(0, 12);
+  return h`${
+    vivants.length
+      ? carte(
+          'Vos dossiers de sélection',
+          h`<ul class="simple">${vivants.map((d) => h`<li>${nomNation(s, d.nation)}${puce(d.nomEtape, 'accent')}<small>${d.etape === 'etude' ? 'réponse' : 'avant'} le ${date(d.echeance)}</small>${d.etape === 'entretien' ? bouton('Répondre', { action: 'entretienNation', id: d.id, genre: 'petit fort' }) : ''}${d.etape === 'offre' ? h`<b>${euros(d.offre.salaire)} par an</b>${d.offre.negocie ? '' : bouton('Négocier', { action: 'negocierNation', id: d.id, genre: 'petit' })}${bouton('Signer', { action: 'signerNation', id: d.id, genre: 'petit fort', raison: s.refus('signerSelection', { id: d.id }) })}` : ''}${bouton('Retirer', { action: 'retirerNation', id: d.id, genre: 'petit discret' })}</li>`)}</ul>`,
+          { ic: 'faFlag' },
+        )
+      : ''
+  }${carte(
+    'Sélections à la recherche d’un sélectionneur',
+    l.length
+      ? h`<ul class="simple">${l.map((d) => h`<li>${nomNation(s, d.code)}<small>${ordinal(d.rang, 'er')} mondial · ${d.diplome === 'PRO' ? 'diplôme Pro' : `diplôme ${d.diplome}`} · ${euros(d.salaire)} par an</small>${d.chances ? puce(`Chances : ${d.chances.toLowerCase()}`) : ''}${bouton('Postuler', { action: 'postulerNation', id: d.code, genre: 'petit', icone: 'faPaperPlane', raison: d.refus })}</li>`)}</ul>`
+      : vide('faFlag', 'Aucune sélection ne cherche de sélectionneur.'),
+    { ic: 'faFlag', sous: x.libres.length ? pluriel(x.libres.length, 'poste ouvert', 'postes ouverts') : null },
+  )}`;
+}
+const actionsNationales = (ctx) => {
+  const { s } = ctx,
+    dossierDe = (id) => s.international.emplois().dossiers.find((d) => d.id === id),
+    faire = async (f) => {
+      try {
+        await f();
+      } catch (e) {
+        ctx.avis(e.message, 'mauvais');
+      }
+      ctx.redessiner();
+    };
+  return {
+    postulerNation: (b) =>
+      faire(async () => {
+        await ctx.agir('postulerSelection', { nation: b.dataset.id });
+        ctx.avis('Candidature envoyée');
+      }),
+    retirerNation: (b) => faire(() => ctx.agir('declinerSelection', { id: b.dataset.id })),
+    entretienNation: async (b) => {
+      const { questions } = s.international.emplois();
+      let choix;
+      const r = await ctx.fenetre({
+        titre: `Entretien : ${s.club(dossierDe(b.dataset.id).nation).nom}`,
+        corps: h`${Object.entries(questions).map(([q, x]) => h`<fieldset class="champ"><legend>${x.texte}</legend>${x.options.map((o, i) => h`<label class="case"><input type="radio" name="${q}" value="${o.id}"${i ? '' : h` checked`} /><span>${o.nom}</span></label>`)}</fieldset>`)}`,
+        boutons: [
+          { id: '', nom: 'Plus tard' },
+          { id: 'oui', nom: 'Répondre', genre: 'fort' },
+        ],
+        surAction: (id, d) => {
+          choix = Object.fromEntries(
+            Object.keys(questions).map((q) => [q, d.querySelector(`[name=${q}]:checked`).value]),
+          );
+          return Boolean(id);
+        },
+      });
+      if (r !== 'oui') return;
+      await faire(async () => {
+        await ctx.agir('entretienSelection', { id: b.dataset.id, ...choix });
+        ctx.avis(
+          dossierDe(b.dataset.id).etape === 'offre'
+            ? 'La fédération vous fait une offre'
+            : 'La fédération a choisi un autre profil',
+        );
+      });
+    },
+    negocierNation: async (b) => {
+      const d = dossierDe(b.dataset.id),
+        v = await ctx.demanderTexte({
+          titre: s.club(d.nation).nom,
+          etiquette: 'Salaire annuel demandé',
+          valeur: String(d.offre.salaire),
+          oui: 'Proposer',
+        });
+      const montant = Number(String(v ?? '').replace(/\D/g, ''));
+      if (!montant) return;
+      await faire(async () => {
+        const r = await ctx.agir('negocierSelection', { id: d.id, salaire: montant });
+        ctx.avis(r.complet ? 'La fédération accepte' : `Dernière offre : ${euros(r.accorde)}`);
+      });
+    },
+    signerNation: async (b) => {
+      const d = dossierDe(b.dataset.id);
+      if (
+        !(await ctx.confirmer({
+          titre: s.club(d.nation).nom,
+          texte: 'Vous devenez sélectionneur aujourd’hui.',
+          oui: 'Signer',
+        }))
+      )
+        return;
+      await faire(async () => {
+        await ctx.agir('signerSelection', { id: d.id });
+        ctx.aller('selection');
+      });
+    },
+  };
+};
 export function emplois(ctx) {
   const { s } = ctx;
   if (!s.pro) return absent();
@@ -90,7 +190,7 @@ export function emplois(ctx) {
     clos = s.dossiers.filter((d) => d.etape === 'clos');
   return {
     titre: 'Emplois',
-    corps: h`${encartDiplome(s.pro)}${situation(s)}${
+    corps: h`${encartDiplome(s.pro)}${s.selection ? '' : situation(s)}${postesNationaux(s)}${
       ouverts.length
         ? carte('Vos discussions', h`<ul class="dossiers">${ouverts.map((d) => ligneDossier(s, d))}</ul>`, {
             ic: 'faHandshake',
@@ -99,12 +199,13 @@ export function emplois(ctx) {
     }${comparateur(s)}${carte('Clubs à la recherche d’un entraîneur', postesDetailles(s, 24), {
       ic: 'faBriefcase',
       sous: s.opportunites.length ? pluriel(s.opportunites.length, 'poste ouvert', 'postes ouverts') : null,
-    })}${s.monClub ? '' : activites(s)}${
+    })}${s.equipeId ? '' : activites(s)}${
       clos.length
         ? h`<details class="carte replie"><summary>Discussions terminées (${clos.length})</summary><ul class="simple">${clos.map((d) => h`<li><time>${date(d.fin)}</time>${nomClub(s.club(d.clubId))}<small>${d.motif}</small><span>${d.issue}</span>${d.tours.length ? lienCarte('Négociation', lienDossier(d)) : ''}</li>`)}</ul></details>`
         : ''
     }`,
     actions: {
+      ...actionsNationales(ctx),
       postuler: postuler(ctx),
       avancerLoin: async () => {
         await ctx.agir('avancer', { longtemps: true });

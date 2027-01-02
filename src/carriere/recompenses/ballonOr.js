@@ -8,10 +8,20 @@ import { ajouterJours } from '../../donnees/services/calculAge.js';
 import { ageDe } from '../joueurs.js';
 import { poster, publier } from '../vie.js';
 import { datesDuPrix } from './calendrier.js';
-import { VERSION_MODELE, noterSaisons } from './notation.js';
+import { bilanInternational, combiner } from './international.js';
+import { reunir, selectionneurs } from './coach.js';
+import { FAMILLES, VERSION_MODELE, noterSaisons } from './notation.js';
 import { relever } from './releve.js';
 import { noter } from '../chronique.js';
-import { annoncerPrix, annoncerSoulier, attribuer, tropheesDe } from './trophees.js';
+import {
+  annoncerPrix,
+  annoncerSoulier,
+  attribuerClubs,
+  attribuerVotes,
+  eligibleGolden,
+  progression,
+  tropheesDe,
+} from './trophees.js';
 import { bulletins, depouiller } from './scrutin.js';
 
 /** Libellés remplaçables sans toucher aux données. */
@@ -69,32 +79,92 @@ export function cloturer(m, options) {
     return m.recompenses.at(-1);
   }
   const parId = new Map(mesurables.map((x) => [x.id, x])),
-    notes = noterSaisons(saisons).filter((x) => parId.has(x.id)),
-    retenus = notes.slice(0, NOMMES);
-  m.recompenses.push({
-    ...commun,
-    etat: 'prepare',
-    trophees: attribuer(m, notes, parId),
-    nommes: retenus
-      .map(({ id, merite }) => {
-        const j = m.joueurs.get(id),
-          x = parId.get(id);
-        return {
-          ...{ id, nom: j.nom, poste: j.poste, nationalite: j.nationalite ?? null, faits: x.faits },
-          clubs: x.clubs.map((c) => ({ ...c, nom: m.clubs.get(c.id)?.nom ?? 'Club inconnu' })),
-          merite: Math.round(merite * 1e4) / 1e4,
-        };
-      })
-      /* l'ordre enregistré est alphabétique : il ne dit rien du classement */
-      .sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || (a.id < b.id ? -1 : 1)),
-  });
+    r = { ...commun, etat: 'prepare', trophees: attribuerClubs(m, parId), nommes: [] };
+  r.candidats = retenir(
+    m,
+    noterSaisons(saisons).filter((x) => parId.has(x.id)),
+    parId,
+  );
+  m.recompenses.push(r);
+  voterPour(m, r);
+  /* avec des sélections, les finales de l'été peuvent encore tout changer */
+  if (!m.sel) delete r.candidats;
   annoncerSoulier(m, m.recompenses.at(-1));
   return m.recompenses.at(-1);
+}
+/** Joueurs encore en lice après la saison de clubs : les meilleurs, ceux de chaque poste, et les jeunes. */
+function retenir(m, notes, parId) {
+  const parPoste = new Map(),
+    jeunes = [];
+  return notes
+    .filter((n, i) => {
+      const j = m.joueurs.get(n.id),
+        x = parId.get(n.id),
+        f = FAMILLES[j.poste] ?? 'relayeur',
+        k = (parPoste.get(f) ?? 0) + 1;
+      parPoste.set(f, k);
+      n.golden = eligibleGolden(m, m.annee, { id: n.id, club: x.clubs[0].id, minutes: x.minutes });
+      const jeune = n.golden && jeunes.length < 40;
+      if (jeune) jeunes.push(n.id);
+      return i < 140 || k <= 14 || jeune || (m.sel?.saisonJoueurs[n.id]?.[7] ?? 0) >= 2;
+    })
+    .map((n) => {
+      const j = m.joueurs.get(n.id),
+        x = parId.get(n.id);
+      return {
+        ...{ id: n.id, nom: j.nom, poste: j.poste, nationalite: j.nationalite ?? null, faits: x.faits },
+        clubs: x.clubs.map((c) => ({ ...c, nom: m.clubs.get(c.id)?.nom ?? 'Club inconnu' })),
+        merite: n.merite,
+        detail: Object.fromEntries(Object.entries(n.detail).map(([k, v]) => [k, v === null ? null : arrondi(v)])),
+        ...(n.golden ? { golden: true, progression: arrondi(progression(m, n.id, x.faits)) } : {}),
+      };
+    });
+}
+const arrondi = (v) => Math.round(v * 1e3) / 1e3;
+/** Mérite final de chacun, trente nommés et prix votés. Relancé après les tournois de l'été, avant toute annonce. */
+function voterPour(m, r) {
+  const l = r.candidats
+    .map((c) => {
+      const i = bilanInternational(m, r.annee, c);
+      return {
+        ...c,
+        club: c.clubs[0].id,
+        international: i && { poids: i.poids, note: arrondi(i.note) },
+        faits: {
+          ...c.faits,
+          ...(i?.faits ? { selection: i.faits } : {}),
+          titres: [...(i?.titres ?? []), ...c.faits.titres].slice(0, 7),
+        },
+        merite: Math.round(combiner(c.merite, i) * 1e4) / 1e4,
+      };
+    })
+    .sort((a, b) => b.merite - a.merite || (a.id < b.id ? -1 : 1));
+  Object.assign(r.trophees, attribuerVotes(m, l, r.annee));
+  r.nommes = l
+    .slice(0, NOMMES)
+    .map(({ golden, progression: p, club, ...x }) => x)
+    /* l'ordre enregistré est alphabétique : il ne dit rien du classement */
+    .sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || (a.id < b.id ? -1 : 1));
+}
+/** Le 1er août : toutes les finales de la période sont jouées. Une seule fois, et jamais après l'annonce. */
+export function consolider(m) {
+  for (const r of m.recompenses) {
+    if (r.etat !== 'prepare' || !r.candidats) continue;
+    /* un joueur effacé entre-temps ne peut plus être cité */
+    r.candidats = r.candidats.filter((c) => m.joueurs.has(c.id));
+    voterPour(m, r);
+    if (r.coachsCandidats) r.coachs = reunir(r.coachsCandidats, selectionneurs(m, r.annee));
+    delete r.candidats;
+    delete r.coachsCandidats;
+  }
 }
 /** Chaque jour : annonce, portraits, puis scrutin et ouverture de la cérémonie, dans l'ordre et sans rien perdre. */
 export function jour(m) {
   for (const r of m.recompenses) {
-    if (r.etat === 'prepare' && m.date >= r.dateNomination) annoncer(m, r);
+    if (r.etat === 'prepare' && m.date >= r.dateNomination) {
+      consolider(m);
+      annoncer(m, r);
+    }
     if (r.etat === 'nommes') portrait(m, r);
     if (r.etat === 'nommes' && m.date >= r.dateCeremonie) voter(m, r);
   }
@@ -145,13 +215,18 @@ function portrait(m, r) {
 }
 /** Scrutin : cent bulletins comptés une seule fois, puis figés. Rien n'est publié avant la cérémonie. */
 function voter(m, r) {
-  const candidats = r.nommes.map((n) => ({ id: n.id, merite: n.merite }));
+  const candidats = r.nommes.map((n) => ({
+    ...{ id: n.id, merite: n.merite, detail: n.detail, international: n.international },
+    ...{ poste: n.poste, club: clubPrincipal(n).id },
+  }));
   r.classement = depouiller(candidats, bulletins(candidats, m.graine, r.saison));
   for (const n of r.nommes) {
     const j = m.joueurs.get(n.id);
     n.age = j ? ageDe(j, r.dateCeremonie) : null;
     n.clubJour =
       j && !j.retraite && j.clubId ? { id: j.clubId, nom: m.clubs.get(j.clubId)?.nom ?? 'Club inconnu' } : null;
+    /* les bulletins sont comptés : le détail du calcul n'a plus d'usage */
+    delete n.detail;
   }
   r.etat = 'ceremonie';
   poster(m, {
@@ -235,6 +310,7 @@ export function faitsDe(n) {
   if (f.arrets) l.push(pl(f.arrets, 'arrêt'));
   if (f.buts >= (derriere ? 4 : 1)) l.push(pl(f.buts, 'but'));
   if (f.passes >= (derriere ? 4 : 1)) l.push(pl(f.passes, 'passe décisive', 'passes décisives'));
+  if (f.selection?.butsPhaseFinale) l.push(`${pl(f.selection.butsPhaseFinale, 'but')} en phase finale avec son pays`);
   if (f.homme) l.push(`élu ${f.homme} fois homme du match`);
   l.push(pl(f.matchs, 'match disputé', 'matchs disputés'));
   return l.slice(0, 5);
